@@ -12,7 +12,8 @@ import type { Sound } from '../game/audio'
 import { CLIP_LABELS } from './Accessories'
 import type { Lifted } from './Accessories'
 import { RoomView } from './RoomView'
-import type { RoomId, PlushieId, Snack } from '../game/home'
+import type { RoomId, PlushieId } from '../game/home'
+import type { Serving } from './RoomResidents'
 import type { DanceId } from '../game/dances'
 import { SoapBubble } from './SoapBubble'
 import type { FloatingBubble } from './SoapBubble'
@@ -47,11 +48,11 @@ interface Props {
   fps?: number
   active?: boolean
   room: RoomId
+  fireplaceOn?: boolean
   dance?: DanceId
   holding?: PlushieId
   hugBeat?: number
-  eating?: Snack
-  eatBeat?: number
+  serving?: Serving
   shampooBeat?: number
   rinsing?: boolean
   shelfFlutter?: HairOffsets
@@ -127,7 +128,7 @@ interface Feeling {
   busy: boolean
 }
 
-export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, canUndo, graphics = 'high', fps = 60, active = true, room, dance, holding, hugBeat, eating, eatBeat = 0, shampooBeat = 0, rinsing, shelfFlutter, renderResidents }: Props) {
+export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, canUndo, graphics = 'high', fps = 60, active = true, room, fireplaceOn, dance, holding, hugBeat, serving, shampooBeat = 0, rinsing, shelfFlutter, renderResidents }: Props) {
   const decorating = room === 'bedroom'
   const stylingHair = room === 'bathroom'
   const panelRef = useRef<HTMLElement>(null)
@@ -684,14 +685,15 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
       <button className="round-button" aria-label="Undo last change" disabled={!canUndo} onClick={() => restore({ type: 'undo' })}><Icon name="undo" /></button>
       <button className="round-button" aria-label={decorating ? 'Reset clothes and accessories' : 'Reset hair, makeup and nails'} onClick={() => restore({ type: 'reset', room })}><Icon name="reset" /></button>
     </div>}
-    <RoomView room={room} stageRef={stageRef}>
+    <RoomView room={room} fireplaceOn={fireplaceOn} stageRef={stageRef}>
       {renderResidents((pickedUp, bubbleSide, sleeping) => <Capybara
         look={look}
         graphics={graphics}
         svgRef={svgRef}
         className="studio-capy"
-        eating={eating}
-        eatBeat={eatBeat}
+        eating={serving?.phase === 'meal' ? serving.snack : undefined}
+        eatBeat={serving?.beat}
+        shivering={serving?.phase === 'shiver'}
         holding={holding}
         hugBeat={hugBeat}
         dance={dance}

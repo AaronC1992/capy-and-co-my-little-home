@@ -1,4 +1,5 @@
 import { ROOMS, SNACK_LABELS } from '../game/home'
+import { servingName } from '../game/kitchen'
 import type { HomeState, RoomId } from '../game/home'
 import { CHARACTERS } from '../game/model'
 import type { CharacterId } from '../game/model'
@@ -8,6 +9,10 @@ export const ROOM_LABELS: Record<RoomId, string> = {
   bathroom: 'Bathroom',
   bedroom: 'Bedroom',
   kitchen: 'Kitchen',
+}
+
+export const ROOM_ICONS: Record<RoomId, string> = {
+  'living-room': '🛋️', bathroom: '🛁', bedroom: '🛏️', kitchen: '🍽️',
 }
 
 export function RoomNavigation({ room, onRoom }: { room: RoomId; onRoom: (room: RoomId) => void }) {
@@ -20,7 +25,7 @@ export function RoomNavigation({ room, onRoom }: { room: RoomId; onRoom: (room: 
       aria-pressed={room === item}
       onClick={() => onRoom(item)}
     >
-      <span className="room-button-icon" aria-hidden="true">{item === 'living-room' ? '🛋️' : item === 'bathroom' ? '🛁' : item === 'bedroom' ? '🛏️' : '🍽️'}</span>
+      <span className="room-button-icon" aria-hidden="true">{ROOM_ICONS[item]}</span>
       <span>{ROOM_LABELS[item]}</span>
     </button>)}
   </nav>
@@ -41,7 +46,7 @@ export function ActivityStatus({ home, resident, rinseMessage }: {
     nap: home.sleepers?.includes(home.activity.resident) ? `${activeCharacter} is tucked in for a nap.` : `${activeCharacter} had a cozy nap.`,
     story: null,
     prepare: null,
-    feed: home.activity.snack && `${activeCharacter} enjoyed ${SNACK_LABELS[home.activity.snack]}!`,
+    feed: home.activity.snack && `${activeCharacter} enjoyed ${typeof home.activity.snack === 'string' ? SNACK_LABELS[home.activity.snack] : `their ${servingName(home.activity.snack).toLowerCase()}`}!`,
   }[home.activity.kind] : null
   return <p className="activity-status" role="status">{rinseMessage ?? messages}</p>
 }

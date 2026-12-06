@@ -1,15 +1,17 @@
 import { CHARACTERS } from './model'
 import type { CharacterId, Spot } from './model'
+import { EMPTY_KITCHEN, isKitchenState, isPreparedServing, migrateKitchen, prepareKitchen } from './kitchen'
+import type { KitchenState, PrepAction, PreparedServing } from './kitchen'
 
 export const ROOMS = ['living-room', 'bathroom', 'bedroom', 'kitchen'] as const
 export type RoomId = typeof ROOMS[number]
 export const ROOM_LAMPS = { 'living-room': ['floor', 'side-table'], bathroom: ['vanity'], bedroom: ['bedside'], kitchen: ['pendant'] } as const satisfies Record<RoomId, readonly string[]>
 export type LampId = (typeof ROOM_LAMPS)[RoomId][number]
 export type BedSide = 'left' | 'right'
-export type ResidentRooms = Record<CharacterId, RoomId | null>
+export type ResidentRooms = Record<CharacterId, RoomId[]>
 
 export function residentsInRoom(locations: ResidentRooms, room: RoomId): CharacterId[] {
-  return CHARACTERS.filter(friend => locations[friend.id] === room).map(friend => friend.id)
+  return CHARACTERS.filter(friend => locations[friend.id].includes(room)).map(friend => friend.id)
 }
 
 export const FOODS = ['apple-slices', 'berry-bowl', 'oat-bites', 'watermelon', 'carrot-sticks', 'cucumber-rounds'] as const
@@ -17,6 +19,7 @@ export const DRINKS = ['water', 'apple-juice', 'strawberry-smoothie'] as const
 export const SNACKS = [...FOODS, ...DRINKS] as const
 export type Snack = typeof SNACKS[number]
 export type Drink = typeof DRINKS[number]
+export type ServedSnack = Snack | PreparedServing
 export const SNACK_LABELS: Record<Snack, string> = {
   'apple-slices': 'Apple slices', 'berry-bowl': 'Berry bowl', 'oat-bites': 'Oat bites',
   watermelon: 'Watermelon wedge', 'carrot-sticks': 'Carrot sticks', 'cucumber-rounds': 'Cucumber rounds',
@@ -44,13 +47,16 @@ export type Plushies = Partial<Record<PlushieId, CharacterId>>
 export interface HomeState {
   room: RoomId
   positions?: Partial<Record<CharacterId, Spot>>
+  mochiPositions?: Partial<Record<RoomId, Spot>>
   // Left and right pillows, then the center if both pillows are taken. Empty slots keep other heads in place.
   sleepers?: (CharacterId | null)[]
   plushies?: Plushies
   lampsOff?: LampId[]
+  kitchen?: KitchenState
+  fireplaceOn?: boolean
   musicPlaying: boolean
   snack: Snack | null
-  activity: { kind: HomeActivity; resident: CharacterId; snack?: Snack } | null
+  activity: { kind: HomeActivity; resident: CharacterId; snack?: ServedSnack } | null
 }
 
 // Fractions of the available travel, not pixels: 1 puts the far edge of the resident's body and name tag at the room
@@ -86,11 +92,14 @@ interface LegacyHomeState {
 export type HomeAction =
   | { type: 'room'; room: RoomId }
   | { type: 'music' }
+  | { type: 'fireplace' }
   | { type: 'lamp'; lamp: LampId }
   | { type: 'hold'; plushie: PlushieId }
   | { type: 'release'; plushie: PlushieId }
   | { type: 'move'; position: Spot; bedSide: BedSide | null }
   | { type: 'feed'; snack: Snack }
+  | { type: 'prepare'; action: PrepAction }
+  | { type: 'serve'; id: number }
 
 const MAX_NEED = 5
 
@@ -111,32 +120,38 @@ export function isSnack(value: unknown): value is Snack {
   return SNACKS.some((snack) => snack === value)
 }
 
+function isPositionMap(value: unknown, isKey: (key: string) => boolean) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const fraction = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 1
+  return Object.entries(value).every(([key, spot]: [string, unknown]) =>
+    isKey(key) && !!spot && typeof spot === 'object' && 'x' in spot && fraction(spot.x) && 'y' in spot && fraction(spot.y))
+}
+
 export function isHomeState(value: unknown): value is HomeState {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const home = value as Record<string, unknown>
-  if (Object.keys(home).some((key) => !['room', 'musicPlaying', 'snack', 'activity', 'positions', 'sleepers', 'plushies', 'lampsOff'].includes(key))) return false
+  if (Object.keys(home).some((key) => !['room', 'musicPlaying', 'snack', 'activity', 'positions', 'mochiPositions', 'sleepers', 'plushies', 'lampsOff', 'kitchen', 'fireplaceOn'].includes(key))) return false
+  if (home.fireplaceOn !== undefined && typeof home.fireplaceOn !== 'boolean') return false
+  if (home.kitchen !== undefined && !isKitchenState(home.kitchen)) return false
   if (home.lampsOff !== undefined && (!Array.isArray(home.lampsOff)
     || !home.lampsOff.every(id => ROOMS.some(room => ROOM_LAMPS[room].some(lamp => lamp === id)))
     || new Set(home.lampsOff).size !== home.lampsOff.length)) return false
   if (home.plushies !== undefined) {
     if (!home.plushies || typeof home.plushies !== 'object' || Array.isArray(home.plushies)) return false
-    const holders = Object.values(home.plushies)
-    if (!Object.keys(home.plushies).every(id => PLUSHIES.some(plushie => plushie === id))
-      || !holders.every(id => CHARACTERS.some(friend => friend.id === id))
-      || new Set(holders).size !== holders.length) return false
+    const plushies = home.plushies as Record<string, unknown>
+    if (!Object.entries(plushies).every(([id, holder]) => PLUSHIES.some(plushie => plushie === id)
+      && CHARACTERS.some(friend => friend.id === holder))) return false
+    const otherHolders = Object.values(plushies).filter(id => id !== 'mochi')
+    if (new Set(otherHolders).size !== otherHolders.length
+      || ROOMS.some(room => ROOM_PLUSHIES[room].filter(id => plushies[id] === 'mochi').length > 1)) return false
   }
   if (home.sleepers !== undefined) {
     if (!Array.isArray(home.sleepers) || home.sleepers.length > 3) return false
     const occupied = home.sleepers.filter(id => id !== null)
     if (new Set(occupied).size !== occupied.length || !occupied.every(id => CHARACTERS.some(friend => friend.id === id))) return false
   }
-  if (home.positions !== undefined) {
-    if (!home.positions || typeof home.positions !== 'object' || Array.isArray(home.positions)) return false
-    const fraction = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 1
-    if (!Object.entries(home.positions).every(([id, spot]: [string, unknown]) =>
-      CHARACTERS.some(friend => friend.id === id) && !!spot && typeof spot === 'object'
-      && 'x' in spot && fraction(spot.x) && 'y' in spot && fraction(spot.y))) return false
-  }
+  if (home.positions !== undefined && !isPositionMap(home.positions, id => CHARACTERS.some(friend => friend.id === id))) return false
+  if (home.mochiPositions !== undefined && !isPositionMap(home.mochiPositions, isRoom)) return false
   if (!isRoom(home.room) || typeof home.musicPlaying !== 'boolean'
     || (home.snack !== null && !isSnack(home.snack))
     || (home.activity !== null && !isHomeActivity(home.activity))) return false
@@ -146,10 +161,11 @@ export function isHomeState(value: unknown): value is HomeState {
 function isHomeActivity(value: unknown): value is HomeState['activity'] {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const activity = value as Record<string, unknown>
+  const snack = isSnack(activity.snack) || isPreparedServing(activity.snack)
   return ['toy', 'music', 'dance', 'bath', 'nap', 'story', 'prepare', 'feed'].includes(activity.kind as string)
     && CHARACTERS.some(({ id }) => id === activity.resident)
-    && (activity.snack === undefined || isSnack(activity.snack))
-    && (activity.kind !== 'feed' || isSnack(activity.snack))
+    && (activity.snack === undefined || snack)
+    && (activity.kind !== 'feed' || snack)
 }
 
 export function isLegacyHomeState(value: unknown): value is LegacyHomeState {
@@ -174,20 +190,28 @@ export function wakeResident(home: HomeState, resident: CharacterId): HomeState 
     activity: home.activity?.kind === 'nap' && home.activity.resident === resident ? null : home.activity }
 }
 
-export function plushieHeldBy(home: HomeState, resident: CharacterId): PlushieId | null {
-  return PLUSHIES.find(plushie => home.plushies?.[plushie] === resident) ?? null
+export function plushieHeldBy(home: HomeState, resident: CharacterId, room = home.room): PlushieId | null {
+  return ROOM_PLUSHIES[room].find(plushie => home.plushies?.[plushie] === resident) ?? null
 }
 
-// Sends whatever the resident holds back to its spot when they move rooms or leave the house.
-export function releasePlushies(home: HomeState, resident: CharacterId): HomeState {
-  if (!plushieHeldBy(home, resident)) return home
-  const plushies = Object.fromEntries(Object.entries(home.plushies ?? {}).filter(([, holder]) => holder !== resident))
+export function releasePlushies(home: HomeState, resident: CharacterId, room = home.room): HomeState {
+  const held = plushieHeldBy(home, resident, room)
+  if (!held) return home
+  const plushies = { ...home.plushies }
+  delete plushies[held]
   return { ...home, plushies,
-    activity: home.activity?.kind === 'toy' && home.activity.resident === resident ? null : home.activity }
+    activity: room === home.room && home.activity?.kind === 'toy' && home.activity.resident === resident ? null : home.activity }
 }
 
 export function homeReducer(home: HomeState, action: HomeAction, resident: CharacterId | null): HomeState {
+  if (action.type === 'fireplace') return home.room === 'living-room' ? { ...home, fireplaceOn: home.fireplaceOn === false } : home
   if (action.type === 'room') return home.room === action.room ? home : { ...home, room: action.room, musicPlaying: action.room === 'living-room' && home.musicPlaying, activity: null }
+  if (action.type === 'prepare') {
+    if (home.room !== 'kitchen' && action.action.type !== 'finish-baking') return home
+    const previous = migrateKitchen(home.kitchen) ?? EMPTY_KITCHEN
+    const kitchen = prepareKitchen(previous, action.action)
+    return kitchen === previous ? home : { ...home, kitchen }
+  }
   if (action.type === 'lamp') {
     if (!ROOM_LAMPS[home.room].some(id => id === action.lamp)) return home
     const off = home.lampsOff ?? []
@@ -199,20 +223,23 @@ export function homeReducer(home: HomeState, action: HomeAction, resident: Chara
     : home
   if (action.type === 'release') {
     const holder = home.plushies?.[action.plushie]
-    return holder ? releasePlushies(home, holder) : home
+    return holder && ROOM_PLUSHIES[home.room].some(id => id === action.plushie) ? releasePlushies(home, holder) : home
   }
   if (resident === null) return home
 
   switch (action.type) {
     case 'hold': {
       if (!ROOM_PLUSHIES[home.room].some(id => id === action.plushie) || home.plushies?.[action.plushie] === resident) return home
-      // One plushie per friend: they swap, and the one they were holding goes back to its spot.
+      // Swapping toys puts the old one back in this room.
       const plushies: Plushies = { ...releasePlushies(home, resident).plushies, [action.plushie]: resident }
       return { ...home, plushies, activity: { kind: 'toy', resident } }
     }
     case 'move': {
-      const moved = { ...home, positions: { ...home.positions, [resident]: action.position } }
-      if (home.room !== 'bedroom' || !action.bedSide) return wakeResident(moved, resident)
+      const moved = resident === 'mochi'
+        ? { ...home, mochiPositions: { ...home.mochiPositions, [home.room]: action.position } }
+        : { ...home, positions: { ...home.positions, [resident]: action.position } }
+      if (home.room !== 'bedroom') return moved
+      if (!action.bedSide) return wakeResident(moved, resident)
       const sleepers = Array.from({ length: 3 }, (_, i) => {
         const occupant = home.sleepers?.[i]
         return occupant === resident ? null : occupant ?? null
@@ -226,5 +253,14 @@ export function homeReducer(home: HomeState, action: HomeAction, resident: Chara
     case 'feed':
       if (home.room !== 'kitchen') return home
       return { ...home, snack: null, activity: { kind: 'feed', resident, snack: action.snack } }
+    case 'serve': {
+      if (home.room !== 'kitchen') return home
+      const previous = migrateKitchen(home.kitchen)
+      if (!previous) return home
+      const serving = previous.ready.find(item => item.id === action.id)
+      if (!serving) return home
+      const kitchen = { ...previous, ready: previous.ready.filter(item => item.id !== serving.id) }
+      return { ...home, kitchen, snack: null, activity: { kind: 'feed', resident, snack: serving.snack } }
+    }
   }
 }

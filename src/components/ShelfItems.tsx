@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { PLUSHIE_LABELS, ROOM_PLUSHIES, SNACK_LABELS, SNACKS } from '../game/home'
-import type { PlushieId, Plushies, RoomId, Snack } from '../game/home'
+import { PLUSHIE_LABELS, ROOM_PLUSHIES } from '../game/home'
+import type { PlushieId, Plushies, RoomId } from '../game/home'
 import { CHARACTERS } from '../game/model'
 import type { Blush, CharacterId, Looks, Spot } from '../game/model'
 import type { GraphicsQuality } from '../game/performance'
@@ -14,7 +14,6 @@ import type { ShelfHairTool } from '../game/shelfHair'
 import type { MakeupJob } from '../game/makeupApply'
 import { POLISHES } from '../game/nails'
 import type { Polish } from '../game/nails'
-import { ShelfPortion } from './KitchenServing'
 import { PlushIcon } from './Plushies'
 import { BEAUTY, PolishBottle, ShampooBottle, SoapBar } from './BathroomRoom'
 import { CarriedMakeup } from './CarriedMakeup'
@@ -22,13 +21,6 @@ import type { ApplyMakeup } from './CarriedMakeup'
 import { makeupLabel, MakeupToolIcon } from './Makeup'
 import { Icon } from './Icon'
 import { revealInRoom, roomViewOf, trackRoomEdge } from './RoomView'
-
-// Centers along each surface of the 1520 x 520 kitchen illustration, at the resting item's base.
-const PLACES: Record<Snack, [number, number]> = {
-  'apple-slices': [665, 336], 'berry-bowl': [738, 336], 'oat-bites': [811, 336],
-  watermelon: [473, 242], 'carrot-sticks': [548, 242], 'cucumber-rounds': [623, 242],
-  water: [886, 250], 'apple-juice': [958, 250], 'strawberry-smoothie': [1030, 250],
-}
 
 const STORAGE_TOOLS = [
   { id: 'grow', label: 'Grow', x: 104 },
@@ -63,10 +55,11 @@ interface Carry {
 
 // A tool can also be let go of anywhere in the room (`onDrop`, with its base in picture units) instead of being used on a friend.
 // `onLetGo` instead hears every carry that moved, with the friend it ended on (or null), for things a friend can hold.
-export function ShelfItem({ id, label, base: [x, y], active, onUse, onToggle, onDrop, onLetGo, onSettle, pressed, className, motion, dropUses = true, children, renderCarry }: {
+export function ShelfItem({ id, label, base: [x, y], active, enabled = active !== null, onUse, onToggle, onDrop, onDropTarget, onLetGo, onSettle, pressed, className, motion, dropUses = true, children, renderCarry }: {
   id: string; label: string; base: [number, number]; active: CharacterId | null
-  children: ReactNode; pressed?: boolean; renderCarry?: (carry: Carry) => ReactNode
-  className?: string; motion?: CSSProperties; onDrop?: (base: Spot) => void; onLetGo?: (recipient: CharacterId | null) => void; onSettle?: () => void
+  children: ReactNode; enabled?: boolean; pressed?: boolean; renderCarry?: (carry: Carry) => ReactNode
+  className?: string; motion?: CSSProperties; onDrop?: (base: Spot, recipient: CharacterId | null) => void; onLetGo?: (recipient: CharacterId | null) => void; onSettle?: () => void
+  onDropTarget?: (target: Element | null) => void
   // Hands-on tools finish their work while held on a friend, so letting go on one must not use them up; only the keyboard path does.
   dropUses?: boolean
 } & ({ onUse: (recipient: CharacterId) => void; onToggle?: () => void } | { onUse?: never; onToggle: () => void })) {
@@ -90,14 +83,16 @@ export function ShelfItem({ id, label, base: [x, y], active, onUse, onToggle, on
   }, [holding])
 
   function pickUp(event: PointerEvent<HTMLButtonElement>) {
-    if (!active || held.current || !event.isPrimary || event.button !== 0) return
+    if (!enabled || held.current || !event.isPrimary || event.button !== 0) return
     const button = event.currentTarget, view = roomViewOf(button)
     if (!view) return
     const box = button.getBoundingClientRect(), start = { x: event.clientX, y: event.clientY }
     button.focus({ preventScroll: true })
     button.setPointerCapture(event.pointerId)
+    // A reachable drop target should stay under the pointer, even at the room's edge.
+    const canPan = onDropTarget ? ({ x, y }: Spot) => !document.elementFromPoint(x, y)?.closest('[data-drop-zone]') : undefined
     const carry = { id: event.pointerId, room: view, start, client: start, moved: false, offset: { x: start.x - box.left, y: start.y - box.top },
-      width: box.width, height: box.height, stop: trackRoomEdge(view, () => held.current) }
+      width: box.width, height: box.height, stop: trackRoomEdge(view, () => held.current, undefined, canPan) }
     held.current = carry
     setPreview(carry)
   }
@@ -108,18 +103,19 @@ export function ShelfItem({ id, label, base: [x, y], active, onUse, onToggle, on
     // Capture delivers pointerup to the shelf button, not the painted friend under the pointer.
     const hit = document.elementFromPoint(event.clientX, event.clientY)
     const target = hit?.closest<HTMLElement>('.room-resident')
-    const recipient = target && roomViewOf(target) === roomViewOf(event.currentTarget)
+    const recipient = target && roomViewOf(target) === carry.room
       ? CHARACTERS.find(friend => friend.id === target.dataset.resident) : undefined
     const stock = event.currentTarget.closest<HTMLElement>('.shelf-stock')
     putBack()
-    if (onLetGo) { if (carry.moved) onLetGo(recipient?.id ?? null) }
+    if (onDropTarget && carry.moved) onDropTarget(roomViewOf(hit) === carry.room ? hit : null)
+    else if (onLetGo) { if (carry.moved) onLetGo(recipient?.id ?? null) }
     else if (onDrop && carry.moved) {
       const view = carry.room.getBoundingClientRect(), shelf = stock?.getBoundingClientRect()
       const inside = event.clientX >= view.left && event.clientX <= view.right && event.clientY >= view.top && event.clientY <= view.bottom
       // The carried can's base, in the picture's own 1520-wide units; letting go outside the room puts it back.
       if (shelf && inside) {
         const unit = shelf.width / 1520
-        onDrop({ x: (event.clientX - carry.offset.x + carry.width / 2 - shelf.left) / unit, y: (event.clientY - carry.offset.y + carry.height - shelf.top) / unit })
+        onDrop({ x: (event.clientX - carry.offset.x + carry.width / 2 - shelf.left) / unit, y: (event.clientY - carry.offset.y + carry.height - shelf.top) / unit }, recipient?.id ?? null)
       }
     } else if (recipient) { if (dropUses) onUse?.(recipient.id) }
     else if (onToggle && !carry.moved && hit === event.currentTarget && Math.hypot(event.clientX - carry.start.x, event.clientY - carry.start.y) < 6) onToggle()
@@ -127,7 +123,7 @@ export function ShelfItem({ id, label, base: [x, y], active, onUse, onToggle, on
 
   return <>
     <button type="button" className={className ? `shelf-item ${className}` : 'shelf-item'} data-item={id} data-held={!!preview}
-      style={{ left: `${x / 1520 * 100}%`, top: `${y / 520 * 100}%`, ...motion }} disabled={!active}
+      style={{ left: `${x / 1520 * 100}%`, top: `${y / 520 * 100}%`, ...motion }} disabled={!enabled}
       aria-label={label} aria-pressed={pressed}
       onAnimationEnd={event => { if (event.target === event.currentTarget && event.animationName === 'can-fall') onSettle?.() }}
       onPointerDown={pickUp}
@@ -143,11 +139,11 @@ export function ShelfItem({ id, label, base: [x, y], active, onUse, onToggle, on
       onPointerCancel={event => { if (held.current?.id === event.pointerId) putBack() }}
       onKeyDown={event => { if (event.key === 'Escape' && held.current) putBack() }}
       onClick={event => {
-        // Keyboard and assistive activation use the item on the selected friend.
-        if (event.detail !== 0 || !active || held.current) return
-        revealInRoom(roomViewOf(event.currentTarget)?.querySelector('.room-resident[data-selected="true"]') ?? null)
+        // Keyboard and assistive activation use the item's tap action.
+        if (event.detail !== 0 || !enabled || held.current) return
+        if (active) revealInRoom(roomViewOf(event.currentTarget)?.querySelector('.room-resident[data-selected="true"]') ?? null)
         if (onToggle) onToggle()
-        else onUse?.(active)
+        else if (active) onUse?.(active)
       }}>{children}</button>
     {preview && createPortal(<div aria-hidden="true" className="carried-item" style={{ left: preview.client.x - preview.offset.x,
       top: preview.client.y - preview.offset.y, width: preview.width }}>{preview.moved && renderCarry ? renderCarry(preview) : children}</div>, document.body)}
@@ -164,13 +160,6 @@ export function RoomPlushies({ room, active, held, onTake }: {
   return <div className={room === 'bedroom' ? 'shelf-stock pillow-toy' : 'shelf-stock'} role="group" aria-label="Plushies">
     {toys.map(plush => held[plush] ? null : <ShelfItem key={plush} id={`plush-${plush}`} label={PLUSHIE_LABELS[plush]} base={PLUSH_REST[plush]} active={active}
       className={`plush-slot plush-slot-${plush}`} onUse={recipient => onTake(plush, recipient)}><PlushIcon plush={plush} /></ShelfItem>)}
-  </div>
-}
-
-export function KitchenItems({ active, onServe }: { active: CharacterId | null; onServe: (snack: Snack, recipient: CharacterId) => void }) {
-  return <div className="shelf-stock" role="group" aria-label="Kitchen food and drinks">
-    {SNACKS.map(snack => <ShelfItem key={snack} id={snack} label={SNACK_LABELS[snack]} base={PLACES[snack]} active={active}
-      onUse={recipient => onServe(snack, recipient)}><ShelfPortion snack={snack} /></ShelfItem>)}
   </div>
 }
 

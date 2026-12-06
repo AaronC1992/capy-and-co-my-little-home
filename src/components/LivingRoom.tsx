@@ -251,15 +251,22 @@ function Fireplace() {
     <rect x="1226" y="248" width="188" height="150" fill="#d9c6b2" stroke="#c4ad96" strokeWidth="2" />
     <path d="M1226 280h188m-188 30h188m-188 30h188m-188 30h188M1270 248v32m50 0v30m-72 0v30m96 0v30m-48 0v30m-72 0v30" stroke="#c4ad96" strokeWidth="1.6" opacity=".7" />
     <path d="M1250 397V308a70 28 0 0 1 140 0v89Z" fill="#4a3b3a" /><path d="M1254 397V308a66 25 0 0 1 132 0v89Z" fill="#5b4845" />
-    <ellipse className="room-lamp-glow" cx="1320" cy="362" rx="64" ry="42" fill="url(#liv-glow)" />
+    <ellipse className="room-fire-glow" cx="1320" cy="362" rx="64" ry="42" fill="url(#liv-glow)" />
     <rect x="1262" y="378" width="96" height="13" rx="6.5" fill="#8a6045" /><rect x="1274" y="368" width="72" height="12" rx="6" fill="#a2745a" transform="rotate(-4 1310 374)" />
     <circle cx="1262" cy="384.5" r="6" fill="#c9a07c" /><circle cx="1358" cy="384.5" r="6" fill="#c9a07c" />
     <g className="room-fire">
-      <path d={flame(1318, 78, 26)} fill="#f4a259" /><path d={flame(1318, 56, 17)} fill="#ffc470" /><path d="M1318 390c-8-4-9-14-3-22 3 4 6 4 5 0 6 6 9 16 6 22Z" fill="#ffe9a8" />
-      <path d={flame(1346, 46, 14)} fill="#f4a259" /><path d={flame(1292, 40, 12)} fill="#f4a259" />
+      <g className="room-fire-flame room-fire-left"><path d={flame(1290, 53, 15)} fill="#e9844e" /><path d={flame(1290, 34, 8)} fill="#ffc274" /></g>
+      <g className="room-fire-flame room-fire-right"><path d={flame(1346, 49, 15)} fill="#ed9251" /><path d={flame(1346, 29, 7)} fill="#ffd086" /></g>
+      <g className="room-fire-flame">
+        <path d={flame(1318, 78, 26)} fill="#f4a259" /><path d={flame(1318, 56, 17)} fill="#ffc470" />
+        <path d="M1318 390c-8-4-9-14-3-22 3 4 6 4 5 0 6 6 9 16 6 22Z" fill="#ffe9a8" />
+      </g>
+      <circle className="room-fire-ember" cx="1296" cy="358" r="2.1" fill="#ffd186" />
+      <circle className="room-fire-ember" cx="1324" cy="347" r="1.8" fill="#ffe4a5" />
+      <circle className="room-fire-ember" cx="1351" cy="366" r="2.4" fill="#ffb969" />
     </g>
     <rect x="1206" y="396" width="228" height="17" rx="3" fill="#c9b29b" stroke="#b09883" strokeWidth="1.5" /><path d="M1212 399h216" stroke="#ddc9b4" strokeWidth="2" />
-    <ellipse className="room-lamp-glow" cx="1322" cy="452" rx="136" ry="20" fill="url(#liv-glow)" opacity=".5" />
+    <ellipse className="room-fire-glow room-fire-reflection" cx="1322" cy="448" rx="136" ry="26" fill="url(#liv-glow)" />
 
     <rect x="1304" y="206" width="8" height="26" rx="2" fill="#f5e6c4" /><path d="M1308 206v-6" stroke="#c97b5a" strokeWidth="2" strokeLinecap="round" /><ellipse cx="1308" cy="196" rx="2.4" ry="4.5" fill="#f4b45e" />
     <rect x="1298" y="228" width="20" height="4" rx="2" fill="#d2a870" />

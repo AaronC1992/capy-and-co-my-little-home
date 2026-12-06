@@ -42,6 +42,11 @@ function StoveCorner() {
     <path d="M312 132v18l13 8" fill="none" stroke="#6b7567" strokeWidth="4" strokeLinecap="round" />
     <path className="clock-second-hand" d="M312 150v-24" stroke="#ca826d" strokeWidth="2" /><circle cx="312" cy="150" r="3" fill="#97704f" />
 
+    <rect x="229" y="196" width="211" height="8" rx="3" fill="url(#k-oak)" />
+    <path d="M239 204v10l12-10m163 0v10l12-10" fill="#bd946d" />
+    <rect x="345" y="249" width="94" height="8" rx="3" fill="url(#k-oak)" />
+    <path d="M354 257v10l12-10m53 0v10l12-10" fill="#bd946d" />
+
     <rect x="234" y="220" width="169" height="6" rx="3" fill="#a58963" />
     <g fill="none" stroke="#a58963" strokeWidth="3" strokeLinecap="round"><path d="M255 220q-5 12 3 12v18m32-30q-5 12 3 12v18m33-30q-5 12 3 12v18" /></g>
     <ellipse cx="258" cy="255" rx="6" ry="9" fill="#bb9370" /><path d="M286 247h14v14q-7 6-14 0Z" fill="#c19d78" />
@@ -68,6 +73,7 @@ function StoveCorner() {
     <rect x="426" y="144" width="239" height="103" rx="9" fill="#d5bc98" />
     <rect x="432" y="149" width="227" height="91" rx="5" fill="#fff2d6" />
     <path d="M442 162h207" stroke="#ead5ad" strokeWidth="2" />
+    <rect x="427" y="190" width="236" height="8" rx="3" fill="url(#k-oak)" />
     <path d="M440 247v23l26-23m178 0v23l-26-23" fill="#bd946d" />
     <rect x="422" y="238" width="247" height="11" rx="4" fill="url(#k-oak)" />
     <path d="M428 239h235" stroke="#f2d8af" strokeWidth="2" />
@@ -86,16 +92,18 @@ function BreakfastIsland() {
     <rect x="665" y="232" width="152" height="9" rx="3" fill="url(#k-oak)" />
     <HerbPot x={785} y={232} />
 
-    <ellipse cx="739" cy="442" rx="126" ry="8" fill="#897764" opacity=".15" />
-    <path d="M636 346h13l-3 92h-9Zm192 0h13l-2 92h-9Z" fill="#ac8462" />
-    <path d="M647 406h184v7H647Z" fill="#bf9871" />
-    <rect x="634" y="344" width="207" height="21" rx="4" fill="#c79b70" /><path d="M642 358h189" stroke="#b88c64" strokeWidth="2" />
-    <path d="M623 340l7-12h217l7 12Z" fill="#edcba2" /><rect x="623" y="339" width="231" height="10" rx="4" fill="url(#k-oak)" />
+    <rect x="636" y="277" width="68" height="7" rx="3" fill="url(#k-oak)" />
+    <path d="M645 284v10l10-10m38 0v10l-10-10" fill="#bd946d" />
+    <ellipse cx="680" cy="442" rx="178" ry="8" fill="#897764" opacity=".15" />
+    <path d="M518 346h13l-3 92h-9Zm310 0h13l-2 92h-9Z" fill="#ac8462" />
+    <path d="M522 407l8-8h297l8 8v8H522Z" fill="#bf9871" /><path d="M529 405h297" stroke="#dbb888" strokeWidth="3" />
+    <rect x="515" y="344" width="326" height="21" rx="4" fill="#c79b70" /><path d="M527 358h304" stroke="#b88c64" strokeWidth="2" />
+    <path d="M503 340l7-12h337l7 12Z" fill="#edcba2" /><rect x="503" y="339" width="351" height="10" rx="4" fill="url(#k-oak)" />
     <path d="M704 328h68l2 27q-4 5-8 0-4 5-8 0-4 5-8 0-4 5-8 0-4 5-8 0-4 5-8 0-4 5-8 0-4 5-8 0l-7 1Z" fill="url(#k-gingham)" />
   </>
 }
 
-function DrinkHutch() {
+function PantryHutch() {
   return <>
     <ellipse cx="958" cy="415" rx="124" ry="6" fill="#746852" opacity=".13" />
     <path d="M853 401h211v13h-11l-3-7H867l-3 7h-11Z" fill="#998065" />
@@ -103,12 +111,9 @@ function DrinkHutch() {
     <rect x="853" y="151" width="210" height="158" rx="6" fill="#faecd3" />
     <path d="M861 156h193" stroke="#e4d3b6" strokeWidth="3" />
     <path d="M940 133q18 5 36-8m-21 7q-10-2-9-11 9 1 9 11Zm6-1q1-9 11-11-1 10-11 11Z" fill="#718e75" stroke="#718e75" strokeWidth="1.5" />
+    <rect x="850" y="196" width="216" height="9" rx="3" fill="url(#k-oak)" />
     <rect x="847" y="246" width="222" height="10" rx="3" fill="url(#k-oak)" />
-    <g fill="#e4e6cc" stroke="#9baa94" strokeWidth="2">
-      {[0, 1, 2, 3].map(i => <ellipse key={i} cx={881 + i * 14} cy="289" rx="8" ry="18" transform={`rotate(12 ${881 + i * 14} 289)`} />)}
-    </g>
-    <path d="M868 298h72" stroke="#bc9875" strokeWidth="5" strokeLinecap="round" />
-    {[0, 1, 2].map(i => <path key={i} d={`M974 ${301 - i * 6}h63q-4 8-14 8h-35q-12 0-14-8Z`} fill="#fff6e1" stroke="#c5a68b" strokeWidth="1.5" />)}
+    <path d="M864 276h189" stroke="#eedcc1" strokeWidth="2" />
     <path d="M843 309h230" stroke="#ac8461" strokeWidth="8" strokeLinecap="round" />
     {[854, 961].map(x => <g key={x}><rect x={x} y="321" width="101" height="73" rx="4" fill="#dfbd93" />
       <rect x={x + 7} y="328" width="87" height="59" rx="3" fill="none" stroke="#c6a37c" strokeWidth="2" />
@@ -162,6 +167,6 @@ export function KitchenRoom() {
     <rect y="411" width="1520" height="109" fill="url(#k-floor)" /><path d="M0 407h1520" stroke="#c0ab91" strokeWidth="8" />
     <ellipse cx="1268" cy="461" rx="184" ry="17" fill="#c99f85" /><ellipse cx="1268" cy="461" rx="167" ry="12" fill="none" stroke="#ead2b1" strokeWidth="2" />
     <path d="M1128 461h280" stroke="#b78e75" strokeWidth="2" strokeDasharray="4 4" />
-    <StoveCorner /><DrinkHutch /><WashStation /><BreakfastIsland />
+    <StoveCorner /><PantryHutch /><WashStation /><BreakfastIsland />
   </>
 }

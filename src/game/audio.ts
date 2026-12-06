@@ -1,4 +1,6 @@
 import type { Tool } from './model'
+import { ROOM_CUES, ROOM_LOOPS } from './roomSounds'
+import type { RoomCue, RoomLoop, RoomSound } from './roomSounds'
 
 // Every tool has its own little sound; the rest are for dressing up, taking pictures, the capybara being poked
 // or tickled, and everything else.
@@ -12,6 +14,9 @@ export interface RadioSong {
 
 const SONG_FADE = 0.3
 const SONG_GAP = 0.8
+const ROOM_ASSETS = { ...ROOM_CUES, ...ROOM_LOOPS }
+type PlayingAudio = { source: AudioBufferSourceNode; gain: GainNode }
+type RoomLoopRequest = { playing?: PlayingAudio }
 
 // Picks any song to start, then never the one that just played, so the radio always changes tune.
 export function pickSong(count: number, previous: number | null, random: () => number = Math.random): number {
@@ -77,8 +82,12 @@ export class SalonAudio {
   private step = 0
   // Counts radio stops, so a song that finishes loading after the radio was turned off stays quiet.
   private radioTurn = 0
-  private song: { source: AudioBufferSourceNode; gain: GainNode } | null = null
+  private song: PlayingAudio | null = null
   private lastSong: number | null = null
+  private roomBuffers = new Map<string, Promise<AudioBuffer>>()
+  private roomLoops = new Map<RoomLoop, RoomLoopRequest>()
+  private roomShots = new Set<AudioBufferSourceNode>()
+  private roomTurn = 0
 
   async play(sound: Sound = 'chime'): Promise<void> {
     if (typeof AudioContext === 'undefined') throw new Error('This browser does not support Web Audio.')
@@ -105,9 +114,91 @@ export class SalonAudio {
     } catch (error) {
       if (this.context !== context) return
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
-        console.info('Radio audio is waiting for a tap:', error)
+        console.info('Game audio is waiting for a tap:', error)
       } else throw error
     }
+  }
+
+  private loadRoomSound(context: AudioContext, url: string): Promise<AudioBuffer> {
+    const cached = this.roomBuffers.get(url)
+    if (cached) return cached
+    const loading = (async () => {
+      const response = await fetch(url)
+      if (!response.ok) throw new Error(`A room sound could not load (${response.status}).`)
+      return context.decodeAudioData(await response.arrayBuffer())
+    })()
+    this.roomBuffers.set(url, loading)
+    void loading.catch(() => { if (this.roomBuffers.get(url) === loading) this.roomBuffers.delete(url) })
+    return loading
+  }
+
+  async prepareRoomSounds(sounds: readonly RoomSound[]) {
+    if (typeof AudioContext === 'undefined') return
+    const context = this.context ??= new AudioContext()
+    await Promise.all(sounds.map(sound => this.loadRoomSound(context, ROOM_ASSETS[sound].url)))
+  }
+
+  async playRoomCue(cue: RoomCue) {
+    const turn = this.roomTurn
+    await this.wake()
+    const context = this.context
+    if (!context || turn !== this.roomTurn) return
+    const { url, gain: level } = ROOM_CUES[cue]
+    const buffer = await this.loadRoomSound(context, url)
+    if (this.context !== context || turn !== this.roomTurn) return
+    const source = context.createBufferSource()
+    const gain = context.createGain()
+    gain.gain.value = level
+    source.buffer = buffer
+    source.connect(gain).connect(context.destination)
+    this.roomShots.add(source)
+    source.onended = () => { this.roomShots.delete(source); source.disconnect(); gain.disconnect() }
+    source.start()
+  }
+
+  async startRoomLoop(loop: RoomLoop) {
+    if (this.roomLoops.has(loop) || typeof AudioContext === 'undefined') return
+    const request: RoomLoopRequest = {}
+    this.roomLoops.set(loop, request)
+    const context = this.context ??= new AudioContext()
+    const { url, gain: level } = ROOM_LOOPS[loop]
+    try {
+      const buffer = await this.loadRoomSound(context, url)
+      if (this.context !== context || this.roomLoops.get(loop) !== request) return
+      const source = context.createBufferSource()
+      const gain = context.createGain()
+      const now = context.currentTime
+      gain.gain.setValueAtTime(0, now)
+      gain.gain.linearRampToValueAtTime(level, now + .14)
+      source.buffer = buffer
+      source.loop = true
+      source.connect(gain).connect(context.destination)
+      source.onended = () => { source.disconnect(); gain.disconnect() }
+      request.playing = { source, gain }
+      source.start(now)
+    } catch (error) {
+      if (this.roomLoops.get(loop) !== request) return
+      this.roomLoops.delete(loop)
+      throw error
+    }
+  }
+
+  stopRoomLoop(loop: RoomLoop) {
+    const playing = this.roomLoops.get(loop)?.playing
+    this.roomLoops.delete(loop)
+    if (!playing || !this.context) return
+    const { source, gain } = playing
+    const now = this.context.currentTime
+    gain.gain.cancelScheduledValues(now)
+    gain.gain.setValueAtTime(gain.gain.value, now)
+    gain.gain.linearRampToValueAtTime(0, now + .12)
+    source.stop(now + .14)
+  }
+
+  stopRoomCues() {
+    this.roomTurn += 1
+    for (const source of this.roomShots) source.stop()
+    this.roomShots.clear()
   }
 
   // Plays random songs back to back until stopRadio. Resolves once the first song is queued or has failed.
@@ -135,6 +226,10 @@ export class SalonAudio {
     this.context = null
     this.noise = null
     this.heard.clear()
+    this.roomBuffers.clear()
+    this.roomLoops.clear()
+    this.roomShots.clear()
+    this.roomTurn += 1
     this.radioTurn += 1
     this.song = null
     if (context && context.state !== 'closed') await context.close()

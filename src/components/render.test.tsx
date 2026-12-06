@@ -31,6 +31,8 @@ import {
 import type { Member, Scene, Sticker } from '../game/photoBooth'
 import { addPhoto, freshSave } from '../game/storage'
 import { DRINKS, FOODS, freshHome } from '../game/home'
+import { BAKE_RECIPES, INGREDIENTS, bakingOnly, drinkColor } from '../game/kitchen'
+import type { Ingredient } from '../game/kitchen'
 import { REACTION_KINDS } from '../game/reactions'
 import type { Reaction } from '../game/reactions'
 import { RoomResidents } from './RoomResidents'
@@ -101,7 +103,7 @@ describe('application initialization and artwork', () => {
   it('shows the radio playing with everyone dancing, and a plushie in a friend\'s arms instead of where it rests', () => {
     const saved = freshSave()
     saved.active = 'cocoa'
-    for (const { id } of CHARACTERS) saved.locations[id] = 'living-room'
+    for (const { id } of CHARACTERS) saved.locations[id] = ['living-room']
     saved.home.musicPlaying = true
     saved.home.plushies = { bear: 'mochi' }
     vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(saved) })
@@ -117,7 +119,7 @@ describe('application initialization and artwork', () => {
   })
   it('lets a plushie go back to rest when its holder is not in the living room, and quiets the dancing with the radio off', () => {
     const saved = freshSave()
-    saved.locations.cocoa = 'kitchen'
+    saved.locations.cocoa = ['kitchen']
     saved.home.plushies = { bunny: 'cocoa' }
     vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(saved) })
     const html = renderToStaticMarkup(<App />)
@@ -131,7 +133,6 @@ describe('application initialization and artwork', () => {
     vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(saved) })
     for (const room of ['bathroom', 'bedroom', 'kitchen'] as const) {
       saved.home.room = room
-      saved.locations.mochi = room
       const html = renderToStaticMarkup(<App />)
       expect(html).not.toContain('Pick a tool to style hair. Drag friends to move them.')
       expect(html).not.toContain('Take a bubble bath')
@@ -173,7 +174,16 @@ describe('application initialization and artwork', () => {
       expect(html.includes('aria-label="Open dresser"')).toBe(room === 'bedroom')
       expect(html).not.toContain('>Outfits</h3>')
       expect(html).not.toContain('aria-label="Clips"')
-      for (const snack of [...FOODS, ...DRINKS]) expect(html.includes(`data-item="${snack}"`)).toBe(room === 'kitchen')
+      for (const item of Object.keys(INGREDIENTS) as Ingredient[]) {
+        const shelf = bakingOnly(item) ? 'baking' : 'ingredient'
+        expect(html.includes(`data-item="${shelf}-${item}"`)).toBe(room === 'kitchen')
+      }
+      for (const recipe of Object.values(BAKE_RECIPES)) expect(html.includes(`aria-label="${recipe.label}"`)).toBe(room === 'kitchen')
+      expect(html.includes('aria-label="Start oven"')).toBe(room === 'kitchen')
+      for (const snack of [...FOODS, ...DRINKS]) expect(html).not.toContain(`data-item="${snack}"`)
+      expect(html.includes('aria-label="Snack plate"')).toBe(room === 'kitchen')
+      expect(html.includes('aria-label="Blender"')).toBe(room === 'kitchen')
+      expect(html).not.toContain('aria-label="Serve smoothie"')
       expect(html.includes('data-testid="resident-canvas"')).toBe(room === 'kitchen')
       expect(html).not.toContain('aria-label="Radio"')
       expect(html).not.toContain('class="disco"')
@@ -186,7 +196,7 @@ describe('application initialization and artwork', () => {
   it('restores the bedroom plush on a paw or next to its sleeping holder, never twice', () => {
     const saved = freshSave()
     saved.home.room = 'bedroom'
-    saved.locations.mochi = 'bedroom'
+    saved.locations.mochi = ['bedroom']
     saved.home.plushies = { 'sleepy-capy': 'mochi' }
     vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(saved) })
     for (const napping of [false, true]) {
@@ -215,7 +225,7 @@ describe('application initialization and artwork', () => {
     const saved = freshSave()
     saved.active = 'cocoa'
     saved.home.room = 'bathroom'
-    saved.locations = { ...saved.locations, cocoa: 'bathroom', biscuit: 'bathroom', mochi: 'kitchen' }
+    saved.locations = { ...saved.locations, cocoa: ['bathroom'], biscuit: ['bathroom'], mochi: ['kitchen'] }
     saved.looks.biscuit.hat = 'witch'
     vi.stubGlobal('localStorage', {
       getItem: () => JSON.stringify(saved),
@@ -231,7 +241,7 @@ describe('application initialization and artwork', () => {
   it('offers every saved friend in the roster, with their current look, location and appropriate actions', () => {
     const saved = freshSave()
     saved.looks.biscuit.hat = 'witch'
-    saved.locations.biscuit = 'bedroom'
+    saved.locations.biscuit = ['bedroom']
     const html = renderToStaticMarkup(<CharacterRoster room="living-room" active="mochi" locations={saved.locations} looks={saved.looks} onChoose={() => {}} onRemove={() => {}} />)
     for (const label of ['Select Mochi', 'Remove Mochi from this room', 'Bring Biscuit here', 'Bring Cocoa here', 'Bring Matcha here', 'Bring Truffle here']) expect(html).toContain(label)
     for (const marker of ['data-hat="witch"', 'Bedroom', 'Not in a room']) expect(html).toContain(marker)
@@ -240,6 +250,7 @@ describe('application initialization and artwork', () => {
   it('shows an empty room without editing a friend who is elsewhere', () => {
     const saved = freshSave()
     saved.home.room = 'bathroom'
+    saved.locations.mochi = ['living-room', 'bedroom', 'kitchen']
     vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(saved) })
     const html = renderToStaticMarkup(<App />)
     expect(html).toContain('Empty bathroom')
@@ -264,7 +275,7 @@ describe('application initialization and artwork', () => {
   it('restores a sleeping friend under the quilt without putting the selected friend to sleep', () => {
     const saved = freshSave()
     saved.home = { ...saved.home, room: 'bedroom', sleepers: ['cocoa'], activity: { kind: 'nap', resident: 'cocoa' } }
-    saved.locations.mochi = saved.locations.cocoa = 'bedroom'
+    saved.locations.mochi = saved.locations.cocoa = ['bedroom']
     vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(saved) })
     const html = renderToStaticMarkup(<App />)
     expect(html).toContain('Cocoa is tucked in for a nap.')
@@ -280,7 +291,7 @@ describe('application initialization and artwork', () => {
     const saved = freshSave()
     saved.home = { ...saved.home, room, activity: { kind, resident: 'cocoa' } }
     saved.active = 'cocoa'
-    saved.locations.cocoa = room
+    saved.locations.cocoa = [room]
     vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(saved) })
     const html = renderToStaticMarkup(<App />)
     expect(html).toContain(`data-room="${room}"`)
@@ -308,6 +319,21 @@ describe('application initialization and artwork', () => {
       expect(sipping).toContain('Aah!')
       expect(sipping).not.toContain('munch-crumbs')
     }
+    const plate = renderToStaticMarkup(<Capybara look={look} eating={{ kind: 'plate', ingredients: ['apple', 'carrot'] }} />)
+    expect(plate).toContain('data-eating="plate"')
+    expect(plate).toContain('feeding-spoon')
+    const ingredients = ['blueberries', 'water'] as const
+    const smoothie = renderToStaticMarkup(<Capybara look={look} eating={{ kind: 'drink', ingredients }} />)
+    expect(smoothie).toContain('data-eating="drink"')
+    expect(smoothie).toContain(`fill="${drinkColor(ingredients)}"`)
+    expect(smoothie).toContain('sip-cup')
+    const icySip = renderToStaticMarkup(<Capybara look={look} eating={{ kind: 'drink', ingredients: ['strawberry', 'ice'] }} />)
+    expect(icySip).not.toContain('smoothie-shiver')
+    const chilly = renderToStaticMarkup(<Capybara look={look} shivering />)
+    expect(chilly).toContain('mood-chilly')
+    expect(chilly).toContain('smoothie-frost')
+    expect(chilly).toContain('Brrr!')
+    expect(chilly).not.toContain('data-eating=')
   })
   it('looks delighted to be carried, paddling both feet with their polish, and leaves its shadow on the floor', () => {
     const look = createLook('mochi')

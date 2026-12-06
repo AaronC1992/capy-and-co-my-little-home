@@ -65,7 +65,7 @@ function RadioArt({ playing }: { playing: boolean }) {
   </svg>
 }
 
-function CameraArt() {
+export function CameraArt() {
   return <svg viewBox="0 0 60 132" aria-hidden="true" focusable="false">
     <ellipse cx="30" cy="130" rx="26" ry="2.6" fill="#6c6850" opacity=".14" />
     <g stroke="#7d6652" strokeWidth="3.2" strokeLinecap="round"><path d="M30 72 9 129M30 72 51 129" /><path d="M30 72 30 124" stroke="#9a8068" /></g>
@@ -84,12 +84,14 @@ function CameraArt() {
   </svg>
 }
 
-export function LivingItems({ playing, onRadio, onCamera }: {
+export function LivingItems({ playing, fireplaceOn, onRadio, onCamera, onFireplace }: {
   playing: boolean
+  fireplaceOn: boolean
   onRadio: () => void
   onCamera: () => void
+  onFireplace: () => void
 }) {
-  return <div className="shelf-stock" role="group" aria-label="Living room radio and camera">
+  return <div className="shelf-stock living-stock" role="group" aria-label="Living room furniture">
     {/* The front of the toy basket, drawn over the bunny so it sits inside it. */}
     <svg className="stock-art" viewBox="0 0 1520 520" aria-hidden="true" focusable="false">
       <DiscoBall playing={playing} />
@@ -98,5 +100,9 @@ export function LivingItems({ playing, onRadio, onCamera }: {
     </svg>
     <button type="button" className="radio-button" data-playing={playing} aria-label="Radio" aria-pressed={playing} onClick={onRadio}><RadioArt playing={playing} /></button>
     <button type="button" className="camera-button" aria-haspopup="dialog" aria-label="Camera" onClick={onCamera}><CameraArt /></button>
+    <button type="button" className="fireplace-button" aria-pressed={fireplaceOn} aria-label="Fireplace" onClick={onFireplace}>
+      <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill={fireplaceOn ? '#fff0ca' : '#f1e8dc'} stroke="#a7826a" strokeWidth="2" />
+        <path d="M14 7c1 5 6 6 6 10a6 6 0 0 1-12 0c0-2 1-4 3-6l1 3c2-2 2-4 2-7Z" fill={fireplaceOn ? '#db8653' : '#9d8a7b'} /></svg>
+    </button>
   </div>
 }

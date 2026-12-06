@@ -16,7 +16,7 @@ import { isReaction } from '../game/reactions'
 import type { Reaction } from '../game/reactions'
 import type { SprayJet } from '../game/hairSprayer'
 import { isDrink } from '../game/home'
-import type { PlushieId, Snack } from '../game/home'
+import type { PlushieId, ServedSnack } from '../game/home'
 import type { DanceId } from '../game/dances'
 import { KitchenServing } from './KitchenServing'
 import { HELD_PAW, HeldPlush } from './Plushies'
@@ -44,8 +44,9 @@ interface CapybaraProps extends SVGProps<SVGSVGElement> {
   lifted?: Lifted
   // Counts reactions, so poking the same spot again plays its reaction again.
   beat?: number
-  eating?: Snack
+  eating?: ServedSnack
   eatBeat?: number
+  shivering?: boolean
   // Picked up and carried around the room: a delighted face, flapping ears and paddling feet.
   carried?: boolean
   sleeping?: boolean
@@ -70,7 +71,7 @@ interface StrandProps {
 // How the capybara feels about what's happening to its hair right now, or about being poked or tickled.
 export type Mood = 'calm' | 'happy' | 'giggle' | 'squint' | 'shake' | 'breeze' | 'surprised' | Reaction
 // The face that is drawn: a mood, or the delight of being carried around.
-type Face = Mood | 'wheee' | 'asleep'
+type Face = Mood | 'wheee' | 'asleep' | 'chilly'
 
 const WET_TINT = '#35546a'
 const round1 = (value: number) => Math.round(value * 10) / 10
@@ -234,7 +235,7 @@ function lidsFor(mood: Face): [Lid, Lid] {
   if (mood === 'surprised') return ['wide', 'wide']
   if (mood === 'poked-left') return ['shut', 'wide']
   if (mood === 'poked-right') return ['wide', 'shut']
-  if (mood === 'squint' || mood === 'shake' || mood === 'sneeze' || mood === 'asleep') return ['shut', 'shut']
+  if (mood === 'squint' || mood === 'shake' || mood === 'sneeze' || mood === 'asleep' || mood === 'chilly') return ['shut', 'shut']
   return ['happy', 'happy']
 }
 
@@ -259,13 +260,19 @@ function Eyes({ mood, lashes }: { mood: Face; lashes: Lashes }) {
       <ellipse cx={open} cy="263" rx="7.5" ry="10" fill="#503e33" strokeWidth="3" /><path d={`m${open + 3} 258 .1-.1`} stroke="#fff5e4" strokeWidth="4" />{lash}
     </g>
   }
-  if (mood === 'squint' || mood === 'shake' || mood === 'sneeze') return <g className="eyes eyes-squint" fill="none" stroke="#503e33" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
+  if (mood === 'squint' || mood === 'shake' || mood === 'sneeze' || mood === 'chilly') return <g className="eyes eyes-squint" fill="none" stroke="#503e33" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
     <path d="M190 258l14 7-14 7M310 258l-14 7 14 7" />{lash}
   </g>
   return <g className="eyes eyes-happy" fill="none" stroke="#503e33" strokeWidth="5" strokeLinecap="round"><path d="M188 268q10-10 20 0M292 268q10-10 20 0" />{lash}</g>
 }
 
 function Mouth({ mood, lipstick }: { mood: Face; lipstick: Lipstick }) {
+  if (mood === 'chilly') return <g className="chilly-mouth" stroke="#805b45" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+    <LipstickArt lipstick={lipstick} shape="smile" />
+    <path d="M250 307v10" fill="none" />
+    <path d="M232 317q18 7 36 0-3 13-18 13t-18-13Z" fill="#fff9ec" />
+    <path d="M244 321v6m12-6v6" stroke="#bb927d" strokeWidth="2" />
+  </g>
   if (mood === 'giggle' || mood === 'boop' || mood === 'ticklish' || mood === 'wheee') return <g className="mouth-giggle" stroke="#805b45" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
     <LipstickArt lipstick={lipstick} shape="giggle" /><path d="M250 307v9" fill="none" /><path d="M233 316q17 24 34 0Z" fill="#8a5242" />
   </g>
@@ -287,6 +294,7 @@ function Mouth({ mood, lipstick }: { mood: Face; lipstick: Lipstick }) {
 
 const BUBBLE_WORDS: Record<Reaction, string> = { 'poked-left': 'Hey!', 'poked-right': 'Hey!', sneeze: 'Achoo!', boop: 'Boing!', ticklish: 'Hee hee!' }
 const PUFFS = [[222, 340, 9], [250, 350, 11], [278, 340, 9], [204, 354, 6], [296, 354, 6]]
+const FROST_FLAKES = [[139, 238, 1], [359, 263, .85], [127, 301, .64], [371, 318, .7]]
 
 // A speech bubble by the friend's head that pops in when it appears. On the left, the outline is mirrored so the tail
 // still points at the face, while the words still read forwards.
@@ -319,7 +327,7 @@ function ReactionArt({ reaction }: { reaction: Reaction }) {
   </g>
 }
 
-export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', portrait = false, graphics = 'high', hairOffsets, airflow, spray, lifted, beat = 0, eating, eatBeat = 0, carried = false, sleeping = false, holding, hugBeat, dance, bubbleSide = 'right', className, ...props }: CapybaraProps) {
+export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', portrait = false, graphics = 'high', hairOffsets, airflow, spray, lifted, beat = 0, eating, eatBeat = 0, shivering = false, carried = false, sleeping = false, holding, hugBeat, dance, bubbleSide = 'right', className, ...props }: CapybaraProps) {
   const id = useId().replace(/:/g, '')
   const friend = CHARACTERS.find((c) => c.id === look.character)!
   const ear = <>
@@ -329,10 +337,10 @@ export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', po
   // A poke or a styling mood shows over the joy of being carried, which shows over a contented snack or a hug.
   const carrying = sleeping ? undefined : holding
   const hugging = carrying !== undefined && hugBeat !== undefined
-  const visualMood: Face = sleeping ? 'asleep' : mood !== 'calm' ? mood : carried ? 'wheee' : eating || hugging ? 'happy' : 'calm'
+  const visualMood: Face = sleeping ? 'asleep' : mood !== 'calm' ? mood : carried ? 'wheee' : shivering ? 'chilly' : eating || hugging ? 'happy' : 'calm'
   const glad = visualMood === 'happy' || visualMood === 'giggle' || visualMood === 'breeze' || visualMood === 'boop' || visualMood === 'ticklish' || visualMood === 'wheee'
   const reaction = !sleeping && isReaction(mood) ? mood : null
-  const drinking = eating !== undefined && isDrink(eating)
+  const drinking = typeof eating === 'string' ? isDrink(eating) : eating?.kind === 'drink'
   const dancing = dance !== undefined && !carried && !sleeping
   // Body reactions take turns between two copies of their animation, so the same reaction can start over.
   const classes = [className, visualMood !== 'calm' && `mood-${visualMood}`, reaction && `beat-${beat % 2}`, eating && 'eating', eating && `eat-beat-${eatBeat % 2}`, carried && 'carried', dancing && `dance dance-${dance}`].filter(Boolean).join(' ') || undefined
@@ -383,9 +391,16 @@ export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', po
     <HairWear look={look} offsets={hairOffsets} lifted={lifted} />
     {carrying && <HeldPlush plush={carrying} fur={friend.fur} light={friend.light} nails={look.nails} hugBeat={hugging ? hugBeat : undefined} />}
     {hugging && !eating && <g key={`kiss-bubble-${hugBeat}`} className="kiss-bubble" pointerEvents="none" aria-hidden="true"><SpeechBubble words="Mwah!" side={bubbleSide} /></g>}
-    {eating && <g key={eatBeat} className="eating-art" data-eating={eating} pointerEvents="none" aria-hidden="true">
+    {eating && <g key={eatBeat} className="eating-art" data-eating={typeof eating === 'string' ? eating : eating.kind} pointerEvents="none" aria-hidden="true">
       <KitchenServing snack={eating} />
       <SpeechBubble words={drinking ? 'Aah!' : 'Yum!'} side={bubbleSide} />
+    </g>}
+    {visualMood === 'chilly' && <g className="smoothie-reaction" data-reaction="smoothie-shiver" pointerEvents="none" aria-hidden="true">
+      <g className="smoothie-frost" fill="none" stroke="#83b5d0" strokeWidth="3" strokeLinecap="round">
+        {FROST_FLAKES.map(([x, y, size]) => <path key={x} transform={`translate(${x} ${y}) scale(${size})`}
+          d="M0-12v24m-10-18 20 12m-20 0 20-12M-4-9l4 4 4-4m-8 18 4-4 4 4" />)}
+      </g>
+      <g transform="translate(0 -68)"><SpeechBubble words="Brrr!" side={bubbleSide} /></g>
     </g>}
     {airflow && <AirStream jet={airflow} id={id} graphics={graphics} />}
     {spray && <SprayStream jet={spray} id={id} graphics={graphics} />}

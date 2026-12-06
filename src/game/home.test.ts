@@ -2,8 +2,164 @@ import { describe, expect, it } from 'vitest'
 import { freshHome, homeReducer, isHomeState, plushieHeldBy, releasePlushies, roomPosition, SNACKS } from './home'
 import { DANCES, danceAssignments } from './dances'
 import { CHARACTERS } from './model'
+import { BAKE_RECIPES, BAKE_TIME, BLEND_TIME, EMPTY_KITCHEN, MAX_INGREDIENTS, MAX_READY_SERVINGS, POUR_SPOT, blendProgress, blenderDrink, drinkBandColors, drinkColor, isKitchenState, prepareKitchen, recipeIngredients, servingName } from './kitchen'
+import type { Recipe } from './kitchen'
 
 describe('household rooms and activities', () => {
+  it('lets anyone switch the fireplace and keeps its setting on room changes', () => {
+    const house = freshHome()
+    const out = homeReducer(house, { type: 'fireplace' }, null)
+    expect(out.fireplaceOn).toBe(false)
+    const kitchen = homeReducer(out, { type: 'room', room: 'kitchen' }, null)
+    expect(homeReducer(kitchen, { type: 'fireplace' }, null)).toBe(kitchen)
+    const back = homeReducer(kitchen, { type: 'room', room: 'living-room' }, null)
+    expect(back.fireplaceOn).toBe(false)
+    expect(homeReducer(back, { type: 'fireplace' }, null).fireplaceOn).toBe(true)
+  })
+
+  it.each(Object.keys(BAKE_RECIPES) as Recipe[])('bakes %s from its pictured ingredients and collects one serving', recipe => {
+    const start = { type: 'start-baking', now: 4000 } as const
+    const ingredients = recipeIngredients(recipe)
+    let kitchen = prepareKitchen(EMPTY_KITCHEN, { type: 'choose-recipe', recipe })
+    expect(prepareKitchen(kitchen, start)).toBe(kitchen)
+    expect(prepareKitchen(kitchen, { type: 'add-baking', ingredient: 'water' })).toBe(kitchen)
+    expect(prepareKitchen(kitchen, { type: 'add', station: 'blender', ingredient: 'flour' })).toBe(kitchen)
+    for (const ingredient of ingredients) kitchen = prepareKitchen(kitchen, { type: 'add-baking', ingredient })
+    expect(prepareKitchen(kitchen, { type: 'add-baking', ingredient: ingredients[0] })).toBe(kitchen)
+    kitchen = prepareKitchen(kitchen, start)
+    expect(kitchen.baking).toEqual({ recipe, phase: 'baking', ingredients, endsAt: start.now + BAKE_TIME })
+    expect(prepareKitchen(kitchen, { type: 'collect-baking' })).toBe(kitchen)
+    expect(prepareKitchen(kitchen, { type: 'finish-baking', now: start.now + BAKE_TIME - 1 })).toBe(kitchen)
+    const house = homeReducer({ ...freshHome(), kitchen }, { type: 'prepare', action: { type: 'finish-baking', now: start.now + BAKE_TIME } }, null)
+    expect(house.kitchen?.baking?.phase).toBe('ready')
+    const plated = prepareKitchen(house.kitchen!, { type: 'collect-baking' })
+    expect(plated.baking).toEqual({ recipe, phase: 'prep', ingredients: [] })
+    expect(plated.ready[0].snack).toEqual({ kind: 'baked', recipe, ingredients })
+    expect(prepareKitchen(plated, { type: 'collect-baking' })).toBe(plated)
+    expect(isKitchenState(plated)).toBe(true)
+  })
+  it('can plate one slice and consumes only the chosen dish when serving', () => {
+    let home = homeReducer(freshHome(), { type: 'room', room: 'kitchen' }, null)
+    home = homeReducer(home, { type: 'prepare', action: { type: 'load-board', ingredient: 'apple' } }, null)
+    expect(homeReducer(home, { type: 'prepare', action: { type: 'finish-plate' } }, null)).toBe(home)
+    home = homeReducer(home, { type: 'prepare', action: { type: 'chop' } }, null)
+    home = homeReducer(home, { type: 'prepare', action: { type: 'plate-slice', ingredient: 'apple', slice: 1 } }, null)
+    home = homeReducer(home, { type: 'prepare', action: { type: 'finish-plate' } }, null)
+    home = homeReducer(home, { type: 'prepare', action: { type: 'add', station: 'blender', ingredient: 'strawberry' } }, null)
+    home = homeReducer(home, { type: 'prepare', action: { type: 'add', station: 'blender', ingredient: 'ice' } }, null)
+    expect(homeReducer(home, { type: 'serve', id: 2 }, 'mochi')).toBe(home)
+    home = homeReducer(home, { type: 'prepare', action: { type: 'blend', mix: .25 } }, null)
+    expect(home.kitchen?.blender).toEqual(['strawberry', 'ice'])
+    expect(home.kitchen?.ready).toHaveLength(1)
+    home = homeReducer(home, { type: 'prepare', action: { type: 'pour' } }, null)
+    expect(homeReducer(home, { type: 'serve', id: 2 }, null)).toBe(home)
+    expect(home.kitchen?.blender).toEqual([])
+    const served = homeReducer(home, { type: 'serve', id: 2 }, 'mochi')
+    expect(served.activity).toEqual({ kind: 'feed', resident: 'mochi', snack: { kind: 'drink', ingredients: ['strawberry', 'ice'], mix: .25 } })
+    expect(served.kitchen?.ready).toMatchObject([{ id: 1, snack: { kind: 'plate', ingredients: ['apple'] } }])
+    expect(homeReducer(served, { type: 'serve', id: 2 }, 'biscuit')).toBe(served)
+    const plated = homeReducer(served, { type: 'serve', id: 1 }, 'biscuit')
+    expect(plated.activity).toEqual({ kind: 'feed', resident: 'biscuit', snack: { kind: 'plate', ingredients: ['apple'] } })
+    expect(plated.kitchen).toEqual({ ...EMPTY_KITCHEN, nextId: 3, board: { ingredient: 'apple', slices: [0, 2] } })
+    expect(isHomeState(plated)).toBe(true)
+  })
+
+  it('chops food into individual slices and keeps the last slice on the board when the plate is full', () => {
+    for (const ingredient of ['water', 'ice', 'milk'] as const) {
+      expect(prepareKitchen(EMPTY_KITCHEN, { type: 'load-board', ingredient })).toBe(EMPTY_KITCHEN)
+    }
+    const staging = { ...EMPTY_KITCHEN, plate: Array.from({ length: 8 }, () => 'apple' as const) }
+    const raw = prepareKitchen(staging, { type: 'load-board', ingredient: 'cucumber' })
+    const slice = { type: 'plate-slice', ingredient: 'cucumber', slice: 2 } as const
+    expect(prepareKitchen(raw, slice)).toBe(raw)
+    const chopped = prepareKitchen(raw, { type: 'chop' })
+    const plated = prepareKitchen(chopped, slice)
+    expect(plated.board?.slices).toEqual([0, 1])
+    expect(prepareKitchen(plated, slice)).toBe(plated)
+    const full = prepareKitchen(plated, { ...slice, slice: 0 })
+    expect(full.plate).toHaveLength(MAX_INGREDIENTS)
+    expect(prepareKitchen(full, { ...slice, slice: 1 })).toBe(full)
+    expect(full.board?.slices).toEqual([1])
+    expect(isKitchenState(full)).toBe(true)
+    expect(isKitchenState({ ...full, plate: ['water'] })).toBe(false)
+  })
+
+  it('can blend a single ingredient and accepts repeats up to ten ingredients', () => {
+    const apple = { type: 'add', station: 'blender', ingredient: 'apple' } as const
+    const single = prepareKitchen(EMPTY_KITCHEN, apple)
+    expect(prepareKitchen(single, { type: 'blend', mix: 0 })).toBe(single)
+    const blended = prepareKitchen(single, { type: 'blend', mix: .5 })
+    expect(prepareKitchen(blended, { type: 'pour' }).ready[0].snack.ingredients).toEqual(['apple'])
+    let full = blended
+    for (let index = 1; index < MAX_INGREDIENTS; index++) full = prepareKitchen(full, apple)
+    expect(full.blender).toHaveLength(MAX_INGREDIENTS)
+    expect(full.blend?.bands).toHaveLength(MAX_INGREDIENTS)
+    expect(prepareKitchen(full, apple)).toBe(full)
+    expect(isKitchenState(full)).toBe(true)
+    expect(prepareKitchen(full, { type: 'clear', station: 'blender' })).toMatchObject({ blender: [], blend: null })
+  })
+
+  it('keeps ten placed servings in the room and replaces only the oldest on the eleventh', () => {
+    let kitchen = EMPTY_KITCHEN
+    for (let index = 0; index <= MAX_READY_SERVINGS; index++) {
+      if (index % 2 === 0) {
+        kitchen = prepareKitchen({ ...kitchen, plate: ['orange', 'banana'] }, { type: 'finish-plate' })
+      } else {
+        kitchen = prepareKitchen({ ...kitchen, blender: ['grapes', 'milk'] }, { type: 'blend', mix: .5 })
+        kitchen = prepareKitchen(kitchen, { type: 'pour' })
+        kitchen = prepareKitchen(kitchen, { type: 'move-serving', id: index + 1, position: { x: 1000 + index * 45, y: 500 } })
+      }
+    }
+    expect(kitchen.ready.map(item => item.id)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+    expect(kitchen.ready.filter(item => item.snack.kind === 'drink')).toHaveLength(5)
+    expect(kitchen.ready.at(-1)?.snack.kind).toBe('plate')
+    expect(kitchen.blender).toEqual([])
+    expect(kitchen.plate).toEqual([])
+    expect(isKitchenState(kitchen)).toBe(true)
+  })
+
+  it('resumes mixing in the jar and preserves existing colors when adding another ingredient', () => {
+    const initial = { ...EMPTY_KITCHEN, blender: ['strawberry', 'blueberries'] } as const
+    expect(prepareKitchen(initial, { type: 'pour' })).toBe(initial)
+    const brief = prepareKitchen(initial, { type: 'blend', mix: .2 })
+    const mixed = prepareKitchen(brief, { type: 'blend', mix: .8 })
+    expect(mixed.blend?.mix).toBe(1)
+    expect(mixed.ready).toEqual([])
+    const added = prepareKitchen(mixed, { type: 'add', station: 'blender', ingredient: 'orange' })
+    const withIce = prepareKitchen(added, { type: 'add', station: 'blender', ingredient: 'ice' })
+    expect(withIce.blender).toEqual(['strawberry', 'blueberries', 'orange', 'ice'])
+    const drink = blenderDrink(withIce)!
+    expect(drink.mix).toBe(0)
+    const bands = drinkBandColors(drink.ingredients, drink.mix!, drink.bands)
+    expect(bands.slice(0, 2)).toEqual(['rgb(151, 78, 156)', 'rgb(151, 78, 156)'])
+    expect(bands[2]).toBe('rgb(250, 146, 45)')
+    const poured = prepareKitchen(withIce, { type: 'pour' })
+    expect(poured.ready[0]).toMatchObject({ position: POUR_SPOT, snack: drink })
+    expect(poured.blend).toBeNull()
+    expect(poured.blender).toEqual([])
+    expect(isKitchenState(poured)).toBe(true)
+    const next = prepareKitchen({ ...poured, blender: ['apple', 'ice'] }, { type: 'blend', mix: .4 })
+    expect(prepareKitchen(next, { type: 'pour' })).toBe(next)
+    const freed = prepareKitchen(next, { type: 'move-serving', id: 1, position: { x: 990, y: 432 } })
+    expect(prepareKitchen(freed, { type: 'pour' }).ready).toHaveLength(2)
+  })
+
+  it('keeps reds red, mixes red and blue to purple, and leaves distinct bands when held briefly', () => {
+    const ingredients = ['strawberry', 'blueberries', 'ice'] as const
+    const channels = (color: string) => color.slice(4, -1).split(', ').map(Number)
+    const [red, singleGreen] = channels(drinkColor(['apple']))
+    const [deeperRed, deeperGreen] = channels(drinkColor(['apple', 'apple', 'strawberry', 'apple']))
+    expect(deeperRed - deeperGreen).toBeGreaterThan(red - singleGreen)
+    const [weightedRed, , weightedBlue] = channels(drinkColor(['strawberry', 'strawberry', 'strawberry', 'blueberries']))
+    expect(weightedRed).toBeGreaterThan(weightedBlue)
+    expect(drinkColor(ingredients)).toBe('rgb(151, 78, 156)')
+    expect(drinkColor(['blueberries', 'strawberry'])).toBe(drinkColor(ingredients))
+    expect(new Set(drinkBandColors(ingredients, blendProgress(250))).size).toBe(2)
+    expect(new Set(drinkBandColors(ingredients, blendProgress(BLEND_TIME + 100)))).toEqual(new Set([drinkColor(ingredients)]))
+    expect(servingName({ kind: 'drink', ingredients })).toBe('Smoothie')
+    expect(servingName({ kind: 'drink', ingredients: ['banana', 'milk'] })).toBe('Milkshake')
+    expect(servingName({ kind: 'drink', ingredients: ['water', 'orange'] })).toBe('Juice')
+  })
   it('uses the travel left after the entire resident fits, including at the edges', () => {
     const room = { width: 500, height: 300 }, resident = { width: 200, height: 100 }
     expect(roomPosition(150, 50, room, resident)).toEqual({ x: 0.5, y: 0.25 })
@@ -106,6 +262,20 @@ describe('household rooms and activities', () => {
     expect(save({ bear: 'stranger' })).toBe(false)
     expect(save({ rattle: 'mochi' })).toBe(false)
     expect(save([])).toBe(false)
+  })
+
+  it('keeps Mochi’s position, nap, and plushies in their own rooms', () => {
+    const holdBear = homeReducer(freshHome(), { type: 'hold', plushie: 'bear' }, 'mochi')
+    const bedroom = homeReducer(holdBear, { type: 'room', room: 'bedroom' }, 'mochi')
+    const nap = homeReducer(bedroom, { type: 'move', bedSide: 'left', position: { x: .4, y: .8 } }, 'mochi')
+    const cozy = homeReducer(nap, { type: 'hold', plushie: 'sleepy-capy' }, 'mochi')
+    const kitchen = homeReducer(cozy, { type: 'room', room: 'kitchen' }, 'mochi')
+    const moved = homeReducer(kitchen, { type: 'move', bedSide: null, position: { x: .7, y: 1 } }, 'mochi')
+    expect(moved.mochiPositions).toEqual({ bedroom: { x: .4, y: .8 }, kitchen: { x: .7, y: 1 } })
+    expect(moved.sleepers).toEqual(['mochi', null, null])
+    expect(moved.plushies).toEqual({ bear: 'mochi', 'sleepy-capy': 'mochi' })
+    expect(isHomeState(moved)).toBe(true)
+    expect(releasePlushies(moved, 'mochi', 'bedroom').plushies).toEqual({ bear: 'mochi' })
   })
 
   it('hands every friend a different dance, reshuffled by the seed', () => {

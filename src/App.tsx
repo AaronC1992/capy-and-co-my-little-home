@@ -1,17 +1,20 @@
-import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CHARACTERS, salonReducer } from './game/model'
 import type { Blush, CharacterId, ClipKind, HandTool, Spot } from './game/model'
 import type { ShelfEdit } from './game/shelfHair'
 import { wholeHeadRinse } from './game/hairSprayer'
-import { homeReducer, isDrink, ROOM_PLUSHIES, releasePlushies, residentsInRoom, wakeResident } from './game/home'
-import type { BedSide, PlushieId, Snack } from './game/home'
+import { homeReducer, ROOM_PLUSHIES, releasePlushies, residentsInRoom, wakeResident } from './game/home'
+import type { BedSide, PlushieId } from './game/home'
+import { BAKE_TIME, EMPTY_KITCHEN, isSmoothie, migrateKitchen } from './game/kitchen'
+import type { PrepAction } from './game/kitchen'
 import { danceAssignments, newDanceSeed } from './game/dances'
 import { addPhoto, loadGame, SAVE_VERSION, saveGame } from './game/storage'
 import type { StoragePort } from './game/storage'
 import { SalonAudio } from './game/audio'
 import type { Sound } from './game/audio'
 import { RADIO_SONGS } from './game/radio'
+import type { RoomCue, RoomLoop } from './game/roomSounds'
 import { letHairDown, retieHair, styleHair } from './game/hairstyles'
 import type { Hairstyle, HairTie } from './game/hairstyles'
 import { castOf, freshScene, MAX_CAST } from './game/photoBooth'
@@ -25,7 +28,8 @@ import { Settings } from './components/Settings'
 import { CharacterRoster } from './components/CharacterRoster'
 import { RoomResidents } from './components/RoomResidents'
 import type { Dances, Holdings, Hugs, Servings } from './components/RoomResidents'
-import { BathSupplies, KitchenItems, RoomPlushies, SprayCans } from './components/ShelfItems'
+import { BathSupplies, RoomPlushies, SprayCans } from './components/ShelfItems'
+import { KitchenItems } from './components/KitchenItems'
 import { LivingItems } from './components/LivingItems'
 import { RoomLamps } from './components/RoomLamps'
 import type { ShelfToolId } from './components/ShelfItems'
@@ -46,11 +50,26 @@ import { usePwa } from './components/usePwa'
 
 const Gallery = lazy(() => import('./components/Gallery').then((module) => ({ default: module.Gallery })))
 const PhotoBooth = lazy(() => import('./components/PhotoBooth').then((module) => ({ default: module.PhotoBooth })))
-const MODAL_TITLES = { roster: 'Character House Roster', wardrobe: 'Bedroom wardrobe', dresser: 'Bedroom dresser', spray: 'Choose a spray color', makeup: 'Pick your makeup.', nails: 'Paint those paws.', blush: 'Brush on some blush.', updos: 'Hair up, hair down.', gallery: 'A gallery of good hair days.', help: 'Small paws. Endless possibilities.', booth: 'Say capy!', settings: 'Make yourself comfortable.' }
+const PlayGuide = lazy(() => import('./components/PlayGuide'))
+const MEAL_TIME = 2300
+const SMOOTHIE_SHIVER_TIME = 1050
+const MODAL_TITLES = { roster: 'Character House Roster', wardrobe: 'Bedroom wardrobe', dresser: 'Bedroom dresser', spray: 'Choose a spray color', makeup: 'Pick your makeup.', nails: 'Paint those paws.', blush: 'Brush on some blush.', updos: 'Hair up, hair down.', gallery: 'A gallery of good hair days.', help: 'How to play', booth: 'Say capy!', settings: 'Make yourself comfortable.' }
 
 const browserStorage: StoragePort = {
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
+}
+
+function roomSoundFailure(error: unknown) {
+  console.warn('A household sound could not play:', error)
+}
+
+function useRoomLoop(audio: SalonAudio, loop: RoomLoop, playing: boolean) {
+  useEffect(() => {
+    if (!playing) return
+    void audio.startRoomLoop(loop).catch(roomSoundFailure)
+    return () => audio.stopRoomLoop(loop)
+  }, [audio, loop, playing])
 }
 
 export default function App() {
@@ -62,6 +81,10 @@ export default function App() {
   const [photos, setPhotos] = useState(initial.data.photos)
   const [locations, setLocations] = useState(initial.data.locations)
   const [home, setHome] = useState(initial.data.home)
+  const kitchen = useMemo(() => migrateKitchen(home.kitchen) ?? EMPTY_KITCHEN, [home.kitchen])
+  const ovenEndsAt = kitchen.baking?.phase === 'baking' ? kitchen.baking.endsAt : null
+  const fireplaceOn = home.fireplaceOn !== false
+  const [blenderRunning, setBlenderRunning] = useState(false)
   const [danceSeed, setDanceSeed] = useState(newDanceSeed)
   const [hugs, setHugs] = useState<Hugs>({})
   const [servings, setServings] = useState<Servings>({})
@@ -93,6 +116,10 @@ export default function App() {
   const [storageError, setStorageError] = useState(initial.error)
   const [audioError, setAudioError] = useState<string | null>(null)
   const [audio] = useState(() => new SalonAudio())
+  const audibleRoom = sound && visible && modal === null
+  useRoomLoop(audio, 'fire', audibleRoom && home.room === 'living-room' && fireplaceOn)
+  useRoomLoop(audio, 'oven', audibleRoom && home.room === 'kitchen' && ovenEndsAt !== null)
+  useRoomLoop(audio, 'blender', audibleRoom && home.room === 'kitchen' && blenderRunning)
   const hugTimers = useRef(new Map<CharacterId, ReturnType<typeof setTimeout>>())
   const hugCount = useRef(0)
   const feedingTimers = useRef(new Map<CharacterId, ReturnType<typeof setTimeout>>())
@@ -102,7 +129,7 @@ export default function App() {
   const heldBy: Partial<Record<PlushieId, CharacterId>> = {}
   for (const plush of ROOM_PLUSHIES[home.room]) {
     const holder = home.plushies?.[plush]
-    if (holder && locations[holder] === home.room) {
+    if (holder && residents.includes(holder)) {
       holdings[holder] = plush
       heldBy[plush] = holder
     }
@@ -182,6 +209,33 @@ export default function App() {
     if (sound) void audio.play(effect).catch(soundFailure)
   }
 
+  function playRoomCue(cue: RoomCue) {
+    if (audibleRoom) void audio.playRoomCue(cue).catch(roomSoundFailure)
+  }
+
+  useEffect(() => {
+    if (!audibleRoom || (home.room !== 'living-room' && home.room !== 'kitchen')) return
+    void audio.prepareRoomSounds(home.room === 'living-room' ? ['fire', 'fire-light', 'fire-out']
+      : ['blender', 'chop', 'food', 'eat', 'sip', 'pour', 'oven', 'oven-ready']).catch(roomSoundFailure)
+    const wake = () => { void audio.wake().catch(roomSoundFailure) }
+    const events = ['pointerdown', 'pointerup', 'keydown'] as const
+    for (const event of events) window.addEventListener(event, wake, true)
+    return () => {
+      for (const event of events) window.removeEventListener(event, wake, true)
+      audio.stopRoomCues()
+    }
+  }, [audio, audibleRoom, home.room])
+
+  useEffect(() => {
+    if (ovenEndsAt === null) return
+    const timer = window.setTimeout(() => {
+      const now = Math.max(ovenEndsAt, Date.now())
+      setHome(previous => homeReducer(previous, { type: 'prepare', action: { type: 'finish-baking', now } }, null))
+      if (audibleRoom && home.room === 'kitchen' && now - ovenEndsAt < BAKE_TIME) void audio.playRoomCue('oven-ready').catch(roomSoundFailure)
+    }, Math.max(0, ovenEndsAt - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [audio, audibleRoom, home.room, ovenEndsAt])
+
   function toggleSound() {
     setAudioError(null)
     if (!sound) void audio.play().catch(soundFailure)
@@ -252,7 +306,7 @@ export default function App() {
 
   function letGoPlush(plush: PlushieId, to: CharacterId | null) {
     if (!ROOM_PLUSHIES[home.room].some(id => id === plush)) return
-    if (to !== null && locations[to] !== home.room) to = null
+    if (to !== null && !residents.includes(to)) to = null
     if (to === null) {
       setHome(previous => homeReducer(previous, { type: 'release', plushie: plush }, null))
       return
@@ -275,6 +329,11 @@ export default function App() {
     setHome(previous => homeReducer(previous, { type: 'music' }, state.active ?? null))
   }
 
+  function toggleFireplace() {
+    setHome(previous => homeReducer(previous, { type: 'fireplace' }, null))
+    playRoomCue(fireplaceOn ? 'fire-out' : 'fire-light')
+  }
+
   function endServing(recipient: CharacterId) {
     clearTimeout(feedingTimers.current.get(recipient))
     feedingTimers.current.delete(recipient)
@@ -285,17 +344,37 @@ export default function App() {
     })
   }
 
-  function serve(snack: Snack, recipient: CharacterId) {
-    if (home.room !== 'kitchen' || locations[recipient] !== 'kitchen') return
-    setHome(previous => homeReducer(previous, { type: 'feed', snack }, recipient))
-    playSound(isDrink(snack) ? 'sip' : 'munch')
+  function prepareFood(action: PrepAction) {
+    setHome(previous => homeReducer(previous, { type: 'prepare', action }, null))
+    switch (action.type) {
+      case 'pour': playRoomCue('pour'); break
+      case 'chop': playRoomCue('chop'); break
+      case 'plate-slice': case 'finish-plate': case 'add-baking': case 'collect-baking': case 'load-board': case 'add':
+        playRoomCue('food'); break
+      case 'clear': case 'clear-board': case 'choose-recipe': playSound('pop'); break
+    }
+  }
+
+  function serve(id: number, recipient: CharacterId) {
+    if (home.room !== 'kitchen' || !residents.includes(recipient)) return
+    const snack = kitchen.ready.find(item => item.id === id)?.snack
+    if (!snack) return
+    setHome(previous => homeReducer(previous, { type: 'serve', id }, recipient))
+    playRoomCue(snack.kind === 'drink' ? 'sip' : 'eat')
     clearTimeout(feedingTimers.current.get(recipient))
-    setServings(previous => ({ ...previous, [recipient]: { snack, beat: (previous[recipient]?.beat ?? 0) + 1 } }))
-    feedingTimers.current.set(recipient, setTimeout(() => endServing(recipient), 2300))
+    setServings(previous => ({ ...previous, [recipient]: { phase: 'meal', snack, beat: (previous[recipient]?.beat ?? 0) + 1 } }))
+    feedingTimers.current.set(recipient, setTimeout(() => {
+      if (!isSmoothie(snack)) { endServing(recipient); return }
+      setServings(previous => {
+        const meal = previous[recipient]
+        return meal?.phase === 'meal' ? { ...previous, [recipient]: { phase: 'shiver', beat: meal.beat } } : previous
+      })
+      feedingTimers.current.set(recipient, setTimeout(() => endServing(recipient), SMOOTHIE_SHIVER_TIME))
+    }, MEAL_TIME))
   }
 
   function startShower(recipient: CharacterId | null) {
-    if (home.room !== 'bathroom' || (recipient !== null && locations[recipient] !== 'bathroom')) return
+    if (home.room !== 'bathroom' || (recipient !== null && !residents.includes(recipient))) return
     if (recipient !== null) {
       dispatch({ type: 'select', character: recipient })
       dispatch({ type: 'air', edits: wholeHeadRinse(state.looks[recipient]), checkpoint: true })
@@ -319,7 +398,7 @@ export default function App() {
   }
 
   function workOnHair(recipient: CharacterId, edit: ShelfEdit, checkpoint: boolean) {
-    if (home.room !== 'bathroom' || locations[recipient] !== 'bathroom') return
+    if (home.room !== 'bathroom' || !residents.includes(recipient)) return
     dispatch({ type: 'select', character: recipient })
     switch (edit.tool) {
       case 'soap':
@@ -379,7 +458,7 @@ export default function App() {
 
   // The tool's own timer decides when makeup goes on (or comes off), so a friend's look only changes while it is held to their face.
   function applyMakeup(recipient: CharacterId, { slot, item }: MakeupChange) {
-    if (home.room !== 'bathroom' || locations[recipient] !== 'bathroom') return
+    if (home.room !== 'bathroom' || !residents.includes(recipient)) return
     dispatch({ type: 'select', character: recipient })
     dispatch({ type: 'wear', slot, item })
     playSound('pop')
@@ -393,7 +472,7 @@ export default function App() {
 
   // A bottle brought to a friend, or Enter on it, opens the close-up where their nails are painted.
   function paintNails(recipient: CharacterId) {
-    if (home.room !== 'bathroom' || locations[recipient] !== 'bathroom') return
+    if (home.room !== 'bathroom' || !residents.includes(recipient)) return
     dispatch({ type: 'select', character: recipient })
     setModal('nails')
     playSound('pop')
@@ -401,7 +480,7 @@ export default function App() {
 
   // The blush brush works the same way: brought to a friend, or Enter on it, it opens the close-up where their cheeks are brushed.
   function brushBlush(recipient: CharacterId) {
-    if (home.room !== 'bathroom' || locations[recipient] !== 'bathroom') return
+    if (home.room !== 'bathroom' || !residents.includes(recipient)) return
     dispatch({ type: 'select', character: recipient })
     setModal('blush')
     playSound('pop')
@@ -443,10 +522,12 @@ export default function App() {
   }
 
   function chooseResident(character: CharacterId) {
-    if (locations[character] !== home.room) {
-      setHome(previous => releasePlushies(wakeResident(previous, character), character))
-      endHug(character)
-      setLocations(previous => ({ ...previous, [character]: home.room }))
+    if (!residents.includes(character)) {
+      const [from] = locations[character]
+      if (character !== 'mochi' && from) {
+        setHome(previous => releasePlushies(from === 'bedroom' ? wakeResident(previous, character) : previous, character, from))
+      }
+      setLocations(previous => ({ ...previous, [character]: character === 'mochi' ? [...previous.mochi, home.room] : [home.room] }))
     }
     if (state.active !== character) playSound()
     dispatch({ type: 'select', character })
@@ -455,10 +536,10 @@ export default function App() {
 
   function removeResident(character: CharacterId) {
     if (rinse?.recipient === character) setRinse(null)
-    setHome(previous => releasePlushies(wakeResident(previous, character), character))
+    setHome(previous => releasePlushies(home.room === 'bedroom' ? wakeResident(previous, character) : previous, character))
     endHug(character)
     if (feedingTimers.current.has(character)) endServing(character)
-    setLocations(previous => ({ ...previous, [character]: null }))
+    setLocations(previous => ({ ...previous, [character]: previous[character].filter(room => room !== home.room) }))
     if (state.active === character) {
       const next = residents.find(id => id !== character) ?? null
       dispatch({ type: 'select', character: next })
@@ -467,14 +548,14 @@ export default function App() {
     setModal(null)
   }
 
-  const roomItems = home.room === 'kitchen' ? <KitchenItems active={state.active} onServe={serve} />
+  const roomItems = home.room === 'kitchen' ? <KitchenItems active={state.active} kitchen={kitchen} onPrepare={prepareFood} onServe={serve} onBlendRunning={setBlenderRunning} />
     : home.room === 'bathroom' ? <><BathSupplies active={state.active} onWork={workOnHair} onFlutter={setShelfFlutter} looks={state.looks} graphics={graphics.quality} fps={graphics.fps}
       heldTool={heldShelfTool} onToggle={toggleShelfTool} onOpenSprays={() => setModal('spray')} onOpenUpdos={openUpdos}
       makeupJob={makeupJob} polish={polish} blush={blush} onOpenMakeup={() => setModal('makeup')}
       onMakeup={applyMakeup} onUseMakeup={touchUpMakeup} onPaintNails={paintNails} onBlush={brushBlush} />
       <ShowerHandle running={rinse !== null} onStart={turnShowerHandle} />{rinse && <ShowerWater />}</>
     : home.room === 'bedroom' ? <WardrobeDoors onOpen={furniture => setModal(look ? furniture : 'roster')} />
-    : home.room === 'living-room' ? <LivingItems playing={home.musicPlaying} onRadio={toggleRadio} onCamera={openBooth} /> : null
+    : home.room === 'living-room' ? <LivingItems playing={home.musicPlaying} fireplaceOn={fireplaceOn} onFireplace={toggleFireplace} onRadio={toggleRadio} onCamera={openBooth} /> : null
   const furniture = <><RoomLamps room={home.room} off={home.lampsOff} onToggle={lamp => setHome(previous => homeReducer(previous, { type: 'lamp', lamp }, null))} />
     <RoomPlushies room={home.room} active={state.active} held={heldBy} onTake={letGoPlush} />{roomItems}</>
   // Above the friends, so a can stays within reach wherever it falls.
@@ -484,7 +565,9 @@ export default function App() {
   const serving = state.active ? servings[state.active] : undefined
   const activeRinse = state.active !== null && rinse?.recipient === state.active
   function renderResidents(picture?: (carried: boolean, bubbleSide: BubbleSide, sleeping: boolean) => ReactNode) {
-    return <>{furniture}<RoomResidents active={state.active} residents={residents} looks={state.looks} positions={home.positions}
+    const mochiPosition = home.mochiPositions?.[home.room]
+    const positions = mochiPosition ? { ...home.positions, mochi: mochiPosition } : home.positions
+    return <>{furniture}<RoomResidents active={state.active} residents={residents} looks={state.looks} positions={positions}
       movable={!toolInHand} onSelect={chooseResident} onMove={moveResident} picture={picture} servings={servings}
       sleepers={home.room === 'bedroom' ? home.sleepers : undefined} holdings={holdings} hugs={hugs} dances={dances} onLetGoPlush={(plush, _from, to) => letGoPlush(plush, to)} />
       {sprayCans}</>
@@ -501,7 +584,7 @@ export default function App() {
         <span className="nav-divider" />
         <button className="nav-button gallery-button" aria-label="My gallery" onClick={() => setModal('gallery')}><Icon name="gallery" size={20} /><span>My gallery</span>{photos.length > 0 && <span className="gallery-count">{photos.length}</span>}</button>
         <button className="nav-button settings-button" onClick={() => setModal('settings')} aria-label="Settings and install"><Icon name="settings" size={20} /><span>Settings</span></button>
-        <button className="help-button" onClick={() => setModal('help')} aria-label="How to play"><Icon name="help" size={23} /></button>
+        <button className="help-button" onClick={() => setModal('help')} aria-label="How to play" aria-haspopup="dialog"><Icon name="help" size={23} /></button>
       </nav>
     </header>
     <main className="main-shell">
@@ -512,8 +595,8 @@ export default function App() {
       </div>
       <div className="play-column" ref={playArea}>
         {!look ? <section className="studio-panel empty-room" aria-label={`Empty ${ROOM_LABELS[home.room].toLowerCase()}`}>
-          <RoomView room={home.room}>{furniture}{sprayCans}</RoomView><p>No one is here yet.</p>
-        </section> : <Studio key={home.room} look={look} tool={tool} color={color} clip={clip} dispatch={dispatch} onStyle={playSound} onPutDown={() => { if (home.room === 'bedroom') setClip(null); else setTool(null) }} canUndo={state.history.length > 0} graphics={graphics.quality} fps={graphics.fps} active={visible && modal === null} room={home.room} dance={dances[look.character]} holding={holdings[look.character]} hugBeat={hugs[look.character]} eating={serving?.snack} eatBeat={serving?.beat} shampooBeat={shampooBeat} rinsing={activeRinse} shelfFlutter={shelfFlutter?.recipient === look.character ? shelfFlutter.offsets : undefined} renderResidents={renderResidents} />}
+          <RoomView room={home.room} fireplaceOn={fireplaceOn}>{furniture}{sprayCans}</RoomView><p>No one is here yet.</p>
+        </section> : <Studio key={home.room} look={look} tool={tool} color={color} clip={clip} dispatch={dispatch} onStyle={playSound} onPutDown={() => { if (home.room === 'bedroom') setClip(null); else setTool(null) }} canUndo={state.history.length > 0} graphics={graphics.quality} fps={graphics.fps} active={visible && modal === null} room={home.room} fireplaceOn={fireplaceOn} dance={dances[look.character]} holding={holdings[look.character]} hugBeat={hugs[look.character]} serving={serving} shampooBeat={shampooBeat} rinsing={activeRinse} shelfFlutter={shelfFlutter?.recipient === look.character ? shelfFlutter.offsets : undefined} renderResidents={renderResidents} />}
         {friend && look && <ActivityStatus home={home} resident={friend.id}
           rinseMessage={activeRinse ? `${friend.name} is rinsing under the shower!` : undefined} />}
       </div>
@@ -536,16 +619,7 @@ export default function App() {
         }} />
         : modal === 'booth' ? <PhotoBooth looks={state.looks} active={boothHost} scene={scene} onScene={setScene} onSound={playSound} onSnap={takePhoto} />
         : modal === 'settings' ? <Settings graphics={graphics} pwa={pwa} />
-        : <div className="help-content">
-          <div className="help-step"><span>1</span><div><h3>Make yourself at home.</h3><p>Open <strong>Character Select</strong> to see every saved friend. Choose one to bring them here or select someone already in the room. Tools work on the selected friend, who stands on a green ring with a filled name tag. When your hands are free, drag any friend to move them anywhere in the room. They lift off the floor with a happy “Wheee!”, kick their feet while you carry them, and land with a little bounce. Picking up a hair tool or a clip keeps everyone still while you style; tap its tile again to free your hands. Friends stay where you leave them. Removing one from a room never erases their look. If part of the room is off to one side, drag or swipe the floor or walls to look around, or carry a friend to the edge to take them farther along.</p></div></div>
-          <div className="help-step"><span>2</span><div><h3>Visit the bathroom mirror.</h3><p>Pick up Brush, Comb, or Scissors from the wooden rack beside the mirror. Move the bristles or teeth through the hair to style it, or slide the blades across a lock to cut there. Rub the tub soap or shower shampoo over the locks you want to lather. Rinse a patch with the sink sprayer or move your friend into the shower on the right for a full rinse. Tap the round shower handle to start the water, even when the stall is empty. Pan left for Grow, Curl, Crimp, and Blow-dry. Hold Grow by the hair, or bare scalp, to make it longer. Hold the curling wand by a lock for a wave, or linger for a ringlet. Hold the crimper on a lock for zigzag crimps. Sweep the dryer to send warm air along the hair. Pull away to pause or release to put the tool back. You can also tap a tool, or focus it and press Enter, to equip it. Pan left to the cabinet and press the crate of spray cans to choose a color. A can drops to the floor; carry it to the hair and hold it close to spray color there, or let go and it falls to the floor. Up to five cans stay out, and the oldest one disappears when you take a sixth. Beside the mirror, the beauty cabinet holds the makeup case: press it to pick a lash, eyeshadow, lipstick or the remover, then hold the tool on the matching spot of your friend's face until the ring fills. Bring the blush brush to a friend to choose their blush. Press the mirror itself to put the hair up: pick a hair tie, then a style such as a ponytail, buns, braids, or a mohawk. Shake it out lets the hair down again.</p></div></div>
-          <div className="help-step"><span>3</span><div><h3>Dress up in the bedroom.</h3><p>Pan left and tap the wardrobe for outfits, hats, and shoes, or the mirrored dresser for clips, jewelry, glasses, and headbands. Tap a pair of shoes to try them on, or tap the same pair to go barefoot. Picking a clip returns you to your friend so you can tap to add more. Drag an accessory and release it on your friend to place it. While you hold it, <strong>Take it all off</strong> becomes a bin: drop it there to remove just that accessory. Otherwise the button removes all accessories but keeps the outfit, shoes, and makeup. Undo works until you change rooms or friends.</p></div></div>
-          <div className="help-step"><span>4</span><div><h3>Polish their paws.</h3><p>In the bathroom, carry the nail polish bottle from the beauty cabinet to a friend to open a close-up of their paws. Pick a color beside it, then tap for a dot or drag for a stripe, and switch colors to draw on the same nail. Choose a fine brush and zoom in for details. Polish remover erases only where you brush.</p></div></div>
-          <div className="help-step"><span>5</span><div><h3>Say capy!</h3><p>In the living room, tap the camera on its tripod to start picture mode. Choose who is in the picture, up to three friends, then pick a backdrop, a frame, a color look and an effect. Add stickers by tapping the picture, drag them around, and make them bigger, turn them or flip them. Write a few words under it, then Snap! Open My gallery from any room to see or download it.</p></div></div>
-          <div className="help-step"><span>6</span><div><h3>Play around the house.</h3><p>Tap any lamp to turn it off or on. In the living room, tap the radio on the mantel: a disco ball lowers from the ceiling and everyone dances. Tap the radio again to stop the music and send the ball back up. Drag the teddy from the window bench, the bunny from the basket, or the sleepy capybara from the bedroom pillow onto a friend for a cuddle. Awake friends hug and kiss their toy, then hold it in one paw. A sleeping friend keeps it beside their pillow. Drag it to another friend to share, or onto the floor to put it back. In the bedroom, drag a friend onto the mattress for a nap. Drag them out to wake them, or use the arrow keys on their name to move into or out of bed. In the kitchen, drag food or a drink from a shelf or the table onto any friend. With a keyboard, choose a friend, Tab to a toy, food or drink, and press Enter or Space. There are no meters, countdowns or penalties.</p></div></div>
-          <div className="parent-note"><h3>A note for grown-ups</h3><p>No ads, accounts, purchases, or tracking. Looks stay on this device and browser, not in the cloud. Clearing browser data clears the gallery. Download favorites first. Sound is optional; with Sound on, the radio plays five kid-friendly instrumental songs, made with ElevenLabs Music, in random order.</p><p>Keyboard: Tab to controls, Enter or Space to use them. Tab to the room and use the left and right arrow keys to look around it. On a name tag, use the arrow keys to move that friend when no tool or clip is in hand. On the capybara, Enter applies the hair tool in hand, adds the clip in hand, or gives a playful boop when your hands are free. On a makeup tool, the blush brush or the polish bottle, Enter uses it on the selected friend. Escape closes this window.</p></div>
-          <button className="primary-button" onClick={() => setModal(null)}>Let's play <Icon name="arrow" size={19} /></button>
-        </div>}
+        : <PlayGuide onClose={() => setModal(null)} />}
     </Suspense></Modal>}
   </div>
 }

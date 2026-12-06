@@ -4,15 +4,16 @@ import { isScene, MAX_CAST } from './photoBooth'
 import type { Scene } from './photoBooth'
 import type { CharacterId, Clip, Look, Looks, MakeupSlot, Outfit, Strand } from './model'
 import { freshNails, isNails } from './nails'
-import { freshHome, isHomeState, isLegacyHomeState, isRoom, ORIGINAL_RESIDENTS, residentsInRoom, widenPositions } from './home'
+import { freshHome, isHomeState, isLegacyHomeState, isRoom, ORIGINAL_RESIDENTS, ROOMS, residentsInRoom, widenPositions } from './home'
 import type { HomeState, ResidentRooms, RoomId } from './home'
+import { migrateKitchen } from './kitchen'
 
 export const STORAGE_KEY = 'capy-and-co:v1'
 export const MAX_PHOTOS = 12
 // Photos from before the photo booth have no scene, and photos of one friend have no others.
 // `look` is the first friend in the picture and `others` are the rest of the group.
 export interface Photo { id: string; look: Look; createdAt: string; scene?: Scene; others?: Look[] }
-export const SAVE_VERSION = 9
+export const SAVE_VERSION = 14
 export interface SavedGame { version: typeof SAVE_VERSION; active: CharacterId | null; locations: ResidentRooms; home: HomeState; looks: Looks; photos: Photo[]; sound: boolean }
 // Saves made when curls were simply on or off hold a yes or no instead of how curly the hair is,
 // and saves from before dress-up have no outfit at all.
@@ -35,9 +36,9 @@ type StoredLook = Omit<Look, 'hair' | 'outfit' | keyof Wearables | OptionalStyle
 const MAKEUP_SLOTS = Object.keys(MAKEUP) as MakeupSlot[]
 type StoredRoster<T> = Record<typeof ORIGINAL_RESIDENTS[number], T> & Partial<Record<CharacterId, T>>
 type StoredGame = Pick<SavedGame, 'sound'> & {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | typeof SAVE_VERSION
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | typeof SAVE_VERSION
   household?: unknown
-  locations?: StoredRoster<RoomId | null>
+  locations?: StoredRoster<RoomId | null | RoomId[]>
   active?: unknown
   home?: unknown
   looks: StoredRoster<StoredLook>
@@ -48,7 +49,9 @@ export interface StoragePort { getItem(key: string): string | null; setItem(key:
 const LEGACY_CURL = 0.4
 
 export function freshSave(): SavedGame {
-  return { version: SAVE_VERSION, active: 'mochi', locations: mapCharacters(id => id === 'mochi' ? 'living-room' : null), home: freshHome(), looks: createLooks(), photos: [], sound: true }
+  const locations = mapCharacters(id => id === 'mochi' ? [...ROOMS] : [])
+  const home = { ...freshHome(), mochiPositions: { kitchen: { x: 0.55, y: 1 } } }
+  return { version: SAVE_VERSION, active: 'mochi', locations, home, looks: createLooks(), photos: [], sound: true }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -129,14 +132,17 @@ function isRoster(value: unknown, legacy: boolean, valid: (entry: unknown, id: C
 }
 
 function isSave(value: unknown): value is StoredGame {
-  if (!isRecord(value) || typeof value.version !== 'number' || ![1, 2, 3, 4, 5, 6, 7, 8, SAVE_VERSION].includes(value.version) || typeof value.sound !== 'boolean'
+  if (!isRecord(value) || typeof value.version !== 'number' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, SAVE_VERSION].includes(value.version) || typeof value.sound !== 'boolean'
     || (value.household !== undefined && !Array.isArray(value.household))
-    || (value.version >= 7 && !isRoster(value.locations, value.version < SAVE_VERSION, v => v === null || isRoom(v)))
     || (value.version === 5 && !isHomeState(value.home) && !isLegacyHomeState(value.home))
     || (value.version >= 6 && !isHomeState(value.home))
     || (value.home !== undefined && !isHomeState(value.home) && !(value.version === 5 && isLegacyHomeState(value.home)))) return false
+  const threeFriends = value.version < 9
+  if (value.version >= 10 && !isRoster(value.locations, false, (rooms, id) => Array.isArray(rooms)
+    && rooms.every(isRoom) && new Set(rooms).size === rooms.length && (id === 'mochi' || rooms.length <= 1))) return false
+  if (value.version >= 7 && value.version < 10 && !isRoster(value.locations, threeFriends, room => room === null || isRoom(room))) return false
   // An already-open tab can save its old 13-strand state during a development refresh.
-  if (!isRoster(value.looks, value.version < SAVE_VERSION, (look, id) => isLook(look, true) && look.character === id)) return false
+  if (!isRoster(value.looks, threeFriends, (look, id) => isLook(look, true) && look.character === id)) return false
   if (!Array.isArray(value.photos) || value.photos.length > MAX_PHOTOS) return false
   const ids = new Set<string>()
   return value.photos.every((photo: unknown) => {
@@ -151,7 +157,7 @@ function isSave(value: unknown): value is StoredGame {
 function migrateHousehold(value: unknown, active: unknown, room: RoomId): ResidentRooms {
   const members = Array.isArray(value) ? value.filter(isCharacter) : []
   if (!members.length) members.push(isCharacter(active) ? active : 'mochi')
-  return mapCharacters(id => members.includes(id) ? room : null)
+  return mapCharacters(id => members.includes(id) ? [room] : [])
 }
 
 function readHome(value: unknown): HomeState {
@@ -203,13 +209,19 @@ export function loadGame(storage: StoragePort): { data: SavedGame; error: string
   try {
     const text = storage.getItem(STORAGE_KEY)
     if (text === null) return { data: freshSave(), error: null }
-    const parsed: unknown = JSON.parse(text)
+    const raw: unknown = JSON.parse(text)
+    const parsed = isRecord(raw) && (raw.version === 10 || raw.version === 11) && isRecord(raw.home) && raw.home.kitchen !== undefined
+      ? { ...raw, home: { ...raw.home, kitchen: migrateKitchen(raw.home.kitchen) } }
+      : raw
     if (!isSave(parsed)) throw new Error('The saved salon data has an invalid format.')
     const saved = readHome(parsed.home)
     const home = parsed.version >= 8 || !saved.positions ? saved : { ...saved, positions: widenPositions(saved.positions) }
     const savedLocations = parsed.version >= 7 ? parsed.locations : undefined
-    const locations = savedLocations ? mapCharacters(id => savedLocations[id] ?? null) : migrateHousehold(parsed.household, parsed.active, home.room)
-    const active = isCharacter(parsed.active) && locations[parsed.active] === home.room
+    const locations = savedLocations ? mapCharacters(id => {
+      const rooms = savedLocations[id]
+      return Array.isArray(rooms) ? rooms : rooms ? [rooms] : []
+    }) : migrateHousehold(parsed.household, parsed.active, home.room)
+    const active = isCharacter(parsed.active) && locations[parsed.active].includes(home.room)
       ? parsed.active : residentsInRoom(locations, home.room)[0] ?? null
     return { data: {
       version: SAVE_VERSION, active, locations, home, sound: parsed.sound,

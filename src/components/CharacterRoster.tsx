@@ -1,5 +1,6 @@
 import { CHARACTERS } from '../game/model'
 import type { CharacterId, Looks } from '../game/model'
+import { ROOMS } from '../game/home'
 import type { ResidentRooms, RoomId } from '../game/home'
 import { Capybara } from './Capybara'
 import { ROOM_LABELS } from './HouseholdHome'
@@ -14,14 +15,14 @@ export function CharacterRoster({ active, locations, room, looks, onChoose, onRe
 }) {
   return <ul className="house-roster">
     {CHARACTERS.map(({ id, name, backdrop }) => {
-      const location = locations[id]
-      const here = location === room
+      const rooms = locations[id]
+      const here = rooms.includes(room)
       const action = here ? 'Select' : 'Bring here'
       return <li key={id}>
         <button type="button" className="roster-friend" aria-pressed={id === active} aria-describedby={`roster-location-${id}`}
           aria-label={here ? `Select ${name}` : `Bring ${name} here`} onClick={() => onChoose(id)}>
           <span className="roster-portrait" style={{ background: backdrop }}><Capybara look={looks[id]} graphics="low" aria-hidden="true" /></span>
-          <span><strong>{name}</strong><small id={`roster-location-${id}`}>{location ? ROOM_LABELS[location] : 'Not in a room'}</small></span>
+          <span><strong>{name}</strong><small id={`roster-location-${id}`}>{rooms.length === ROOMS.length ? 'All rooms' : rooms.map(place => ROOM_LABELS[place]).join(' · ') || 'Not in a room'}</small></span>
           <span className="roster-action">{id === active ? 'Selected' : action}</span>
         </button>
         {here && <button type="button" className="text-button roster-remove" aria-label={`Remove ${name} from this room`} onClick={() => onRemove(id)}>Remove</button>}

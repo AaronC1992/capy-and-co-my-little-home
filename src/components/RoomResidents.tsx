@@ -3,7 +3,7 @@ import type { CSSProperties, PointerEvent, ReactNode } from 'react'
 import { CHARACTERS } from '../game/model'
 import type { CharacterId, Look, Looks, Spot } from '../game/model'
 import { DEFAULT_POSITIONS, PLUSHIE_LABELS, roomPosition } from '../game/home'
-import type { BedSide, HomeState, PlushieId, Snack } from '../game/home'
+import type { BedSide, HomeState, PlushieId, ServedSnack } from '../game/home'
 import type { DanceId } from '../game/dances'
 import { Capybara } from './Capybara'
 import { TuckedIn } from './BedroomRoom'
@@ -24,7 +24,8 @@ const SIDE_MARGIN = 0.04
 // Draws the selected friend's live picture, told whether the friend is being carried and which side of their head
 // has room for a speech bubble.
 type Picture = (carried: boolean, bubbleSide: BubbleSide, sleeping: boolean) => ReactNode
-export type Servings = Partial<Record<CharacterId, { snack: Snack; beat: number }>>
+export type Serving = { phase: 'meal'; snack: ServedSnack; beat: number } | { phase: 'shiver'; beat: number }
+export type Servings = Partial<Record<CharacterId, Serving>>
 // Who is holding which plush, which friends are in the middle of a hug (by hug number), and who is dancing to which dance.
 export type Holdings = Partial<Record<CharacterId, PlushieId>>
 export type Hugs = Partial<Record<CharacterId, number>>
@@ -232,7 +233,8 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
   // Being carried lifts the friend inside the frame. The frame itself stays put on the floor with their shadow, ring and
   // name tag, so the drag keeps measuring the same box.
   const art = picture ? picture(carried, bubbleSide, tucked) : <Capybara look={look} graphics="low" carried={carried} sleeping={tucked}
-    bubbleSide={bubbleSide} eating={serving?.snack} eatBeat={serving?.beat} holding={holding} hugBeat={hugBeat} dance={dance} aria-hidden="true" />
+    bubbleSide={bubbleSide} eating={serving?.phase === 'meal' ? serving.snack : undefined} eatBeat={serving?.beat} shivering={serving?.phase === 'shiver'}
+    holding={holding} hugBeat={hugBeat} dance={dance} aria-hidden="true" />
   const body = <>
     <span className="resident-shadow" />
     <span className="resident-lift"><span className="resident-swing" style={{ '--lean': `${lean.toFixed(1)}deg` } as CSSProperties}>

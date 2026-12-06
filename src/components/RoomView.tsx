@@ -22,7 +22,7 @@ export function roomViewOf(element: Element | null): HTMLElement | null {
 }
 
 // Keep scrolling even when a carried friend or item is held still at the edge.
-export function trackRoomEdge(view: HTMLElement, pointer: () => { start: Spot; client: Spot } | null, onScroll?: () => void) {
+export function trackRoomEdge(view: HTMLElement, pointer: () => { start: Spot; client: Spot } | null, onScroll?: () => void, canPan?: (client: Spot) => boolean) {
   let frame: number, then = performance.now(), place: number | null = null
   const step = (now: number) => {
     const drag = pointer()
@@ -32,7 +32,7 @@ export function trackRoomEdge(view: HTMLElement, pointer: () => { start: Spot; c
     const edge = view.getBoundingClientRect(), zone = Math.min(56, edge.width / 6), x = drag.client.x
     const depth = x < edge.left + zone && x < drag.start.x ? (x - edge.left - zone) / zone
       : x > edge.right - zone && x > drag.start.x ? (x - edge.right + zone) / zone : 0
-    if (depth) {
+    if (depth && (!canPan || canPan(drag.client))) {
       const before = view.scrollLeft
       // Accumulate fractions so rounding scrollLeft doesn't stall a slow scroll.
       place = Math.max(0, Math.min(view.scrollWidth - view.clientWidth, (place ?? before) + Math.max(-1, Math.min(1, depth)) * .9 * elapsed))
@@ -61,7 +61,7 @@ interface Pan { id: number; from: number; scroll: number; moved: boolean; speed:
 
 // When the panorama is wider than its window, a finger swipes it natively; a mouse or pen drags the walls or
 // floor here. Only the room picture pans it, so pressing a friend, a name tag or a soap bubble never does.
-export function RoomView({ room, stageRef, children }: { room: RoomId; stageRef?: Ref<HTMLDivElement>; children?: ReactNode }) {
+export function RoomView({ room, fireplaceOn = true, stageRef, children }: { room: RoomId; fireplaceOn?: boolean; stageRef?: Ref<HTMLDivElement>; children?: ReactNode }) {
   const view = useRef<HTMLDivElement>(null)
   const pan = useRef<Pan | null>(null)
   const suppressDoorClick = useRef(false)
@@ -156,7 +156,7 @@ export function RoomView({ room, stageRef, children }: { room: RoomId; stageRef?
     }
   }
 
-  return <div ref={view} className="room-view" data-panning={panning} tabIndex={0} role="group"
+  return <div ref={view} className="room-view" data-panning={panning} data-fireplace-on={room === 'living-room' ? fireplaceOn : undefined} tabIndex={0} role="group"
     aria-label="Room. Drag the floor or walls, or use the left and right arrow keys, to look around."
     onPointerDown={start} onPointerMove={drag} onPointerUp={event => end(event, true)}
     onPointerCancel={event => end(event, false)} onLostPointerCapture={event => end(event, false)}

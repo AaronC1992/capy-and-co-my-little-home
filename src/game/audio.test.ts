@@ -53,11 +53,12 @@ class FakeAudioContext {
     let band: { type: string; frequency: FakeParam } | null = null
     const source = Object.assign(new FakeNode(), {
       buffer: null as { song?: string } | null,
+      loop: false,
       onended: null as (() => void) | null,
       stoppedAt: null as number | null,
       connect<T>(node: T) { band = node as typeof band; return node },
       start(at: number) {
-        context.started.push(this.buffer?.song ? `song ${this.buffer.song} at ${at.toFixed(3)}` : `${band?.type} noise ${band?.frequency.steps.join('>')} at ${at.toFixed(3)}`)
+        context.started.push(this.buffer?.song ? `${this.loop ? 'loop' : 'song'} ${this.buffer.song} at ${at.toFixed(3)}` : `${band?.type} noise ${band?.frequency.steps.join('>')} at ${at.toFixed(3)}`)
       },
       stop(at: number) { this.stoppedAt = at },
     })
@@ -208,7 +209,7 @@ describe('living-room radio', () => {
     const blocked = new DOMException('A gesture is required.', 'NotAllowedError')
     resume.mockRejectedValueOnce(blocked)
     await expect(audio.wake()).resolves.toBeUndefined()
-    expect(waiting).toHaveBeenCalledWith('Radio audio is waiting for a tap:', blocked)
+    expect(waiting).toHaveBeenCalledWith('Game audio is waiting for a tap:', blocked)
 
     const failed = new Error('Audio device is unavailable.')
     resume.mockRejectedValueOnce(failed)
@@ -219,5 +220,25 @@ describe('living-room radio', () => {
     const onError = vi.fn()
     await audio.startRadio([], onError)
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'The radio has no songs to play.' }))
+  })
+
+  it('cancels a loading blender loop when the blender is released and reuses the decoded audio', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    let finish = (_response: Response) => {}
+    const fetchSound = vi.fn(() => new Promise<Response>(resolve => { finish = resolve }))
+    vi.stubGlobal('fetch', fetchSound)
+    const audio = new SalonAudio()
+    const first = audio.startRoomLoop('blender')
+    audio.stopRoomLoop('blender')
+    finish(new Response('blender sample'))
+    await first
+    const context = FakeAudioContext.last
+    expect(context.started).toEqual([])
+
+    await audio.startRoomLoop('blender')
+    expect(fetchSound).toHaveBeenCalledOnce()
+    expect(context.started).toEqual(['loop blender sample at 0.000'])
+    audio.stopRoomLoop('blender')
+    expect(context.sources[0].stoppedAt).toBeCloseTo(.14)
   })
 })

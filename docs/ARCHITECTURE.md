@@ -1,4 +1,4 @@
-# Capy & Co. architecture
+# Capy & Co. My Little Home architecture
 
 ## Why this stack
 

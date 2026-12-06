@@ -2,7 +2,7 @@
 
 ## Scope
 
-The fantasy RPG/VR project was cancelled before implementation. The current deliverable is **Capy & Co.**, an original, playable browser-based capybara household and hair studio.
+The fantasy RPG/VR project was cancelled before implementation. The current deliverable is **Capy & Co. My Little Home**, an original, playable browser-based capybara household and hair studio.
 
 ## Implemented
 
@@ -145,12 +145,12 @@ Verification on an isolated production origin, without changing the normal game'
 
 ### GitHub Pages deployment
 
-The game is live at https://aaronc1992.github.io/capy-and-co/ from the public repository https://github.com/AaronC1992/capy-and-co.
+The game is live at https://aaronc1992.github.io/capy-and-co-my-little-home/ from the public repository https://github.com/AaronC1992/capy-and-co-my-little-home.
 
 - Pages uses the **GitHub Actions** source. `.github/workflows/deploy.yml` runs on every push to `main` (and manually): `npm ci`, `npm test`, `npm run build`, then publishes `dist`. A failing test blocks the deployment.
-- `vite.config.ts` sets `base: './'` so the same build works under the `/capy-and-co/` subpath.
+- `vite.config.ts` sets `base: './'` so the same build works under the `/capy-and-co-my-little-home/` subpath.
 - The README starts with a **Play now!** button (`docs/play-now.svg`) that links to the live game.
-- Verification: the first workflow run passed (build 14 s, deploy 12 s). The live page, JS, CSS and favicon return HTTP 200. In Chromium the live game loads with no console errors or failed requests, brushing across the hair changed 90 of its 195 strand paths, and the README button renders on GitHub and links to the game.
+- Verification on the original `capy-and-co` site: the first workflow run passed (build 14 s, deploy 12 s). The live page, JS, CSS and favicon returned HTTP 200. In Chromium the live game loaded with no console errors or failed requests, brushing across the hair changed 90 of its 195 strand paths, and the README button rendered on GitHub and linked to the game.
 - Not verified: touch on a physical tablet, or on iOS Safari.
 
 ## Browser checks
@@ -583,7 +583,7 @@ Use a current Chrome/Edge desktop browser, Android Chrome, and iPad/iPhone Safar
 
 ## Known limitations and next milestone
 
-Hosted publicly on GitHub Pages at https://aaronc1992.github.io/capy-and-co/ (see "GitHub Pages deployment" above). The source now supports PWA installation and offline launch after a complete initial download; there is no native installer or cloud gallery. Browser storage is per origin and can be cleared by the device, so pictures saved on one device or browser do not appear on another. Hair consists of stylized editable locks, not fluid strand simulation; outfits use predefined positions, while hats, glasses, headbands, clips, and stickers can be placed anywhere.
+Hosted publicly on GitHub Pages at https://aaronc1992.github.io/capy-and-co-my-little-home/ (see "GitHub Pages deployment" above). The source now supports PWA installation and offline launch after a complete initial download; there is no native installer or cloud gallery. Browser storage is per origin and can be cleared by the device, so pictures saved on one device or browser do not appear on another. Hair consists of stylized editable locks, not fluid strand simulation; outfits use predefined positions, while hats, glasses, headbands, clips, and stickers can be placed anywhere.
 
 Kitchen feeding uses drag-and-drop or keyboard activation, with no cooking mini-game or ingredient inventory. The radio plays five bundled 30-second ElevenLabs Music songs and respects the global Sound setting. Real iPad/Android hardware testing is still needed before calling the new room controls device-certified.
 

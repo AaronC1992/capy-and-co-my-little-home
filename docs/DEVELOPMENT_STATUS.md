@@ -46,6 +46,7 @@ The fantasy RPG/VR project was cancelled before implementation. The current deli
 - No ads, accounts, purchases, analytics, remote fonts, or external artwork.
 - Automatic capability-based graphics with manual Low/Medium/High overrides, 30 FPS power-saving mode, reduced effects, batched pointer input, and hidden/offscreen rendering suspension.
 - Installable PWA with relative manifest/icons, complete-release offline caching, deferred updates, and Settings-based installation/offline status.
+- Its own installed-app and browser-tab icon, different from the hair salon game's: the capybara peeking out of a little house with a heart on the gable and a "2" badge for the second edition.
 
 ## Automated checks
 

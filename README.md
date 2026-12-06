@@ -212,6 +212,8 @@ pwa/
   service-worker.js        Scope-isolated, complete-release offline caching
 public/
   manifest.webmanifest     Install metadata and relative icon/start URLs
+  favicon.svg              App icon artwork: the capybara at home with a "2" badge (the PNG icons are rendered from it)
+  icon-192.png, icon-512.png, apple-touch-icon.png   Installed-app icons
 scripts/
   generate-radio-music.mjs Composes the radio songs with the ElevenLabs Music API (keeps their prompts)
 docs/

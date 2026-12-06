@@ -12,6 +12,8 @@ import type { StoragePort } from './game/storage'
 import { SalonAudio } from './game/audio'
 import type { Sound } from './game/audio'
 import { RADIO_SONGS } from './game/radio'
+import { letHairDown, retieHair, styleHair } from './game/hairstyles'
+import type { Hairstyle, HairTie } from './game/hairstyles'
 import { castOf, freshScene, MAX_CAST } from './game/photoBooth'
 import { Icon } from './components/Icon'
 import { Studio } from './components/Studio'
@@ -29,6 +31,7 @@ import { RoomLamps } from './components/RoomLamps'
 import type { ShelfToolId } from './components/ShelfItems'
 import { SprayPicker } from './components/SprayPicker'
 import { BlushModal, MakeupPicker, NailModal } from './components/BeautyPopups'
+import { UpdoPanel } from './components/Hairstyles'
 import { directChange } from './game/makeupApply'
 import type { MakeupChange, MakeupJob } from './game/makeupApply'
 import type { Polish } from './game/nails'
@@ -43,7 +46,7 @@ import { usePwa } from './components/usePwa'
 
 const Gallery = lazy(() => import('./components/Gallery').then((module) => ({ default: module.Gallery })))
 const PhotoBooth = lazy(() => import('./components/PhotoBooth').then((module) => ({ default: module.PhotoBooth })))
-const MODAL_TITLES = { roster: 'Character House Roster', wardrobe: 'Bedroom wardrobe', dresser: 'Bedroom dresser', spray: 'Choose a spray color', makeup: 'Pick your makeup.', nails: 'Paint those paws.', blush: 'Brush on some blush.', gallery: 'A gallery of good hair days.', help: 'Small paws. Endless possibilities.', booth: 'Say capy!', settings: 'Make yourself comfortable.' }
+const MODAL_TITLES = { roster: 'Character House Roster', wardrobe: 'Bedroom wardrobe', dresser: 'Bedroom dresser', spray: 'Choose a spray color', makeup: 'Pick your makeup.', nails: 'Paint those paws.', blush: 'Brush on some blush.', updos: 'Hair up, hair down.', gallery: 'A gallery of good hair days.', help: 'Small paws. Endless possibilities.', booth: 'Say capy!', settings: 'Make yourself comfortable.' }
 
 const browserStorage: StoragePort = {
   getItem: (key) => localStorage.getItem(key),
@@ -79,6 +82,8 @@ export default function App() {
   const [makeupJob, setMakeupJob] = useState<MakeupJob | null>(null)
   const [polish, setPolish] = useState<Polish | null>('Peony')
   const [blush, setBlush] = useState<Blush>('rosy')
+  // The hair tie the updos use; null styles the hair without one.
+  const [tie, setTie] = useState<HairTie | null>('scrunchie')
   const [clip, setClip] = useState<ClipKind | null>(null)
   const [modal, setModal] = useState<keyof typeof MODAL_TITLES | null>(null)
   const playArea = useRef<HTMLDivElement>(null)
@@ -113,7 +118,7 @@ export default function App() {
   const boothHost: CharacterId = state.active ?? CHARACTERS[0].id
   const toolInHand = (home.room === 'bathroom' && tool !== null) || (home.room === 'bedroom' && clip !== null)
   const heldShelfTool = home.room !== 'bathroom' || !toolInHand ? null : tool === 'soap' ? soapSource
-    : tool === 'wash' || tool === 'grow' || tool === 'curl' || tool === 'blower' || tool === 'brush' || tool === 'comb' || tool === 'snip' ? tool : null
+    : tool === 'wash' || tool === 'grow' || tool === 'curl' || tool === 'crimp' || tool === 'blower' || tool === 'brush' || tool === 'comb' || tool === 'snip' ? tool : null
   const heldCan = toolInHand && tool === 'color' && cans.some(can => can.id === canInHand) ? canInHand : null
   const save = useRef(initial.data)
 
@@ -324,6 +329,9 @@ export default function App() {
       case 'curl':
         dispatch({ type: 'curl', edits: edit.edits, checkpoint })
         break
+      case 'crimp':
+        dispatch({ type: 'crimp', edits: edit.edits, checkpoint })
+        break
       case 'grow': case 'snip':
         dispatch({ type: 'lengths', edits: edit.edits, checkpoint })
         break
@@ -399,6 +407,35 @@ export default function App() {
     playSound('pop')
   }
 
+  // The mirror opens the updo picker for the selected friend; with nobody here it opens the roster instead.
+  function openUpdos() {
+    setModal(look ? 'updos' : 'roster')
+    playSound('pop')
+  }
+
+  function putHairUp(style: Hairstyle) {
+    if (!look) return
+    dispatch({ type: 'hairstyle', ...styleHair(look, style, tie) })
+    setModal(null)
+    playSound()
+  }
+
+  function letDown() {
+    if (!look) return
+    dispatch({ type: 'hairstyle', ...letHairDown(look) })
+    setModal(null)
+    playSound('pop')
+  }
+
+  // Picking a tie also swaps the ties already in the hair, or takes them out for "no tie".
+  function chooseTie(next: HairTie | null) {
+    setTie(next)
+    const retied = look && retieHair(look, next)
+    if (!retied) return
+    dispatch({ type: 'hairstyle', ...retied })
+    playSound('pop')
+  }
+
   function moveResident(character: CharacterId, position: Spot, surface: BedSide | 'shower' | null) {
     setHome(previous => homeReducer(previous, { type: 'move', position, bedSide: surface === 'shower' ? null : surface }, character))
     if (surface === 'shower') startShower(character)
@@ -432,7 +469,7 @@ export default function App() {
 
   const roomItems = home.room === 'kitchen' ? <KitchenItems active={state.active} onServe={serve} />
     : home.room === 'bathroom' ? <><BathSupplies active={state.active} onWork={workOnHair} onFlutter={setShelfFlutter} looks={state.looks} graphics={graphics.quality} fps={graphics.fps}
-      heldTool={heldShelfTool} onToggle={toggleShelfTool} onOpenSprays={() => setModal('spray')}
+      heldTool={heldShelfTool} onToggle={toggleShelfTool} onOpenSprays={() => setModal('spray')} onOpenUpdos={openUpdos}
       makeupJob={makeupJob} polish={polish} blush={blush} onOpenMakeup={() => setModal('makeup')}
       onMakeup={applyMakeup} onUseMakeup={touchUpMakeup} onPaintNails={paintNails} onBlush={brushBlush} />
       <ShowerHandle running={rinse !== null} onStart={turnShowerHandle} />{rinse && <ShowerWater />}</>
@@ -491,6 +528,7 @@ export default function App() {
         }} onWear={() => playSound('pop')} dispatch={dispatch} />
         : modal === 'spray' ? <SprayPicker onPick={spawnCan} />
         : modal === 'makeup' ? <MakeupPicker job={makeupJob} onPick={pickMakeup} />
+        : modal === 'updos' && look ? <UpdoPanel tie={tie} onTie={chooseTie} onStyle={putHairUp} onLetDown={letDown} />
         : modal === 'nails' && look ? <NailModal look={look} color={polish} canUndo={state.history.length > 0} dispatch={dispatch} onColor={setPolish} onPaint={() => playSound('pop')} />
         : modal === 'blush' && look ? <BlushModal look={look} canUndo={state.history.length > 0} dispatch={dispatch} onBlush={item => {
           if (item !== 'none') setBlush(item)
@@ -500,7 +538,7 @@ export default function App() {
         : modal === 'settings' ? <Settings graphics={graphics} pwa={pwa} />
         : <div className="help-content">
           <div className="help-step"><span>1</span><div><h3>Make yourself at home.</h3><p>Open <strong>Character Select</strong> to see every saved friend. Choose one to bring them here or select someone already in the room. Tools work on the selected friend, who stands on a green ring with a filled name tag. When your hands are free, drag any friend to move them anywhere in the room. They lift off the floor with a happy “Wheee!”, kick their feet while you carry them, and land with a little bounce. Picking up a hair tool or a clip keeps everyone still while you style; tap its tile again to free your hands. Friends stay where you leave them. Removing one from a room never erases their look. If part of the room is off to one side, drag or swipe the floor or walls to look around, or carry a friend to the edge to take them farther along.</p></div></div>
-          <div className="help-step"><span>2</span><div><h3>Visit the bathroom mirror.</h3><p>Pick up Brush, Comb, or Scissors from the wooden rack beside the mirror. Move the bristles or teeth through the hair to style it, or slide the blades across a lock to cut there. Rub the tub soap or shower shampoo over the locks you want to lather. Rinse a patch with the sink sprayer or move your friend into the shower on the right for a full rinse. Tap the round shower handle to start the water, even when the stall is empty. Pan left for Grow, Curl, and Blow-dry. Hold Grow by the hair, or bare scalp, to make it longer. Hold the curling wand by a lock for a wave, or linger for a ringlet. Sweep the dryer to send warm air along the hair. Pull away to pause or release to put the tool back. You can also tap a tool, or focus it and press Enter, to equip it. Pan left to the cabinet and press the crate of spray cans to choose a color. A can drops to the floor; carry it to the hair and hold it close to spray color there, or let go and it falls to the floor. Up to five cans stay out, and the oldest one disappears when you take a sixth. Beside the mirror, the beauty cabinet holds the makeup case: press it to pick a lash, eyeshadow, lipstick or the remover, then hold the tool on the matching spot of your friend's face until the ring fills. Bring the blush brush to a friend to choose their blush.</p></div></div>
+          <div className="help-step"><span>2</span><div><h3>Visit the bathroom mirror.</h3><p>Pick up Brush, Comb, or Scissors from the wooden rack beside the mirror. Move the bristles or teeth through the hair to style it, or slide the blades across a lock to cut there. Rub the tub soap or shower shampoo over the locks you want to lather. Rinse a patch with the sink sprayer or move your friend into the shower on the right for a full rinse. Tap the round shower handle to start the water, even when the stall is empty. Pan left for Grow, Curl, Crimp, and Blow-dry. Hold Grow by the hair, or bare scalp, to make it longer. Hold the curling wand by a lock for a wave, or linger for a ringlet. Hold the crimper on a lock for zigzag crimps. Sweep the dryer to send warm air along the hair. Pull away to pause or release to put the tool back. You can also tap a tool, or focus it and press Enter, to equip it. Pan left to the cabinet and press the crate of spray cans to choose a color. A can drops to the floor; carry it to the hair and hold it close to spray color there, or let go and it falls to the floor. Up to five cans stay out, and the oldest one disappears when you take a sixth. Beside the mirror, the beauty cabinet holds the makeup case: press it to pick a lash, eyeshadow, lipstick or the remover, then hold the tool on the matching spot of your friend's face until the ring fills. Bring the blush brush to a friend to choose their blush. Press the mirror itself to put the hair up: pick a hair tie, then a style such as a ponytail, buns, braids, or a mohawk. Shake it out lets the hair down again.</p></div></div>
           <div className="help-step"><span>3</span><div><h3>Dress up in the bedroom.</h3><p>Pan left and tap the wardrobe for outfits, hats, and shoes, or the mirrored dresser for clips, jewelry, glasses, and headbands. Tap a pair of shoes to try them on, or tap the same pair to go barefoot. Picking a clip returns you to your friend so you can tap to add more. Drag an accessory and release it on your friend to place it. While you hold it, <strong>Take it all off</strong> becomes a bin: drop it there to remove just that accessory. Otherwise the button removes all accessories but keeps the outfit, shoes, and makeup. Undo works until you change rooms or friends.</p></div></div>
           <div className="help-step"><span>4</span><div><h3>Polish their paws.</h3><p>In the bathroom, carry the nail polish bottle from the beauty cabinet to a friend to open a close-up of their paws. Pick a color beside it, then tap for a dot or drag for a stripe, and switch colors to draw on the same nail. Choose a fine brush and zoom in for details. Polish remover erases only where you brush.</p></div></div>
           <div className="help-step"><span>5</span><div><h3>Say capy!</h3><p>In the living room, tap the camera on its tripod to start picture mode. Choose who is in the picture, up to three friends, then pick a backdrop, a frame, a color look and an effect. Add stickers by tapping the picture, drag them around, and make them bigger, turn them or flip them. Write a few words under it, then Snap! Open My gallery from any room to see or download it.</p></div></div>

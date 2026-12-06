@@ -3,7 +3,7 @@ import { useId } from 'react'
 import { GLITTER, RAINBOW } from '../game/model'
 import { RAINBOW_COLORS } from '../game/dye'
 
-export type IconName = 'sparkles' | 'heart' | 'camera' | 'gallery' | 'undo' | 'reset' | 'sound' | 'muted' | 'close' | 'download' | 'trash' | 'arrow' | 'check' | 'brush' | 'comb' | 'snip' | 'grow' | 'curl' | 'soap' | 'wash' | 'blower' | 'color' | 'help' | 'settings' | 'friends'
+export type IconName = 'sparkles' | 'heart' | 'camera' | 'gallery' | 'undo' | 'reset' | 'sound' | 'muted' | 'close' | 'download' | 'trash' | 'arrow' | 'check' | 'brush' | 'comb' | 'snip' | 'grow' | 'curl' | 'crimp' | 'soap' | 'wash' | 'blower' | 'color' | 'help' | 'settings' | 'friends'
 
 function CapyHead({ fur, muzzle }: { fur: string; muzzle: string }) {
   return <g stroke="#614d3e" strokeWidth="1.1">
@@ -49,6 +49,17 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="M11 5v6.8" stroke="#ffedba" /><path d="M14.4 5.5v7l1.5 1.4" fill="none" />
       <rect x="9" y="13.8" width="6" height="9.2" rx="2" fill="#bd8794" /><circle cx="12" cy="16.4" r="1" fill="#f9dda4" stroke="none" />
     </g>
+  </g>,
+  // A crimping iron: two ridged plates on a handle, with a zigzag of crimped hair beside them.
+  crimp: <g strokeWidth="1.1">
+    <path d="M18 19.5q1 3 4.6 2.6" fill="none" />
+    <g transform="rotate(-37 12 12)">
+      <rect x="8.2" y=".8" width="7.6" height="6.2" rx="1.9" fill="#cbb8e6" />
+      <rect x="8.2" y="7.4" width="7.6" height="6.2" rx="1.9" fill="#b19ad0" />
+      <path d="M10 2.6v2.6m2-2.6v2.6m2-2.6v2.6M10 9.2v2.6m2-2.6v2.6m2-2.6v2.6" fill="none" stroke="#f6effd" />
+      <rect x="9" y="13.8" width="6" height="9.2" rx="2" fill="#bd8794" /><circle cx="12" cy="16.4" r="1" fill="#f9dda4" stroke="none" />
+    </g>
+    <path d="m4 4 2.4 2.2L4 8.4l2.4 2.2L4 12.8" fill="none" />
   </g>,
   soap: <><rect x="2" y="10" width="19" height="11" rx="5" fill="#efb7c3" /><path d="M7 14h9m-8 3h6" stroke="#b57c94" /><circle cx="7" cy="6" r="3" fill="#f4fffc" /><circle cx="16" cy="4" r="2" fill="#d8eff0" /><circle cx="20" cy="8" r="2.5" fill="#f4fffc" /></>,
   blower: <><path d="m8 12 1 9h5l-2-10" fill="#b5a0d8" /><path d="M14 5 21 3v11l-7-2" fill="#bad9de" /><rect x="2" y="3" width="14" height="11" rx="5" fill="#9ccbd2" /><circle cx="7" cy="8.5" r="2" fill="#effcfc" /><path d="M11 21v2m12-17h1m-1 5h1" /></>,

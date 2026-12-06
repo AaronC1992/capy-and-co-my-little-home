@@ -3,20 +3,21 @@ import type { HairSample, Point } from './hair'
 import { addShape, isBald, roundShape } from './hairLayout'
 import type { HairShape } from './hairLayout'
 import { HairBlower } from './hairBlower'
-import { HairCurler } from './hairCurl'
+import { HairCrimper, HairCurler } from './hairCurl'
 import { BRUSH_RADIUS } from './hairBrush'
 import { COMB_RADIUS, HairComb } from './hairComb'
 import { HairMotion } from './hairMotion'
 import { CUT_REACH, cutHairStroke, HairGrowth } from './hairEditing'
 import { HairSprayer, SPRAY_RADIUS } from './hairSprayer'
 import { sprayStroke, sprayTargets } from './colorSpray'
-import type { HairAirEdit, HairCurlEdit, HairLengthEdit, HairPoseEdit, HairSprayEdit, Look } from './model'
+import { isTextured } from './model'
+import type { HairAirEdit, HairCrimpEdit, HairCurlEdit, HairLengthEdit, HairPoseEdit, HairSprayEdit, Look } from './model'
 
-export type ShelfHairTool = 'soap' | 'curl' | 'blower' | 'wash' | 'grow' | 'brush' | 'comb' | 'snip' | 'color'
-export type ShelfEdit = { tool: 'soap'; strands: number[] } | { tool: 'curl'; edits: HairCurlEdit[] }
+export type ShelfHairTool = 'soap' | 'curl' | 'crimp' | 'blower' | 'wash' | 'grow' | 'brush' | 'comb' | 'snip' | 'color'
+export type ShelfEdit = { tool: 'soap'; strands: number[] } | { tool: 'curl'; edits: HairCurlEdit[] } | { tool: 'crimp'; edits: HairCrimpEdit[] }
   | { tool: 'blower' | 'wash'; edits: HairAirEdit[] } | { tool: 'grow' | 'snip'; edits: HairLengthEdit[] }
   | { tool: 'brush' | 'comb'; locks: HairPoseEdit[] } | { tool: 'color'; edits: HairSprayEdit[] }
-export const TOOL_REACH = { soap: 24, curl: 30, blower: 80, wash: SPRAY_RADIUS * 1.6, grow: 28,
+export const TOOL_REACH = { soap: 24, curl: 30, crimp: 30, blower: 80, wash: SPRAY_RADIUS * 1.6, grow: 28,
   brush: BRUSH_RADIUS, comb: COMB_RADIUS, snip: CUT_REACH, color: 46 }
 
 // One continuous contact with one friend. Restarting on re-entry avoids curling or soaping
@@ -31,6 +32,7 @@ export class ShelfHairStroke {
   private sampledHair: Look['hair']
   private spray?: HairSprayer
   private curler?: HairCurler
+  private crimper?: HairCrimper
   private growth?: HairGrowth
   private motion?: HairMotion
   private comb?: HairComb
@@ -107,7 +109,7 @@ export class ShelfHairStroke {
       this.motion.step((now - this.motionTime) / 1000, reducedMotion)
       this.motionTime = now
       const drawn = this.motion.offsets()
-      const locks = new Map<number, HairPoseEdit>(taken.filter(index => look.hair[index].curl > 0)
+      const locks = new Map<number, HairPoseEdit>(taken.filter(index => isTextured(look.hair[index]))
         .map(index => [index, { index, flow: look.hair[index].flow }]))
       this.flutter = []
       for (const index of this.motion.heldStrands()) {
@@ -124,6 +126,11 @@ export class ShelfHairStroke {
       this.curler ??= new HairCurler(look, rest, now)
       const edits = this.curler.move(look, rest, now)
       return edits.length ? { tool: 'curl', edits } : null
+    }
+    if (this.tool === 'crimp') {
+      this.crimper ??= new HairCrimper(look, rest, now)
+      const edits = this.crimper.move(look, rest, now)
+      return edits.length ? { tool: 'crimp', edits } : null
     }
     if (this.tool === 'blower') {
       this.dryer ??= new HairBlower(this.base, at, now, reducedMotion, rest)

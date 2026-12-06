@@ -55,7 +55,7 @@ export function CarriedHairTool({ tool, flat, room, client, looks, onWork, onFlu
       const visible = (p: Spot) => p.x >= bounds.left && p.x <= bounds.right && p.y >= bounds.top && p.y <= bounds.bottom
       if (!matrix || document.hidden || !visible(client)) { touching(null); cutting(false); setAim(null); return }
       const tip = nozzle ? new DOMPoint(nozzle.flip / 2, nozzle.mouth.y)
-        : new DOMPoint(12, flat || tool === 'curl' || tool === 'snip' || tool === 'brush' ? 6 : 12)
+        : new DOMPoint(12, flat || tool === 'curl' || tool === 'crimp' || tool === 'snip' || tool === 'brush' ? 6 : 12)
       const probe = tip.matrixTransform(matrix)
       let hit: Hit | null = null
       for (const { id } of CHARACTERS) {

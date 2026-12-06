@@ -34,6 +34,9 @@ import { DRINKS, FOODS, freshHome } from '../game/home'
 import { REACTION_KINDS } from '../game/reactions'
 import type { Reaction } from '../game/reactions'
 import { RoomResidents } from './RoomResidents'
+import { Icon } from './Icon'
+import { HairstyleIcon, UpdoPanel } from './Hairstyles'
+import { HAIR_TIES, HAIRSTYLE_LABELS, HAIRSTYLES } from '../game/hairstyles'
 import { BathSupplies } from './ShelfItems'
 import { SprayPicker } from './SprayPicker'
 import { CharacterRoster } from './CharacterRoster'
@@ -152,11 +155,12 @@ describe('application initialization and artwork', () => {
       expect(html.includes('data-item="shampoo"')).toBe(room === 'bathroom')
       expect(html.includes('data-item="soap-bar"')).toBe(room === 'bathroom')
       expect(html.includes('data-item="wash"')).toBe(room === 'bathroom')
-      for (const [id, label] of [['grow', 'Grow'], ['curl', 'Curl'], ['blower', 'Blow-dry'], ['brush', 'Brush'], ['comb', 'Comb'], ['snip', 'Scissors']]) {
+      for (const [id, label] of [['grow', 'Grow'], ['curl', 'Curl'], ['crimp', 'Crimp'], ['blower', 'Blow-dry'], ['brush', 'Brush'], ['comb', 'Comb'], ['snip', 'Scissors']]) {
         expect(html.includes(`data-item="${id}"`)).toBe(room === 'bathroom')
         expect(count(html, `aria-label="${label}"`)).toBe(room === 'bathroom' ? 1 : 0)
       }
       expect(html.includes('aria-label="Styling tools by the sink"')).toBe(room === 'bathroom')
+      expect(html.includes('aria-label="Mirror: updos and hair ties"')).toBe(room === 'bathroom')
       expect(html.includes('aria-label="Color spray cans"')).toBe(room === 'bathroom')
       expect(html).not.toContain('aria-label="Spray colors"')
       expect(html).not.toContain('class="spray-can')
@@ -737,7 +741,7 @@ describe('dress-up outfits', () => {
   it('shows the beauty cabinet, with no panel in the way, the blush brush and polish bottle always in it, and a makeup tool only once it is taken out', () => {
     const noop = () => {}
     const cabinet = (extra: Partial<Parameters<typeof BathSupplies>[0]> = {}) => renderToStaticMarkup(<BathSupplies active="mochi" onWork={noop} onFlutter={noop} looks={createLooks()} graphics="high" fps={60}
-      onToggle={noop} heldTool={null} onOpenSprays={noop} makeupJob={null} polish="Peony" blush="rosy" onOpenMakeup={noop} onMakeup={noop} onUseMakeup={noop} onPaintNails={noop} onBlush={noop} {...extra} />)
+      onToggle={noop} heldTool={null} onOpenSprays={noop} onOpenUpdos={noop} makeupJob={null} polish="Peony" blush="rosy" onOpenMakeup={noop} onMakeup={noop} onUseMakeup={noop} onPaintNails={noop} onBlush={noop} {...extra} />)
     const closed = cabinet()
     expect(closed).toContain('aria-label="Makeup case"')
     expect(closed).not.toContain('Nail polish basket')
@@ -746,6 +750,43 @@ describe('dress-up outfits', () => {
     expect(closed).not.toContain('data-item="makeup-tool"')
     expect(cabinet({ makeupJob: { kind: 'apply', slot: 'lipstick', item: 'gloss' } })).toContain('aria-label="Makeup tool: Lip gloss"')
     expect(cabinet({ polish: null })).toContain('aria-label="Polish remover"')
+  })
+})
+
+describe('updos', () => {
+  it('offers every hair tie and every style with its own picture, and taps put the hair up or shake it out', () => {
+    const onTie = vi.fn()
+    const onStyle = vi.fn()
+    const onLetDown = vi.fn()
+    const html = renderToStaticMarkup(<UpdoPanel tie="bobble" onTie={onTie} onStyle={onStyle} onLetDown={onLetDown} />)
+    const ties = [...html.matchAll(/aria-pressed="(true|false)" aria-label="([^"]+)"/g)].map(([, pressed, label]) => [label, pressed === 'true'])
+    expect(ties).toEqual([['Scrunchie', false], ['Bobble', true], ['Ribbon tie', false], ['Claw clip', false], ['No tie', false]])
+    expect(renderToStaticMarkup(<UpdoPanel tie={null} onTie={onTie} onStyle={onStyle} onLetDown={onLetDown} />)).toContain('aria-pressed="true" aria-label="No tie"')
+    const labels = [...html.matchAll(/<span class="tool-label">([^<]+)<\/span>/g)].map(([, label]) => label)
+    expect(labels).toEqual([...HAIRSTYLES.map((style) => HAIRSTYLE_LABELS[style].replace('&', '&amp;')), 'Shake it out'])
+    const icons = [...HAIRSTYLES, 'down' as const].map((style) => renderToStaticMarkup(<HairstyleIcon style={style} />))
+    expect(new Set(icons).size).toBe(icons.length)
+    const buttons = buttonsIn(UpdoPanel({ tie: 'bobble', onTie, onStyle, onLetDown }))
+    buttons.forEach((button) => button.props.onClick())
+    expect(onTie.mock.calls.map(([tie]) => tie)).toEqual([...HAIR_TIES, null])
+    expect(onStyle.mock.calls.map(([style]) => style)).toEqual([...HAIRSTYLES])
+    expect(onLetDown).toHaveBeenCalledTimes(1)
+  })
+  it('puts the crimper beside the curling iron on the bathroom shelf, with its own picture, and the mirror opens the updos', () => {
+    const noop = () => {}
+    const html = renderToStaticMarkup(<BathSupplies active="mochi" onWork={noop} onFlutter={noop} looks={createLooks()} graphics="high" fps={60}
+      onToggle={noop} heldTool={null} onOpenSprays={noop} onOpenUpdos={noop} makeupJob={null} polish="Peony" blush="rosy" onOpenMakeup={noop} onMakeup={noop} onUseMakeup={noop} onPaintNails={noop} onBlush={noop} />)
+    expect(html.indexOf('aria-label="Crimp"')).toBeGreaterThan(html.indexOf('aria-label="Curl"'))
+    expect(html.indexOf('aria-label="Crimp"')).toBeLessThan(html.indexOf('aria-label="Blow-dry"'))
+    expect(html).toContain('aria-label="Mirror: updos and hair ties"')
+    expect(renderToStaticMarkup(<Icon name="crimp" />)).not.toBe(renderToStaticMarkup(<Icon name="curl" />))
+  })
+  it('draws each hair tie differently, as a clip the capybara can wear anywhere', () => {
+    const icons = HAIR_TIES.map((tie) => renderToStaticMarkup(<WearableIcon slot="clip" item={tie} />))
+    expect(new Set(icons).size).toBe(HAIR_TIES.length)
+    const look: Look = { ...createLook('mochi'), clips: HAIR_TIES.map((kind, index) => ({ kind, x: 200 + index * 30, y: 400 })) }
+    const html = renderToStaticMarkup(<Capybara look={look} />)
+    for (const tie of HAIR_TIES) expect(html).toContain(`data-clip="${tie}"`)
   })
 })
 

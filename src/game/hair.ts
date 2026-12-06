@@ -240,8 +240,19 @@ const CURL_PHASE_STEP = 2.399963
 // Point `step * density` of the result is where the strand's own point `step` is drawn. Fallen hair winds its curls
 // around a smooth curve through its points (see `smoothLine`).
 export function curlyPoints(points: readonly Point[], curl: number, seed: number, density = CURL_DENSITY, smooth = false): Point[] {
+  return texturedPoints(points, curl, seed, density, smooth, 'curl')
+}
+
+// Crimped hair zigzags from side to side along the strand instead of winding round it: a crisp triangle wave that
+// gets tighter and wider as `crimp` grows from 0 to 1. Crimps take more drawn points than curls to keep their corners.
+export const CRIMP_DENSITY = 4
+export function crimpedPoints(points: readonly Point[], crimp: number, seed: number, density = CRIMP_DENSITY, smooth = false): Point[] {
+  return texturedPoints(points, crimp, seed, density, smooth, 'crimp')
+}
+
+function texturedPoints(points: readonly Point[], amountIn: number, seed: number, density: number, smooth: boolean, texture: 'curl' | 'crimp'): Point[] {
   if (points.length < 2) return [...points]
-  const amount = Math.max(0, Math.min(1, curl))
+  const amount = Math.max(0, Math.min(1, amountIn))
   let line: Point[] = []
   if (smooth) line = smoothLine(points, density)
   else {
@@ -258,8 +269,8 @@ export function curlyPoints(points: readonly Point[], curl: number, seed: number
   const travelled: number[] = [0]
   for (let i = 1; i < line.length; i += 1) travelled.push(travelled[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y))
   const total = travelled[travelled.length - 1]
-  const pitch = 64 - 43 * amount
-  const radius = 3 + 7.5 * amount
+  const pitch = texture === 'curl' ? 64 - 43 * amount : 26 - 14 * amount
+  const radius = texture === 'curl' ? 3 + 7.5 * amount : 2 + 4.5 * amount
   // The roots stay put on the scalp; the curls build over the first stretch of hair.
   const ramp = Math.max(8, Math.min(30, total * 0.3))
   const phase = (seed * CURL_PHASE_STEP) % (Math.PI * 2)
@@ -275,6 +286,12 @@ export function curlyPoints(points: readonly Point[], curl: number, seed: number
     }
     const angle = (travelled[i] / pitch) * Math.PI * 2 + phase
     const size = radius * smoothstep(0, ramp, travelled[i])
+    if (texture === 'crimp') {
+      // A triangle wave: straight across from one side to the other, with a sharp corner at each turn.
+      const turn = angle / (Math.PI * 2) + 0.25
+      const zigzag = (4 * Math.abs(turn - Math.floor(turn) - 0.5) - 1) * size
+      return { x: point.x - tangentY * zigzag, y: point.y + tangentX * zigzag }
+    }
     const forward = Math.sin(angle) * size
     const sideways = Math.cos(angle) * size
     return {
@@ -298,6 +315,11 @@ export function drawStrand(strand: Strand, index: number, points: readonly Point
   if (strand.curl > 0) {
     const density = fallen ? Math.max(CURL_DENSITY, Math.ceil(reach / HAIR_POINTS / FALLEN_CURL_SPACING)) : CURL_DENSITY
     const line = curlyPoints(points, strand.curl, index, density, fallen)
+    return { line, stride: density, path: linePath(line) }
+  }
+  if ((strand.crimp ?? 0) > 0) {
+    const density = fallen ? Math.max(CRIMP_DENSITY, Math.ceil(reach / HAIR_POINTS / FALLEN_CURL_SPACING)) : CRIMP_DENSITY
+    const line = crimpedPoints(points, strand.crimp!, index, density, fallen)
     return { line, stride: density, path: linePath(line) }
   }
   if (fallen) {

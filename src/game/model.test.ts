@@ -391,13 +391,14 @@ describe('cutting hair right down to the scalp', () => {
   })
   it('leaves bare scalp alone whatever else is tried, because there is no hair to style', () => {
     const bald = shave(prepared(), 5)
-    for (const tool of ['brush', 'comb', 'snip', 'curl', 'soap', 'wash', 'blower', 'color'] as const) {
+    for (const tool of ['brush', 'comb', 'snip', 'curl', 'crimp', 'soap', 'wash', 'blower', 'color'] as const) {
       expect(salonReducer(bald, style(tool, [5]))).toBe(bald)
     }
     const blown = Array.from({ length: 48 }, (_, slot) => (slot % 2 === 0 ? 20 : -8))
     expect(salonReducer(bald, { type: 'pose', locks: [{ index: 5, flow: 0.5, shape: blown }], checkpoint: true })).toBe(bald)
     expect(salonReducer(bald, { type: 'air', edits: [{ index: 5, wetness: 1, shape: blown, rinse: true }], checkpoint: true })).toBe(bald)
     expect(salonReducer(bald, { type: 'curl', edits: [{ index: 5, curl: 1 }], checkpoint: true })).toBe(bald)
+    expect(salonReducer(bald, { type: 'crimp', edits: [{ index: 5, crimp: 1 }], checkpoint: true })).toBe(bald)
   })
   it('still styles the rest of the head when a whole-head tool also reaches shaved scalp', () => {
     const bald = shave(prepared(), 5)

@@ -31,9 +31,10 @@ const PLACES: Record<Snack, [number, number]> = {
 }
 
 const STORAGE_TOOLS = [
-  { id: 'grow', label: 'Grow', x: 111 },
-  { id: 'curl', label: 'Curl', x: 179 },
-  { id: 'blower', label: 'Blow-dry', x: 247 },
+  { id: 'grow', label: 'Grow', x: 104 },
+  { id: 'curl', label: 'Curl', x: 154 },
+  { id: 'crimp', label: 'Crimp', x: 204 },
+  { id: 'blower', label: 'Blow-dry', x: 254 },
 ] as const
 const VANITY_TOOLS = [
   { id: 'brush', label: 'Brush', x: 836 },
@@ -43,6 +44,8 @@ const VANITY_TOOLS = [
 export type ShelfToolId = typeof STORAGE_TOOLS[number]['id'] | typeof VANITY_TOOLS[number]['id'] | 'wash' | 'soap-bar' | 'shampoo'
 // The caddy of spray cans on the cabinet's towel stack: a fixed press target, not something to carry.
 const CADDY = { x: 198, y: 244, width: 70, height: 42 }
+// The vanity mirror, a press target for the updo picker.
+const MIRROR = { x: 965, y: 73, width: 133, height: 161 }
 const pressBox = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }): CSSProperties =>
   ({ left: `${x / 1520 * 100}%`, top: `${y / 520 * 100}%`, width: `${width / 1520 * 100}%`, height: `${height / 520 * 100}%` })
 
@@ -171,10 +174,10 @@ export function KitchenItems({ active, onServe }: { active: CharacterId | null; 
   </div>
 }
 
-export function BathSupplies({ active, onWork, onFlutter, looks, graphics, fps, onToggle, heldTool, onOpenSprays, makeupJob, polish, blush, onOpenMakeup, onMakeup, onUseMakeup, onPaintNails, onBlush }: {
+export function BathSupplies({ active, onWork, onFlutter, looks, graphics, fps, onToggle, heldTool, onOpenSprays, onOpenUpdos, makeupJob, polish, blush, onOpenMakeup, onMakeup, onUseMakeup, onPaintNails, onBlush }: {
   active: CharacterId | null; onWork: WorkHair; onFlutter: (value: ShelfFlutter) => void
   looks: Looks; graphics: GraphicsQuality; fps: number
-  onToggle: (tool: ShelfToolId) => void; heldTool: ShelfToolId | null; onOpenSprays: () => void
+  onToggle: (tool: ShelfToolId) => void; heldTool: ShelfToolId | null; onOpenSprays: () => void; onOpenUpdos: () => void
   // The beauty cabinet: the makeup tool taken out of the case, the polish in the bottle (the remover when null), and the blush the brush is loaded with.
   makeupJob: MakeupJob | null; polish: Polish | null; blush: Blush
   onOpenMakeup: () => void; onMakeup: ApplyMakeup
@@ -203,6 +206,7 @@ export function BathSupplies({ active, onWork, onFlutter, looks, graphics, fps, 
         dropUses={false} onUse={onUseMakeup} renderCarry={carry => <CarriedMakeup job={makeupJob} room={carry.room} client={carry.client} looks={looks} fps={fps} onApply={onMakeup} />}>
         <MakeupToolIcon job={makeupJob} /></ShelfItem>}
     </div>
+    <button type="button" className="wardrobe-door updo-mirror" aria-label="Mirror: updos and hair ties" aria-haspopup="dialog" onClick={onOpenUpdos} style={pressBox(MIRROR)} />
     <div className="vanity-tools" role="group" aria-label="Styling tools by the sink">
       {VANITY_TOOLS.map(({ id, label, x }) => {
         const art = <Icon name={id} size={24} style={{ height: 'auto', color: '#705f52' }} />

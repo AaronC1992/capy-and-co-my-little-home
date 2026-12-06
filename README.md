@@ -56,7 +56,7 @@ Pages must be set to **Settings → Pages → Source: GitHub Actions**. Saved pi
 
 ## Performance, installation, and offline play
 
-Open **Settings** in the header to choose **Auto**, **Low**, **Medium**, or **High** graphics. Auto uses the processor, memory, and data-saving hints the browser shares; missing hints select Medium. Low is chosen for at most four reported processor threads, at most 4 GB of reported memory, or data-saving mode. High requires at least eight threads and 8 GB of memory. These are estimates, not hardware benchmarks; you can always override them.
+Open **Settings** in the header to choose **Auto**, **Low**, **Medium**, or **High** graphics. The game starts on **High** (with Sound on); choose Auto or Medium if play feels slow, and switch Sound off from the header at any time. Both choices are remembered on the device. Auto uses the processor, memory, and data-saving hints the browser shares; missing hints select Medium. Low is chosen for at most four reported processor threads, at most 4 GB of reported memory, or data-saving mode. High requires at least eight threads and 8 GB of memory. These are estimates, not hardware benchmarks; you can always override them.
 
 - **Low:** up to 30 FPS, one main hair stroke instead of three, fewer bubbles and spray effects, no decorative animation, and reduced shadows. All 65 strands, tools, colors, soap, outfits, and saved styles remain available.
 - **Medium:** up to 60 FPS with fewer highlights and particles.

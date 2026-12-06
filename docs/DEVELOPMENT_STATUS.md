@@ -44,7 +44,7 @@ The fantasy RPG/VR project was cancelled before implementation. The current deli
 - Git initialization, lockfile, strict TypeScript, unit tests, and static production build.
 - Public hosting on GitHub Pages, deployed automatically from `main` by a workflow that runs the tests first, with a Play now button at the top of the README.
 - No ads, accounts, purchases, analytics, remote fonts, or external artwork.
-- Automatic capability-based graphics with manual Low/Medium/High overrides, 30 FPS power-saving mode, reduced effects, batched pointer input, and hidden/offscreen rendering suspension.
+- Graphics start on High and sound starts on. Settings offers Auto, Low, Medium, and High (Auto picks from capability hints), with a 30 FPS power-saving mode, reduced effects, batched pointer input, and hidden/offscreen rendering suspension; the header button turns sound off.
 - Installable PWA with relative manifest/icons, complete-release offline caching, deferred updates, and Settings-based installation/offline status.
 - Its own installed-app and browser-tab icon, different from the hair salon game's: the capybara peeking out of a little house with a heart on the gable and a "2" badge for the second edition.
 

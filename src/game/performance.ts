@@ -3,6 +3,7 @@ import type { StoragePort } from './storage'
 export type GraphicsQuality = 'low' | 'medium' | 'high'
 export type GraphicsChoice = 'auto' | GraphicsQuality
 export interface GraphicsSettings { quality: GraphicsChoice; limitFps: boolean }
+export const DEFAULT_GRAPHICS: GraphicsSettings = { quality: 'high', limitFps: false }
 export const GRAPHICS_KEY = 'capy-and-co-graphics'
 
 export function detectGraphics({ cores, memory, saveData }: { cores?: number; memory?: number; saveData?: boolean }): GraphicsQuality {
@@ -17,7 +18,7 @@ export function isGraphicsChoice(value: unknown): value is GraphicsChoice {
 }
 
 export function loadGraphics(storage: StoragePort): { settings: GraphicsSettings; error: string | null } {
-  const fallback: GraphicsSettings = { quality: 'auto', limitFps: false }
+  const fallback: GraphicsSettings = { ...DEFAULT_GRAPHICS }
   try {
     const raw = storage.getItem(GRAPHICS_KEY)
     if (raw === null) return { settings: fallback, error: null }
@@ -27,7 +28,7 @@ export function loadGraphics(storage: StoragePort): { settings: GraphicsSettings
     return { settings: { quality: data.quality, limitFps: data.limitFps }, error: null }
   } catch (error) {
     console.warn('Could not load graphics settings:', error)
-    return { settings: fallback, error: 'Graphics settings could not load. Using Auto; your hairstyles are unchanged.' }
+    return { settings: fallback, error: 'Graphics settings could not load. Using High; your hairstyles are unchanged.' }
   }
 }
 

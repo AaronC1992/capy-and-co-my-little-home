@@ -59,7 +59,7 @@ Pointer moves are queued and processed together on the next permitted animation 
 
 ### Graphics and loading
 
-`useGraphics` keeps Auto/Low/Medium/High and the optional 30 FPS limit under the separate `capy-and-co-graphics` storage key. Auto classifies available CPU/memory/data-saving hints conservatively; the settings UI explains the approximation and permits overrides. Invalid or inaccessible settings produce an explicit warning without touching the game-save envelope.
+`useGraphics` keeps Auto/Low/Medium/High and the optional 30 FPS limit under the separate `capy-and-co-graphics` storage key. With nothing stored, or with unreadable settings, it uses `DEFAULT_GRAPHICS` (`performance.ts`): High at up to 60 FPS. Auto is an explicit choice that classifies available CPU/memory/data-saving hints conservatively; the settings UI explains the approximation and permits overrides. Invalid or inaccessible settings produce an explicit warning without touching the game-save envelope. Sound is a separate flag in the game save and starts on in a fresh save (`freshSave`).
 
 The quality prop affects only artwork: all 65 strands and their picking geometry remain intact. Low removes hair outlines/highlights and extra bubble/glitter/drop particles; Medium keeps outlines and a reduced particle set; High preserves the original drawing. Small friend portraits are memoized, deferred locally, static, and low-detail. Photo booth/gallery modules load lazily; CSS `content-visibility` skips offscreen gallery/grid painting. Photo scenes and exports always use full-detail artwork, including the booth's color filters and effects.
 

@@ -10,13 +10,13 @@ export function Settings({ graphics, pwa }: { graphics: ReturnType<typeof useGra
       <select id="graphics-quality" value={graphics.settings.quality} onChange={(event) => {
         if (isGraphicsChoice(event.target.value)) graphics.update({ ...graphics.settings, quality: event.target.value })
       }}>
-        <option value="auto">Auto (recommended)</option>
+        <option value="auto">Auto (matches your device)</option>
         <option value="low">Low</option>
         <option value="medium">Medium</option>
-        <option value="high">High</option>
+        <option value="high">High (default)</option>
       </select>
       <p role="status">Using {graphics.quality} graphics at up to {graphics.fps} FPS.</p>
-      <p>Auto uses available processor, memory and data-saving hints. If play feels slow or your device gets warm, choose Low. All hairstyles and tools work at every quality.</p>
+      <p>The game starts on High. Auto picks a quality from your device's processor, memory and data-saving hints. If play feels slow or your device gets warm, choose Auto, Medium or Low. All hairstyles and tools work at every quality.</p>
       <label className="check-setting"><input type="checkbox" checked={graphics.settings.limitFps || graphics.quality === 'low'} disabled={graphics.quality === 'low'} onChange={(event) => graphics.update({ ...graphics.settings, limitFps: event.target.checked })} />30 FPS mode (save power)</label>
       <p>Low reduces bubbles, glitter animation, reflections and shadows, and always uses 30 FPS. Medium keeps some effects; High has all the details. Rendering pauses when the studio is offscreen or covered by a dialog.</p>
       {graphics.error && <p className="inline-error" role="alert">{graphics.error}</p>}

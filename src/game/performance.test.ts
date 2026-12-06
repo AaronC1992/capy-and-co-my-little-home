@@ -14,13 +14,19 @@ describe('graphics capability hints and preferences', () => {
     expect(detectGraphics({ cores: 16, memory: 16, saveData: true })).toBe('low')
   })
 
+  it('starts on High until the player picks something else', () => {
+    const storage = { getItem: vi.fn(() => null), setItem: vi.fn() }
+    expect(loadGraphics(storage)).toEqual({ settings: { quality: 'high', limitFps: false }, error: null })
+    expect(storage.setItem).not.toHaveBeenCalled()
+  })
+
   it('restores explicit overrides without accepting corrupt settings or changing game saves', () => {
-    const storage = { getItem: vi.fn(() => '{"quality":"high","limitFps":true}'), setItem: vi.fn() }
-    expect(loadGraphics(storage)).toEqual({ settings: { quality: 'high', limitFps: true }, error: null })
+    const storage = { getItem: vi.fn(() => '{"quality":"auto","limitFps":true}'), setItem: vi.fn() }
+    expect(loadGraphics(storage)).toEqual({ settings: { quality: 'auto', limitFps: true }, error: null })
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
     for (const raw of ['null', '{}', '{"quality":"ultra","limitFps":false}', '{"quality":"low","limitFps":1}', 'broken']) {
       storage.getItem.mockReturnValue(raw)
-      expect(loadGraphics(storage)).toEqual({ settings: { quality: 'auto', limitFps: false }, error: expect.any(String) })
+      expect(loadGraphics(storage)).toEqual({ settings: { quality: 'high', limitFps: false }, error: expect.any(String) })
     }
     storage.getItem.mockImplementation(() => { throw new Error('Storage denied') })
     expect(loadGraphics(storage).error).toBeTruthy()

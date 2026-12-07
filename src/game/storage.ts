@@ -13,7 +13,7 @@ export const MAX_PHOTOS = 12
 // Photos from before the photo booth have no scene, and photos of one friend have no others.
 // `look` is the first friend in the picture and `others` are the rest of the group.
 export interface Photo { id: string; look: Look; createdAt: string; scene?: Scene; others?: Look[] }
-export const SAVE_VERSION = 16
+export const SAVE_VERSION = 17
 export interface SavedGame { version: typeof SAVE_VERSION; active: CharacterId | null; locations: ResidentRooms; home: HomeState; looks: Looks; photos: Photo[]; sound: boolean }
 // Saves made when curls were simply on or off hold a yes or no instead of how curly the hair is,
 // and saves from before dress-up have no outfit at all.
@@ -36,7 +36,7 @@ type StoredLook = Omit<Look, 'hair' | 'outfit' | keyof Wearables | OptionalStyle
 const MAKEUP_SLOTS = Object.keys(MAKEUP) as MakeupSlot[]
 type StoredRoster<T> = Record<typeof ORIGINAL_RESIDENTS[number], T> & Partial<Record<CharacterId, T>>
 type StoredGame = Pick<SavedGame, 'sound'> & {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | typeof SAVE_VERSION
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | typeof SAVE_VERSION
   household?: unknown
   locations?: StoredRoster<RoomId | null | RoomId[]>
   active?: unknown
@@ -133,7 +133,7 @@ function isRoster(value: unknown, legacy: boolean, valid: (entry: unknown, id: C
 }
 
 function isSave(value: unknown): value is StoredGame {
-  if (!isRecord(value) || typeof value.version !== 'number' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, SAVE_VERSION].includes(value.version) || typeof value.sound !== 'boolean'
+  if (!isRecord(value) || typeof value.version !== 'number' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, SAVE_VERSION].includes(value.version) || typeof value.sound !== 'boolean'
     || (value.household !== undefined && !Array.isArray(value.household))
     || (value.version === 5 && !isHomeState(value.home) && !isLegacyHomeState(value.home))
     || (value.version >= 6 && !isHomeState(value.home))
@@ -211,7 +211,7 @@ export function loadGame(storage: StoragePort): { data: SavedGame; error: string
     const text = storage.getItem(STORAGE_KEY)
     if (text === null) return { data: freshSave(), error: null }
     const raw: unknown = JSON.parse(text)
-    const parsed = isRecord(raw) && typeof raw.version === 'number' && raw.version >= 10 && raw.version < SAVE_VERSION
+    const parsed = isRecord(raw) && typeof raw.version === 'number' && raw.version >= 10 && raw.version < 16
       && isRecord(raw.home) && raw.home.kitchen !== undefined
       ? { ...raw, home: { ...raw.home, kitchen: migrateKitchen(raw.home.kitchen, true) } }
       : raw
@@ -228,6 +228,10 @@ export function loadGame(storage: StoragePort): { data: SavedGame; error: string
       const rooms = savedLocations[id]
       return Array.isArray(rooms) ? rooms : rooms ? [rooms] : []
     }) : migrateHousehold(parsed.household, parsed.active, home.room)
+    if (parsed.version >= 10 && parsed.version < 17 && !locations.mochi.includes('backyard')) {
+      // The backyard has no resident assignment in saves made before it opened.
+      locations.mochi = [...locations.mochi, 'backyard']
+    }
     const active = isCharacter(parsed.active) && locations[parsed.active].includes(home.room)
       ? parsed.active : residentsInRoom(locations, home.room)[0] ?? null
     return { data: {

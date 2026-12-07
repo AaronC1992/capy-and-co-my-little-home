@@ -9,10 +9,11 @@ export const ROOM_LABELS: Record<RoomId, string> = {
   bathroom: 'Bathroom',
   bedroom: 'Bedroom',
   kitchen: 'Kitchen',
+  backyard: 'Backyard',
 }
 
 export const ROOM_ICONS: Record<RoomId, string> = {
-  'living-room': '🛋️', bathroom: '🛁', bedroom: '🛏️', kitchen: '🍽️',
+  'living-room': '🛋️', bathroom: '🛁', bedroom: '🛏️', kitchen: '🍽️', backyard: '🌳',
 }
 
 export function RoomNavigation({ room, onRoom }: { room: RoomId; onRoom: (room: RoomId) => void }) {

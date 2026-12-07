@@ -48,6 +48,7 @@ export type PlateServing = { kind: 'plate'; ingredients: readonly Ingredient[]; 
 export type PreparedServing = PlateServing | DrinkServing | BakedServing
 export type ReadyServing = { id: number; snack: PreparedServing; position: Spot }
 type CuttingBoard = { ingredient: Ingredient; slices: readonly number[] | null }
+export type BakingAddition = { ingredient: Ingredient; fromBoard?: { slice: number | null } }
 
 export interface KitchenState {
   plate: readonly Ingredient[]
@@ -72,7 +73,7 @@ export type PrepAction = { type: 'add'; station: 'blender'; ingredient: Ingredie
   | { type: 'blend'; mix: number }
   | { type: 'pour' }
   | { type: 'move-serving'; id: number; position: Spot }
-  | { type: 'add-baking'; ingredient: Ingredient }
+  | ({ type: 'add-baking' } & BakingAddition)
   | { type: 'pour-batter'; recipe: Recipe }
   | { type: 'clear-baking' }
   | { type: 'start-baking'; now: number }
@@ -81,6 +82,7 @@ export type PrepAction = { type: 'add'; station: 'blender'; ingredient: Ingredie
   | { type: 'scrub-pan' | 'rinse-pan'; recipe: Recipe }
 
 export const MAX_INGREDIENTS = 10
+export const MAX_BAKING_FLAVORS = 10
 export const MAX_READY_SERVINGS = 10
 export const BLEND_TIME = 2200
 export const MIN_BLEND_TIME = 100
@@ -91,7 +93,7 @@ export const EMPTY_KITCHEN: KitchenState = { plate: [], blender: [], blend: null
 export const POUR_SPOT: Spot = { x: 775, y: 339 }
 
 const SERVING_SPOTS: readonly Spot[] = [
-  { x: 672, y: 407 }, { x: 595, y: 407 }, { x: 1100, y: 298 }, { x: 1156, y: 297 }, { x: 1400, y: 297 },
+  { x: 672, y: 407 }, { x: 595, y: 407 }, { x: 1100, y: 298 }, { x: 1137, y: 434 }, { x: 1410, y: 434 },
   { x: 935, y: 450 }, { x: 1011, y: 451 }, { x: 689, y: 457 }, { x: 760, y: 458 }, { x: 830, y: 459 },
 ]
 
@@ -111,9 +113,13 @@ export function canPlate(ingredient: Ingredient): boolean {
   return !blenderOnly(ingredient) && !bakingOnly(ingredient)
 }
 
-export function bakingFlavors(ingredients: readonly Ingredient[]): Ingredient[] {
+function bakingStaple(ingredient: Ingredient) {
   const staples: readonly Ingredient[] = SWEET_BATTER
-  return ingredients.filter(ingredient => !staples.includes(ingredient))
+  return staples.includes(ingredient)
+}
+
+export function bakingFlavors(ingredients: readonly Ingredient[]): Ingredient[] {
+  return ingredients.filter(ingredient => !bakingStaple(ingredient))
 }
 
 function bakeable(ingredient: Ingredient) {
@@ -121,7 +127,9 @@ function bakeable(ingredient: Ingredient) {
 }
 
 export function canAddToBowl(baking: Baking, ingredient: Ingredient) {
-  return baking.phase === 'prep' && baking.ingredients.length < MAX_INGREDIENTS && bakeable(ingredient) && !baking.ingredients.includes(ingredient)
+  return baking.phase === 'prep' && bakeable(ingredient) && (bakingStaple(ingredient)
+    ? !baking.ingredients.includes(ingredient)
+    : bakingFlavors(baking.ingredients).length < MAX_BAKING_FLAVORS)
 }
 
 export function hasBatter(ingredients: readonly Ingredient[], recipe: Recipe) {
@@ -149,6 +157,11 @@ function setOutServing(kitchen: KitchenState, snack: PreparedServing, position: 
   return { ...kitchen, ready, nextId: kitchen.nextId + 1 }
 }
 
+function withoutSlice(board: CuttingBoard, slice: number): CuttingBoard | undefined {
+  const slices = board.slices?.filter(piece => piece !== slice)
+  return slices?.length ? { ...board, slices } : undefined
+}
+
 export function prepareKitchen(kitchen: KitchenState, action: PrepAction): KitchenState {
   const baking = kitchen.baking ?? EMPTY_BOWL
   switch (action.type) {
@@ -168,8 +181,7 @@ export function prepareKitchen(kitchen: KitchenState, action: PrepAction): Kitch
     case 'plate-slice': {
       const board = kitchen.board
       if (board?.ingredient !== action.ingredient || !board.slices?.includes(action.slice) || kitchen.plate.length >= MAX_INGREDIENTS) return kitchen
-      const slices = board.slices.filter(slice => slice !== action.slice)
-      return { ...kitchen, plate: [...kitchen.plate, action.ingredient], board: slices.length ? { ...board, slices } : undefined }
+      return { ...kitchen, plate: [...kitchen.plate, action.ingredient], board: withoutSlice(board, action.slice) }
     }
     case 'plate-whole': {
       if (!canPlate(action.ingredient) || kitchen.plate.length >= MAX_INGREDIENTS) return kitchen
@@ -193,9 +205,16 @@ export function prepareKitchen(kitchen: KitchenState, action: PrepAction): Kitch
       const drink = blenderDrink(kitchen)
       return !drink || pourSpotTaken(kitchen) ? kitchen : setOutServing({ ...kitchen, blender: [], blend: null }, drink, POUR_SPOT)
     }
-    case 'add-baking':
-      return canAddToBowl(baking, action.ingredient)
-        ? { ...kitchen, baking: { ...baking, ingredients: [...baking.ingredients, action.ingredient] } } : kitchen
+    case 'add-baking': {
+      const { ingredient, fromBoard } = action
+      if (!canAddToBowl(baking, ingredient)) return kitchen
+      const batch = { ...baking, ingredients: [...baking.ingredients, ingredient] }
+      if (!fromBoard) return { ...kitchen, baking: batch }
+      const board = kitchen.board
+      const { slice } = fromBoard
+      if (board?.ingredient !== ingredient || (slice === null ? board.slices !== null : !board.slices?.includes(slice))) return kitchen
+      return { ...kitchen, baking: batch, board: slice === null ? undefined : withoutSlice(board, slice) }
+    }
     case 'pour-batter':
       return baking.phase === 'prep' && hasBatter(baking.ingredients, action.recipe)
         ? { ...kitchen, baking: { phase: 'panned', recipe: action.recipe, ingredients: baking.ingredients } } : kitchen
@@ -251,9 +270,9 @@ export function servingName(snack: PreparedServing): string {
   if (snack.kind === 'plate') return 'Snack plate'
   if (snack.kind === 'baked') {
     const name = BAKE_RECIPES[snack.recipe].label
-    const flavors = bakingFlavors(snack.ingredients)
+    const flavors = [...new Set(bakingFlavors(snack.ingredients))]
     if (!flavors.length) return name
-    const names = flavors.map(ingredient => INGREDIENTS[ingredient].label.toLowerCase())
+    const names = flavors.map(ingredient => ingredient === 'chocolate' ? 'chocolate' : INGREDIENTS[ingredient].label.toLowerCase())
     const flavored = `${new Intl.ListFormat('en', { type: 'conjunction' }).format(names)} ${name.toLowerCase()}`
     return flavored.charAt(0).toUpperCase() + flavored.slice(1)
   }
@@ -357,8 +376,10 @@ function isRecipe(value: unknown): value is Recipe {
 }
 
 function validBatter(ingredients: unknown): ingredients is Ingredient[] {
-  return Array.isArray(ingredients) && ingredients.length <= MAX_INGREDIENTS && new Set(ingredients).size === ingredients.length
-    && ingredients.every(ingredient => isIngredient(ingredient) && bakeable(ingredient))
+  return Array.isArray(ingredients) && ingredients.length <= MAX_BAKING_FLAVORS + SWEET_BATTER.length
+    && ingredients.every((ingredient, index) => isIngredient(ingredient) && bakeable(ingredient)
+      && (!bakingStaple(ingredient) || ingredients.indexOf(ingredient) === index))
+    && bakingFlavors(ingredients).length <= MAX_BAKING_FLAVORS
 }
 
 function validBaking(value: unknown) {

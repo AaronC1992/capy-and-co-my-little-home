@@ -58,7 +58,8 @@ export const STAGE = { width: 500, height: 520 } as const
 export const OUTFITS = [
   'cozy', 'hero', 'sweater', 'overalls', 'princess', 'tutu', 'hoodie', 'raincoat', 'party',
   'tee', 'garland', 'wizard', 'sailor', 'apron', 'pajamas', 'poncho', 'tuxedo', 'fairy',
-  'sundress', 'mermaid', 'kimono', 'strawberry', 'unicorn', 'frost', 'butterfly', 'cupcake', 'heart', 'daisy',
+  'sundress', 'mermaid', 'kimono', 'strawberry', 'unicorn', 'frost', 'butterfly', 'cupcake', 'heart',
+  'coral-swimsuit', 'wave-swim-set', 'sunshine-swimsuit', 'daisy',
 ] as const
 export type Outfit = typeof OUTFITS[number]
 export const DEFAULT_OUTFIT: Outfit = 'cozy'

@@ -1,10 +1,10 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Fragment, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BAKE_RECIPES, INGREDIENTS, RECIPES, bakingFlavors, canAddToBowl, hasBatter, servingName } from '../game/kitchen'
-import type { Baking, Ingredient, KitchenState, PanSoil, PrepAction, Recipe } from '../game/kitchen'
+import type { Baking, BakingAddition, Ingredient, KitchenState, PanSoil, PrepAction, Recipe } from '../game/kitchen'
 import { SoapBar } from './BathroomRoom'
 import { BakedArt, BakedShape, IngredientArt } from './KitchenServing'
 import { Icon } from './Icon'
-import { KitchenSink } from './KitchenRoom'
+import { KitchenSink, SINK_CENTER_X } from './KitchenRoom'
 import { Modal } from './Modal'
 import { revealInRoom } from './RoomView'
 import { ShelfItem } from './ShelfItems'
@@ -14,17 +14,42 @@ const SHELF = [
   ['flour', 252, 198], ['sugar', 369, 198], ['chocolate', 623, 242],
 ] as const
 const PAN_X: Record<Recipe, number> = { cake: 264, cookies: 327, muffins: 390, bread: 453 }
+const PAN_POUR_POINT: Record<Recipe, readonly [number, number]> = { cake: [39, 25], cookies: [39, 29], muffins: [24, 34], bread: [39, 16] }
 const BATTER_POUR_TIME = 620
 const RINSE_TIME = 1000
+const PAN_SPACING = 55
+
+function sinkPanX(index: number, count: number) {
+  // A full row sits a little farther from the character's usual spot beside the counter.
+  const center = count === 4 ? SINK_CENTER_X + 12 : SINK_CENTER_X
+  return center + (index - (count - 1) / 2) * PAN_SPACING
+}
+
+function PanRinse({ running, onFinish }: { running: boolean; onFinish: () => void }) {
+  const finish = useEffectEvent(() => { if (running) onFinish() })
+  useEffect(() => {
+    if (!running) return
+    const timer = window.setTimeout(finish, RINSE_TIME)
+    return () => window.clearTimeout(timer)
+  }, [running])
+  return null
+}
+
+function BowlShape({ full, ingredients }: { full: boolean; ingredients: readonly Ingredient[] }) {
+  return <>
+    <path d="M7 18h68q-4 21-23 29H30Q12 41 7 18Z" fill="#c695ae" stroke="#866277" strokeWidth="2.6" />
+    <ellipse cx="41" cy="17" rx="34" ry="10" fill={full ? '#ffe0a7' : '#e7c7d5'} stroke="#866277" strokeWidth="2.6" />
+    {full && <path d="M22 17q8-5 20-4t17 5q-8 4-19 1" fill="none" stroke="#dba875" strokeWidth="2" strokeLinecap="round" />}
+    {bakingFlavors(ingredients).map((ingredient, index) => <circle key={index} data-batter-flavor={ingredient}
+      cx={22 + 9 * (index % 5) + (index >= 5 ? 4 : 0)} cy={index >= 5 ? 21 : 14.5} r="2.2" fill={INGREDIENTS[ingredient].color} />)}
+    <path d="M17 31q19 9 48 0" fill="none" stroke="#e5b9cc" strokeWidth="3" strokeLinecap="round" />
+  </>
+}
 
 export function BowlArt({ full = false, ingredients = [] }: { full?: boolean; ingredients?: readonly Ingredient[] }) {
   return <svg viewBox="0 0 82 55" aria-hidden="true">
     <ellipse cx="41" cy="47" rx="34" ry="5" fill="#8a644f" opacity=".25" />
-    <path d="M7 18h68q-4 21-23 29H30Q12 41 7 18Z" fill="#c695ae" stroke="#866277" strokeWidth="2.6" />
-    <ellipse cx="41" cy="17" rx="34" ry="10" fill={full ? '#ffe0a7' : '#e7c7d5'} stroke="#866277" strokeWidth="2.6" />
-    {full && <path d="M22 17q8-5 20-4t17 5q-8 4-19 1" fill="none" stroke="#dba875" strokeWidth="2" strokeLinecap="round" />}
-    {bakingFlavors(ingredients).map((ingredient, index) => <circle key={ingredient} cx={24 + 7 * index} cy={index % 2 ? 16 : 19} r="2.2" fill={INGREDIENTS[ingredient].color} />)}
-    <path d="M17 31q19 9 48 0" fill="none" stroke="#e5b9cc" strokeWidth="3" strokeLinecap="round" />
+    <BowlShape full={full} ingredients={ingredients} />
   </svg>
 }
 
@@ -48,11 +73,12 @@ export function OvenArt({ phase, recipe = 'cake', ingredients }: { phase: 'prep'
   </svg>
 }
 
-export function PanArt({ recipe, full = false, soil, rinsing = false, sparkle = false }: {
-  recipe: Recipe; full?: boolean; soil?: PanSoil; rinsing?: boolean; sparkle?: boolean
+export function PanArt({ recipe, full = false, soil, rinsing = false, sparkle = false, pouringIngredients }: {
+  recipe: Recipe; full?: boolean; soil?: PanSoil; rinsing?: boolean; sparkle?: boolean; pouringIngredients?: readonly Ingredient[]
 }) {
   const tin = '#a8bfba', rim = '#617e77', empty = '#809f9a', batter = '#f5ce96'
   const inside = full ? batter : empty
+  const [pourX, pourY] = PAN_POUR_POINT[recipe]
   return <svg viewBox="0 0 78 55" aria-hidden="true" data-pan-soil={full ? undefined : soil ?? 'clean'}>
     <ellipse cx="39" cy="47" rx="32" ry="4" fill="#775d46" opacity=".22" />
     <g stroke={rim} strokeWidth="2.2" strokeLinejoin="round">
@@ -83,6 +109,14 @@ export function PanArt({ recipe, full = false, soil, rinsing = false, sparkle = 
     </g>}
     {sparkle && <g className="pan-sparkle" fill="#fff8d7" stroke="#a28350" strokeWidth="1" strokeLinejoin="round">
       <path d="M19 23q-1-8-7-9 6-1 7-8 1 7 7 8-6 1-7 9Zm41-2q-1-5-6-6 5-1 6-6 1 5 6 6-5 1-6 6Z" />
+    </g>}
+    {pouringIngredients && <g className="batter-pour" transform={`translate(${pourX} ${pourY})`}>
+      <path className="batter-pour-stream" d="M0-34q-3 13 0 34" pathLength="1" />
+      <g transform="translate(0 -34)">
+        <g className="batter-bowl-tilt"><g transform="translate(-7 -17)">
+          <BowlShape full ingredients={pouringIngredients} />
+        </g></g>
+      </g>
     </g>}
   </svg>
 }
@@ -137,9 +171,9 @@ export function BakingStation({ baking, panSoil, sinkRunning, selected, onPick, 
   baking: Baking
   panSoil: KitchenState['panSoil']
   sinkRunning: boolean
-  selected: Ingredient | null
+  selected: BakingAddition | null
   onPick: (ingredient: Ingredient) => void
-  onAdd: (ingredient: Ingredient) => void
+  onAdd: (addition: BakingAddition) => void
   onPour: (recipe: Recipe) => void
   onClear: () => void
   onOven: () => void
@@ -151,29 +185,27 @@ export function BakingStation({ baking, panSoil, sinkRunning, selected, onPick, 
   const [bookOpen, setBookOpen] = useState(false)
   const [bowlSelected, setBowlSelected] = useState(false)
   const [pouring, setPouring] = useState<Recipe | null>(null)
-  const [washing, setWashing] = useState<{ recipe: Recipe; placed: boolean } | null>(null)
-  const [liftingPan, setLiftingPan] = useState(false)
-  const [shinyPan, setShinyPan] = useState<Recipe | null>(null)
+  const [panToPlace, setPanToPlace] = useState<Recipe | null>(null)
+  const [sinkPans, setSinkPans] = useState<Recipe[]>([])
+  const [liftedPans, setLiftedPans] = useState<Recipe[]>([])
+  const [shinyPans, setShinyPans] = useState<Recipe[]>([])
   const ovenTap = useTouchTap(onOven)
   const phase = baking.phase
   const canPour = (recipe: Recipe) => phase === 'prep' && hasBatter(baking.ingredients, recipe)
   const batterReady = RECIPES.some(canPour)
   const bowlFull = phase === 'prep' && baking.ingredients.length > 0
+  const bowlAccepts = selected !== null && canAddToBowl(baking, selected.ingredient)
+  const selectedName = selected && INGREDIENTS[selected.ingredient].label
+    + (typeof selected.fromBoard?.slice === 'number' ? ' slice' : '')
   const ovenRecipe = phase === 'prep' ? undefined : baking.recipe
   const ovenPhase = phase === 'panned' ? 'prep' : phase
   const serving = phase === 'ready' ? servingName({ kind: 'baked', recipe: baking.recipe, ingredients: baking.ingredients }) : null
   const ovenLabel = serving ? 'Take out ' + serving : phase === 'baking' ? 'Oven baking' : 'Start oven'
-  const sinkPan = washing?.placed ? washing.recipe : null
-  const panUnderFaucet = sinkPan !== null && !liftingPan
-  const rinsing = sinkRunning && panUnderFaucet && panSoil?.[sinkPan] === 'soapy'
+  const pansInWater = sinkPans.filter(recipe => !liftedPans.includes(recipe))
+  const rinsingPans = sinkRunning ? pansInWater.filter(recipe => panSoil?.[recipe] === 'soapy') : []
   const basinTap = useTouchTap(() => {
-    if (washing && !washing.placed) placePan(washing.recipe)
+    if (panToPlace) placePan(panToPlace)
     else onToggleSink()
-  })
-  const finishRinse = useEffectEvent((recipe: Recipe) => {
-    if (!rinsing || sinkPan !== recipe) return
-    setShinyPan(recipe)
-    onWash({ type: 'rinse-pan', recipe })
   })
 
   useEffect(() => {
@@ -183,35 +215,42 @@ export function BakingStation({ baking, panSoil, sinkRunning, selected, onPick, 
   }, [pouring])
 
   useEffect(() => {
-    if (!rinsing || !sinkPan) return
-    const timer = window.setTimeout(() => finishRinse(sinkPan), RINSE_TIME)
+    if (!shinyPans.length) return
+    const timer = window.setTimeout(() => setShinyPans([]), 950)
     return () => window.clearTimeout(timer)
-  }, [rinsing, sinkPan])
-
-  useEffect(() => {
-    if (!shinyPan) return
-    const timer = window.setTimeout(() => setShinyPan(null), 950)
-    return () => window.clearTimeout(timer)
-  }, [shinyPan])
+  }, [shinyPans])
 
   function placePan(recipe: Recipe) {
-    if (sinkPan === recipe) return
-    setWashing({ recipe, placed: true })
-    setShinyPan(null)
+    setSinkPans(pans => pans.includes(recipe) ? pans : [...pans, recipe])
+    setPanToPlace(null)
     setBowlSelected(false)
   }
 
-  function scrubPan() {
-    if (!panUnderFaucet || panSoil?.[sinkPan] === 'soapy') return
-    setShinyPan(null)
-    onWash({ type: 'scrub-pan', recipe: sinkPan })
+  function putPanBack(recipe: Recipe) {
+    setSinkPans(pans => pans.filter(pan => pan !== recipe))
+    setLiftedPans(pans => pans.filter(pan => pan !== recipe))
+    setShinyPans(pans => pans.includes(recipe) ? pans.filter(pan => pan !== recipe) : pans)
+  }
+
+  function scrubPans(recipes: readonly Recipe[] = pansInWater) {
+    const ready = recipes.filter(recipe => pansInWater.includes(recipe) && panSoil?.[recipe] !== 'soapy')
+    if (!ready.length) return
+    setShinyPans(pans => pans.filter(pan => !ready.includes(pan)))
+    for (const recipe of ready) onWash({ type: 'scrub-pan', recipe })
+  }
+
+  function dropSoap(target: Element | null) {
+    const pan = target?.closest('.pan-in-sink')
+    const recipe = sinkPans.find(item => pan?.getAttribute('data-item') === 'pan-' + item)
+    if (recipe) scrubPans([recipe])
+    else if (target?.closest('.kitchen-basin')) scrubPans()
   }
 
   function pour(recipe: Recipe) {
     if (!canPour(recipe)) return
     setBowlSelected(false)
-    if (washing?.recipe === recipe) setWashing(null)
-    setShinyPan(null)
+    if (sinkPans.includes(recipe)) putPanBack(recipe)
+    setPanToPlace(null)
     setPouring(recipe)
     onPour(recipe)
     revealInRoom(station.current?.querySelector('.baking-work-area') ?? null)
@@ -228,13 +267,13 @@ export function BakingStation({ baking, panSoil, sinkRunning, selected, onPick, 
     <button type="button" className="recipe-book-cover" aria-label="Open recipe book" aria-haspopup="dialog" onClick={() => setBookOpen(true)}><BookCover /></button>
     {bookOpen && <RecipeBook baking={baking} onClose={closeBook} />}
     {SHELF.map(([ingredient, x, y]) => <ShelfItem key={ingredient} id={'baking-' + ingredient} label={INGREDIENTS[ingredient].label}
-      base={[x, y]} active={null} enabled className="baking-ingredient" pressed={selected === ingredient}
-      onToggle={() => onPick(ingredient)} onDropTarget={target => { if (target?.closest('[data-drop-zone="baking"]')) onAdd(ingredient) }}>
+      base={[x, y]} active={null} enabled className="baking-ingredient" pressed={selected?.ingredient === ingredient && !selected.fromBoard}
+      onToggle={() => onPick(ingredient)} onDropTarget={target => { if (target?.closest('[data-drop-zone="baking"]')) onAdd({ ingredient }) }}>
       <IngredientArt ingredient={ingredient} />
     </ShelfItem>)}
     <ShelfItem id="baking-bowl" active={null} enabled base={[409, 301]} dropZone="baking"
-      label={selected ? 'Add ' + INGREDIENTS[selected].label + ' to the baking bowl' : 'Mixing bowl'}
-      pressed={bowlSelected || Boolean(selected && canAddToBowl(baking, selected))}
+      label={selectedName ? 'Add ' + selectedName + ' to the baking bowl' : 'Mixing bowl'}
+      pressed={bowlSelected || bowlAccepts}
       className="baking-bowl"
       onToggle={() => {
         if (selected) onAdd(selected)
@@ -247,53 +286,57 @@ export function BakingStation({ baking, panSoil, sinkRunning, selected, onPick, 
         const recipe = RECIPES.find(item => target?.closest('[data-drop-zone="pan-' + item + '"]'))
         if (recipe) pour(recipe)
       }}><BowlArt full={bowlFull} ingredients={bowlFull ? baking.ingredients : []} /></ShelfItem>
-    <button type="button" className="kitchen-basin" data-drop-zone="sink" data-pan-selected={!!washing && !washing.placed}
-      aria-label={washing && !washing.placed ? 'Put ' + BAKE_RECIPES[washing.recipe].pan.toLowerCase() + ' in sink' : 'Kitchen sink basin'} {...basinTap} />
+    <button type="button" className="kitchen-basin" data-drop-zone="sink" data-pan-selected={panToPlace !== null}
+      aria-label={panToPlace ? 'Put ' + BAKE_RECIPES[panToPlace].pan.toLowerCase() + ' in sink' : 'Kitchen sink basin'} {...basinTap} />
     {RECIPES.map(recipe => {
       if ((phase === 'baking' || phase === 'ready') && baking.recipe === recipe) return null
       const full = phase === 'panned' && baking.recipe === recipe
-      const inSink = sinkPan === recipe
+      const animating = full && pouring === recipe
+      const sinkIndex = sinkPans.indexOf(recipe)
+      const inSink = sinkIndex !== -1
+      const rinsing = rinsingPans.includes(recipe)
       const ready = !inSink && canPour(recipe)
       const soil = panSoil?.[recipe]
       const label = BAKE_RECIPES[recipe].pan
-      return <ShelfItem key={recipe} id={'pan-' + recipe} base={inSink ? [1254, 336] : [PAN_X[recipe], 449]} active={null} enabled
-        label={full ? 'Filled ' + label.toLowerCase() : inSink ? label + ' in sink' : label}
-        className={'baking-pan' + (ready ? ' pan-ready' : '') + (full ? ' pan-filled' : '') + (inSink ? ' pan-in-sink' : '')}
-        pressed={(ready && bowlSelected) || (washing?.recipe === recipe && !inSink)} dropZone={'pan-' + recipe}
-        onDragChange={inSink ? setLiftingPan : undefined}
-        onToggle={() => {
-          if (full) onOven()
-          else if (inSink) setWashing(null)
-          else if (ready) pour(recipe)
-          else if (washing?.recipe === recipe) setWashing(null)
-          else {
-            setWashing({ recipe, placed: false })
-            revealInRoom(station.current?.querySelector('.kitchen-wash-area') ?? null)
-          }
-        }}
-        onDropTarget={target => {
-          if (full) {
-            if (target?.closest('[data-drop-zone="oven"]')) onOven()
-          } else if (target?.closest('.kitchen-basin, .pan-in-sink, .kitchen-faucet')) placePan(recipe)
-          else if (inSink && target) setWashing(null)
-        }}>
-        <PanArt recipe={recipe} full={full} soil={soil} rinsing={inSink && rinsing} sparkle={inSink && shinyPan === recipe} />
-      </ShelfItem>
+      return <Fragment key={recipe}>
+        <PanRinse running={rinsing} onFinish={() => {
+          setShinyPans(pans => pans.includes(recipe) ? pans : [...pans, recipe])
+          onWash({ type: 'rinse-pan', recipe })
+        }} />
+        <ShelfItem id={'pan-' + recipe} base={inSink ? [sinkPanX(sinkIndex, sinkPans.length), 338] : [PAN_X[recipe], 449]} active={null} enabled
+          label={full ? 'Filled ' + label.toLowerCase() : inSink ? label + ' in sink' : label}
+          className={'baking-pan' + (ready ? ' pan-ready' : '') + (full ? ' pan-filled' : '') + (inSink ? ' pan-in-sink' : '') + (animating ? ' pan-pouring' : '')}
+          pressed={(ready && bowlSelected) || panToPlace === recipe} dropZone={'pan-' + recipe}
+          onDragChange={inSink ? dragging => setLiftedPans(pans => dragging ? [...pans, recipe] : pans.filter(pan => pan !== recipe)) : undefined}
+          onToggle={() => {
+            if (full) onOven()
+            else if (inSink) {
+              if (panToPlace) placePan(panToPlace)
+              else putPanBack(recipe)
+            } else if (ready) pour(recipe)
+            else if (panToPlace === recipe) setPanToPlace(null)
+            else {
+              setPanToPlace(recipe)
+              revealInRoom(station.current?.querySelector('.kitchen-wash-area') ?? null)
+            }
+          }}
+          onDropTarget={target => {
+            if (full) {
+              if (target?.closest('[data-drop-zone="oven"]')) onOven()
+            } else if (target?.closest('.kitchen-basin, .pan-in-sink, .kitchen-faucet')) placePan(recipe)
+            else if (inSink && target) putPanBack(recipe)
+          }}>
+          <PanArt recipe={recipe} full={full} soil={soil} rinsing={rinsing} sparkle={inSink && shinyPans.includes(recipe)}
+            pouringIngredients={animating ? baking.ingredients : undefined} />
+        </ShelfItem>
+      </Fragment>
     })}
     <div className="kitchen-wash-area" aria-hidden="true" />
-    <ShelfItem id="dish-soap" label="Dish soap bar" base={[1371, 288]} active={null} enabled className="kitchen-dish-soap"
-      onToggle={scrubPan} onDropTarget={target => { if (target?.closest('.kitchen-basin, .pan-in-sink')) scrubPan() }}>
+    <ShelfItem id="dish-soap" label="Dish soap bar" base={[1410, 288]} active={null} enabled className="kitchen-dish-soap"
+      onToggle={() => scrubPans()} onDropTarget={dropSoap}>
       <SoapBar />
     </ShelfItem>
-    <KitchenSink running={sinkRunning} panInSink={panUnderFaucet} onToggle={onToggleSink} />
-    {pouring && phase === 'panned' && <>
-      <svg className="batter-pour-stream" viewBox="0 0 1520 520" aria-hidden="true">
-        <path d={`M${PAN_X[pouring] + 4} 397q-8 12-4 29`} />
-      </svg>
-      <div className="baking-bowl-pouring" aria-hidden="true" style={{ left: `${(PAN_X[pouring] + 24) / 15.2}%` }}>
-        <BowlArt full ingredients={baking.ingredients} />
-      </div>
-    </>}
+    <KitchenSink running={sinkRunning} panPositions={pansInWater.map(recipe => sinkPanX(sinkPans.indexOf(recipe), sinkPans.length))} onToggle={onToggleSink} />
     <button type="button" className="baking-oven" aria-label={ovenLabel} aria-disabled={phase === 'baking'} data-drop-zone="oven"
       data-oven-phase={ovenPhase} data-loaded={phase === 'panned'} {...ovenTap}>
       <OvenArt phase={ovenPhase} recipe={ovenRecipe} ingredients={baking.ingredients} />

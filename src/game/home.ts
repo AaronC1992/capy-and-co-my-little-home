@@ -2,10 +2,12 @@ import { CHARACTERS } from './model'
 import type { CharacterId, Spot } from './model'
 import { EMPTY_KITCHEN, isKitchenState, isPreparedServing, migrateKitchen, prepareKitchen } from './kitchen'
 import type { KitchenState, PrepAction, PreparedServing } from './kitchen'
+import { BACKYARD_BEDS, backyardState, isBackyardState, updateBackyard } from './backyard'
+import type { BackyardAction, BackyardBed, BackyardState } from './backyard'
 
-export const ROOMS = ['living-room', 'bathroom', 'bedroom', 'kitchen'] as const
+export const ROOMS = ['living-room', 'bathroom', 'bedroom', 'kitchen', 'backyard'] as const
 export type RoomId = typeof ROOMS[number]
-export const ROOM_LAMPS = { 'living-room': ['floor', 'side-table'], bathroom: ['vanity'], bedroom: ['bedside'], kitchen: ['pendant'] } as const satisfies Record<RoomId, readonly string[]>
+export const ROOM_LAMPS = { 'living-room': ['floor', 'side-table'], bathroom: ['vanity'], bedroom: ['bedside'], kitchen: ['pendant'], backyard: [] } as const satisfies Record<RoomId, readonly string[]>
 export type LampId = (typeof ROOM_LAMPS)[RoomId][number]
 export type BedSide = 'left' | 'right'
 export type ResidentRooms = Record<CharacterId, RoomId[]>
@@ -37,12 +39,13 @@ export interface ResidentNeeds {
   joy: number
 }
 
-export const ROOM_PLUSHIES = { 'living-room': ['bear', 'bunny'], bedroom: ['sleepy-capy'], bathroom: [], kitchen: [] } as const satisfies Record<RoomId, readonly string[]>
+export const ROOM_PLUSHIES = { 'living-room': ['bear', 'bunny'], bedroom: ['sleepy-capy'], bathroom: [], kitchen: [], backyard: [] } as const satisfies Record<RoomId, readonly string[]>
 export type PlushieId = (typeof ROOM_PLUSHIES)[RoomId][number]
 const PLUSHIES = Object.values(ROOM_PLUSHIES).flat()
 export const PLUSHIE_LABELS: Record<PlushieId, string> = { bear: 'Teddy bear plushie', bunny: 'Bunny plushie', 'sleepy-capy': 'Sleepy capybara plushie' }
 // Each unheld plushie rests in its own room.
 export type Plushies = Partial<Record<PlushieId, CharacterId>>
+export const BACKYARD_MOCHI_START: Spot = { x: .535, y: 1 }
 
 export interface HomeState {
   room: RoomId
@@ -54,6 +57,8 @@ export interface HomeState {
   lampsOff?: LampId[]
   kitchen?: KitchenState
   fireplaceOn?: boolean
+  backyardFlowers?: BackyardBed[]
+  backyard?: BackyardState
   musicPlaying: boolean
   snack: Snack | null
   activity: { kind: HomeActivity; resident: CharacterId; snack?: ServedSnack } | null
@@ -100,6 +105,7 @@ export type HomeAction =
   | { type: 'feed'; snack: Snack }
   | { type: 'prepare'; action: PrepAction }
   | { type: 'serve'; id: number }
+  | { type: 'backyard'; action: BackyardAction }
 
 const MAX_NEED = 5
 
@@ -130,8 +136,12 @@ function isPositionMap(value: unknown, isKey: (key: string) => boolean) {
 export function isHomeState(value: unknown): value is HomeState {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const home = value as Record<string, unknown>
-  if (Object.keys(home).some((key) => !['room', 'musicPlaying', 'snack', 'activity', 'positions', 'mochiPositions', 'sleepers', 'plushies', 'lampsOff', 'kitchen', 'fireplaceOn'].includes(key))) return false
+  if (Object.keys(home).some((key) => !['room', 'musicPlaying', 'snack', 'activity', 'positions', 'mochiPositions', 'sleepers', 'plushies', 'lampsOff', 'kitchen', 'fireplaceOn', 'backyardFlowers', 'backyard'].includes(key))) return false
   if (home.fireplaceOn !== undefined && typeof home.fireplaceOn !== 'boolean') return false
+  if (home.backyard !== undefined && !isBackyardState(home.backyard)) return false
+  if (home.backyardFlowers !== undefined && (!Array.isArray(home.backyardFlowers)
+    || !home.backyardFlowers.every(bed => BACKYARD_BEDS.some(valid => valid === bed))
+    || new Set(home.backyardFlowers).size !== home.backyardFlowers.length)) return false
   if (home.kitchen !== undefined && !isKitchenState(home.kitchen)) return false
   if (home.lampsOff !== undefined && (!Array.isArray(home.lampsOff)
     || !home.lampsOff.every(id => ROOMS.some(room => ROOM_LAMPS[room].some(lamp => lamp === id)))
@@ -206,6 +216,12 @@ export function releasePlushies(home: HomeState, resident: CharacterId, room = h
 export function homeReducer(home: HomeState, action: HomeAction, resident: CharacterId | null): HomeState {
   if (action.type === 'fireplace') return home.room === 'living-room' ? { ...home, fireplaceOn: home.fireplaceOn === false } : home
   if (action.type === 'room') return home.room === action.room ? home : { ...home, room: action.room, musicPlaying: action.room === 'living-room' && home.musicPlaying, activity: null }
+  if (action.type === 'backyard') {
+    if (home.room !== 'backyard') return home
+    const previous = backyardState(home.backyard, home.backyardFlowers)
+    const backyard = updateBackyard(previous, action.action)
+    return backyard === previous ? home : { ...home, backyard }
+  }
   if (action.type === 'prepare') {
     if (home.room !== 'kitchen' && action.action.type !== 'finish-baking') return home
     const previous = migrateKitchen(home.kitchen) ?? EMPTY_KITCHEN

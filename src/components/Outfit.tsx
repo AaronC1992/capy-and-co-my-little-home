@@ -31,6 +31,9 @@ export const OUTFIT_LABELS: Record<Outfit, string> = {
   cupcake: 'Cupcake dress',
   heart: 'Sweetheart dress',
   daisy: 'Daisy dress',
+  'coral-swimsuit': 'Coral ruffle swimsuit',
+  'wave-swim-set': 'Ocean wave swim set',
+  'sunshine-swimsuit': 'Sunshine one-piece',
 }
 
 interface ArtProps {
@@ -633,6 +636,41 @@ const ART: Record<Outfit, { back: Layer; front: Layer }> = {
       {flowers(DAISIES, '#fffdf6', '#c7cfe9', '#f6d66f', 8, 6)}
       <Arms fur={fur} tone="#b7c6f2" line="#8a9bd0" reach={392} cuff="#fffdf6" />
     </>,
+  },
+  'coral-swimsuit': {
+    back: ({ fur }) => <>
+      <Torso fill={fur} stroke={FUR_LINE} />
+      <path d="M175 329H200Q209 363 250 363Q291 363 300 329H325Q324 355 343 380L348 416Q339 444 308 444H192Q161 444 152 416L157 380Q176 355 175 329Z" fill="#ed9295" stroke="#ae5a6e" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M200 331Q209 363 250 363Q291 363 300 331" fill="none" stroke="#ffcfbd" strokeWidth="5" strokeLinecap="round" />
+      <path d={dots([[175, 383], [197, 370], [205, 396], [227, 381], [251, 397], [274, 381], [296, 396], [303, 370], [324, 383]])} stroke="#fff0d8" strokeWidth="9" strokeLinecap="round" />
+    </>,
+    front: ({ fur }) => <>
+      <path d={`M158 425${scallops(8, 23, 9)}L336 407Q250 423 164 407Z`} fill="#f4a6a8" stroke="#ae5a6e" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M168 412Q250 427 332 412" fill="none" stroke="#ffcfbd" strokeWidth="4" strokeLinecap="round" />
+      <Arms fur={fur} />
+    </>,
+  },
+  'wave-swim-set': {
+    back: () => <>
+      <Torso fill="#77bfce" stroke="#487c98" />
+      <path d="M167 377q20-12 40 0t40 0 40 0 40 0M178 392q18-9 36 0t36 0 36 0 36 0" fill="none" stroke="#e4f8ec" strokeWidth="6" strokeLinecap="round" />
+    </>,
+    front: ({ fur }) => <>
+      <path d="M151 405Q250 421 349 405L354 441Q329 456 264 449L250 436L236 449Q171 456 146 441Z" fill="#668eb4" stroke="#446487" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M155 409Q250 426 345 409M248 420q-16-10-15-1 2 8 15 1 14-8 17-2 1 7-17 2m0 0-6 11m6-11 7 11" fill="none" stroke="#e4f8ec" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      <Arms fur={fur} tone="#77bfce" line="#487c98" reach={386} cuff="#b8e7df" />
+    </>,
+  },
+  'sunshine-swimsuit': {
+    back: ({ fur }) => <>
+      <Torso fill={fur} stroke={FUR_LINE} />
+      <path d="M173 327H208Q210 352 250 355Q290 352 292 327H327Q319 357 341 383L346 419Q318 430 295 444H205Q182 430 154 419L159 383Q181 357 173 327Z" fill="#f4cc6c" stroke="#b17b49" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M169 389q10 24 35 47m127-47q-10 24-35 47" fill="none" stroke="#ef9f71" strokeWidth="9" strokeLinecap="round" />
+      <path d="M208 331Q210 352 250 355Q290 352 292 331" fill="none" stroke="#fff3c8" strokeWidth="5" strokeLinecap="round" />
+      <circle cx="250" cy="381" r="15" fill="#fff3c8" stroke="#b17b49" strokeWidth="2.5" />
+      <path d="M250 359v-5m16 11 4-4m2 20h6m-12 16 4 4m-20 2v5m-16-11-4 4m-2-20h-6m12-16-4-4" fill="none" stroke="#b17b49" strokeWidth="3" strokeLinecap="round" />
+    </>,
+    front: ({ fur }) => <Arms fur={fur} />,
   },
 }
 

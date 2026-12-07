@@ -7,13 +7,13 @@ import { canWearAt, clipAt, clipPosition, clipUnder, isWearable, nextClipSpot, w
 import { hitHairStroke } from '../game/hair'
 import type { HairOffsets, Point } from '../game/hair'
 import { Capybara } from './Capybara'
-import type { BubbleSide, Mood } from './Capybara'
+import type { Mood } from './Capybara'
 import type { Sound } from '../game/audio'
 import { CLIP_LABELS } from './Accessories'
 import type { Lifted } from './Accessories'
 import { RoomView } from './RoomView'
 import type { RoomId, PlushieId } from '../game/home'
-import type { Serving } from './RoomResidents'
+import type { ResidentPicture, Serving } from './RoomResidents'
 import type { DanceId } from '../game/dances'
 import { SoapBubble } from './SoapBubble'
 import type { FloatingBubble } from './SoapBubble'
@@ -60,7 +60,7 @@ interface Props {
   shelfFlutter?: HairOffsets
   // Places the friends in the room, drawing the selected one with `picture` (told whether they're being carried and
   // which side of their head has room for a speech bubble).
-  renderResidents: (picture: (carried: boolean, bubbleSide: BubbleSide, sleeping: boolean) => ReactNode) => ReactNode
+  renderResidents: (picture: ResidentPicture) => ReactNode
 }
 
 export const TOOL_HINTS: Record<HandTool, string> = {
@@ -706,7 +706,7 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
       <button className="round-button" aria-label={decorating ? 'Reset clothes and accessories' : 'Reset hair, makeup and nails'} onClick={() => restore({ type: 'reset', room })}><Icon name="reset" /></button>
     </div>}
     <RoomView room={room} fireplaceOn={fireplaceOn} stageRef={stageRef}>
-      {renderResidents((pickedUp, bubbleSide, sleeping) => <Capybara
+      {renderResidents((pickedUp, bubbleSide, sleeping, backyard) => <Capybara
         look={look}
         graphics={graphics}
         svgRef={svgRef}
@@ -719,6 +719,7 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
         dance={dance}
         carried={pickedUp}
         sleeping={sleeping}
+        backyard={backyard}
         bubbleSide={bubbleSide}
         data-testid={stylingHair || decorating ? 'styling-canvas' : 'resident-canvas'}
         role="group"

@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import { CHARACTERS, salonReducer } from './game/model'
 import type { Blush, CharacterId, ClipKind, HandTool, Spot } from './game/model'
 import type { ShelfEdit } from './game/shelfHair'
 import { wholeHeadRinse } from './game/hairSprayer'
-import { homeReducer, ROOM_PLUSHIES, releasePlushies, residentsInRoom, wakeResident } from './game/home'
-import type { BedSide, PlushieId } from './game/home'
+import { BACKYARD_MOCHI_START, homeReducer, ROOM_PLUSHIES, releasePlushies, residentsInRoom, wakeResident } from './game/home'
+import type { HomeState, PlushieId } from './game/home'
+import { backyardState, updateBackyard } from './game/backyard'
+import type { BackyardAction } from './game/backyard'
 import { BAKE_TIME, EMPTY_KITCHEN, isSmoothie, migrateKitchen } from './game/kitchen'
 import type { PrepAction } from './game/kitchen'
 import { danceAssignments, newDanceSeed } from './game/dances'
@@ -14,7 +15,7 @@ import type { StoragePort } from './game/storage'
 import { SalonAudio } from './game/audio'
 import type { Sound } from './game/audio'
 import { RADIO_SONGS } from './game/radio'
-import type { RoomCue, RoomLoop } from './game/roomSounds'
+import type { RoomCue, RoomLoop, RoomSound } from './game/roomSounds'
 import { letHairDown, retieHair, styleHair } from './game/hairstyles'
 import type { Hairstyle, HairTie } from './game/hairstyles'
 import { castOf, freshScene, MAX_CAST } from './game/photoBooth'
@@ -27,9 +28,10 @@ import { Modal } from './components/Modal'
 import { Settings } from './components/Settings'
 import { CharacterRoster } from './components/CharacterRoster'
 import { RoomResidents } from './components/RoomResidents'
-import type { Dances, Holdings, Hugs, Servings } from './components/RoomResidents'
+import type { Dances, Holdings, Hugs, PondSwimmers, ResidentPicture, ResidentSurface, Servings } from './components/RoomResidents'
 import { BathSupplies, RoomPlushies, SprayCans } from './components/ShelfItems'
 import { KitchenItems } from './components/KitchenItems'
+import { BackyardItems } from './components/BackyardItems'
 import { LivingItems } from './components/LivingItems'
 import { RoomLamps } from './components/RoomLamps'
 import type { ShelfToolId } from './components/ShelfItems'
@@ -42,7 +44,6 @@ import type { Polish } from './game/nails'
 import { addCan, dropCan, settleCan } from './game/sprayCans'
 import type { SprayCan } from './game/sprayCans'
 import type { ShelfFlutter } from './components/CarriedHairTool'
-import type { BubbleSide } from './components/Capybara'
 import { revealInRoom, RoomView } from './components/RoomView'
 import { ActivityStatus, ROOM_LABELS, RoomNavigation } from './components/HouseholdHome'
 import { useGraphics, usePageVisible } from './components/usePerformance'
@@ -58,6 +59,11 @@ const MODAL_TITLES = { roster: 'Character House Roster', wardrobe: 'Bedroom ward
 const browserStorage: StoragePort = {
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
+}
+
+function returnYardJar(home: HomeState, friend: CharacterId): HomeState {
+  const yard = home.backyard
+  return yard?.jar?.friend === friend ? { ...home, backyard: updateBackyard(yard, { type: 'set-down-jar' }) } : home
 }
 
 function roomSoundFailure(error: unknown) {
@@ -86,6 +92,9 @@ export default function App() {
   const fireplaceOn = home.fireplaceOn !== false
   const [blenderRunning, setBlenderRunning] = useState(false)
   const [sinkRunning, setSinkRunning] = useState(false)
+  const [yardSwing, setYardSwing] = useState<{ rider: CharacterId | null; moving: boolean }>({ rider: null, moving: false })
+  const [pondSwimmers, setPondSwimmers] = useState<PondSwimmers>({})
+  const yard = useMemo(() => backyardState(home.backyard, home.backyardFlowers), [home.backyard, home.backyardFlowers])
   const [danceSeed, setDanceSeed] = useState(newDanceSeed)
   const [hugs, setHugs] = useState<Hugs>({})
   const [servings, setServings] = useState<Servings>({})
@@ -123,6 +132,7 @@ export default function App() {
   useRoomLoop(audio, 'oven', audibleRoom && home.room === 'kitchen' && ovenEndsAt !== null)
   useRoomLoop(audio, 'blender', audibleRoom && home.room === 'kitchen' && blenderRunning)
   useRoomLoop(audio, 'kitchen-sink', audibleRoom && home.room === 'kitchen' && sinkRunning)
+  useRoomLoop(audio, 'crickets', audibleRoom && home.room === 'backyard' && yard.night)
   const hugTimers = useRef(new Map<CharacterId, ReturnType<typeof setTimeout>>())
   const hugCount = useRef(0)
   const feedingTimers = useRef(new Map<CharacterId, ReturnType<typeof setTimeout>>())
@@ -217,9 +227,11 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!audibleRoom || (home.room !== 'living-room' && home.room !== 'kitchen')) return
-    void audio.prepareRoomSounds(home.room === 'living-room' ? ['fire', 'fire-light', 'fire-out']
-      : ['blender', 'chop', 'food', 'eat', 'sip', 'smoothie-shiver', 'pour', 'oven', 'oven-ready', 'kitchen-sink']).catch(roomSoundFailure)
+    const sounds: readonly RoomSound[] | null = home.room === 'living-room' ? ['fire', 'fire-light', 'fire-out']
+      : home.room === 'kitchen' ? ['blender', 'chop', 'food', 'eat', 'sip', 'smoothie-shiver', 'pour', 'oven', 'oven-ready', 'kitchen-sink']
+      : home.room === 'backyard' ? ['crickets'] : null
+    if (!audibleRoom || !sounds) return
+    void audio.prepareRoomSounds(sounds).catch(roomSoundFailure)
     const wake = () => { void audio.wake().catch(roomSoundFailure) }
     const events = ['pointerdown', 'pointerup', 'keydown'] as const
     for (const event of events) window.addEventListener(event, wake, true)
@@ -291,6 +303,8 @@ export default function App() {
   function changeRoom(room: typeof home.room) {
     if (room === home.room) return
     setSinkRunning(false)
+    setYardSwing({ rider: null, moving: false })
+    setPondSwimmers({})
     feedingTimers.current.forEach(timer => clearTimeout(timer))
     feedingTimers.current.clear()
     setServings({})
@@ -530,7 +544,29 @@ export default function App() {
     playSound('pop')
   }
 
-  function moveResident(character: CharacterId, position: Spot, surface: BedSide | 'shower' | null) {
+  function leavePond(character: CharacterId) {
+    setPondSwimmers(previous => {
+      if (!previous[character]) return previous
+      const swimmers = { ...previous }
+      delete swimmers[character]
+      return swimmers
+    })
+  }
+
+  function moveResident(character: CharacterId, position: Spot, surface: ResidentSurface) {
+    if (surface === 'swing') {
+      leavePond(character)
+      setYardSwing({ rider: character, moving: true })
+      playSound('boing')
+      return
+    }
+    if (yardSwing.rider === character) setYardSwing({ rider: null, moving: false })
+    if (surface && typeof surface === 'object') {
+      setPondSwimmers(previous => ({ ...previous, [character]: surface.pond }))
+      playSound('wash')
+      return
+    }
+    leavePond(character)
     setHome(previous => homeReducer(previous, { type: 'move', position, bedSide: surface === 'shower' ? null : surface }, character))
     if (surface === 'shower') startShower(character)
     else if (rinse?.recipient === character) setRinse(null)
@@ -540,7 +576,10 @@ export default function App() {
     if (!residents.includes(character)) {
       const [from] = locations[character]
       if (character !== 'mochi' && from) {
-        setHome(previous => releasePlushies(from === 'bedroom' ? wakeResident(previous, character) : previous, character, from))
+        setHome(previous => {
+          const home = from === 'bedroom' ? wakeResident(previous, character) : from === 'backyard' ? returnYardJar(previous, character) : previous
+          return releasePlushies(home, character, from)
+        })
       }
       setLocations(previous => ({ ...previous, [character]: character === 'mochi' ? [...previous.mochi, home.room] : [home.room] }))
     }
@@ -551,7 +590,12 @@ export default function App() {
 
   function removeResident(character: CharacterId) {
     if (rinse?.recipient === character) setRinse(null)
-    setHome(previous => releasePlushies(home.room === 'bedroom' ? wakeResident(previous, character) : previous, character))
+    if (yardSwing.rider === character) setYardSwing({ rider: null, moving: false })
+    leavePond(character)
+    setHome(previous => {
+      const next = home.room === 'bedroom' ? wakeResident(previous, character) : home.room === 'backyard' ? returnYardJar(previous, character) : previous
+      return releasePlushies(next, character)
+    })
     endHug(character)
     if (feedingTimers.current.has(character)) endServing(character)
     setLocations(previous => ({ ...previous, [character]: previous[character].filter(room => room !== home.room) }))
@@ -563,8 +607,15 @@ export default function App() {
     setModal(null)
   }
 
+  function yardAction(action: BackyardAction) {
+    setHome(previous => homeReducer(previous, { type: 'backyard', action }, null))
+  }
+
   const roomItems = home.room === 'kitchen' ? <KitchenItems active={state.active} kitchen={kitchen} sinkRunning={sinkRunning} onToggleSink={() => setSinkRunning(running => !running)}
     onPrepare={prepareFood} onServe={serve} onBlendRunning={setBlenderRunning} />
+    : home.room === 'backyard' ? <BackyardItems yard={yard} active={state.active} rider={yardSwing.rider} swinging={yardSwing.moving}
+      onSwing={() => { if (!yardSwing.moving) playSound('boing'); setYardSwing(swing => ({ ...swing, moving: !swing.moving })) }}
+      onAction={yardAction} onSound={playSound} />
     : home.room === 'bathroom' ? <><BathSupplies active={state.active} onWork={workOnHair} onFlutter={setShelfFlutter} looks={state.looks} graphics={graphics.quality} fps={graphics.fps}
       heldTool={heldShelfTool} onToggle={toggleShelfTool} onOpenSprays={() => setModal('spray')} onOpenUpdos={openUpdos}
       makeupJob={makeupJob} polish={polish} blush={blush} onOpenMakeup={() => setModal('makeup')}
@@ -580,11 +631,14 @@ export default function App() {
     onDrop={(id, base) => setCans(previous => dropCan(previous, id, base))} onSettle={id => setCans(previous => settleCan(previous, id))} /> : null
   const serving = state.active ? servings[state.active] : undefined
   const activeRinse = state.active !== null && rinse?.recipient === state.active
-  function renderResidents(picture?: (carried: boolean, bubbleSide: BubbleSide, sleeping: boolean) => ReactNode) {
-    const mochiPosition = home.mochiPositions?.[home.room]
+  function renderResidents(picture?: ResidentPicture) {
+    const mochiPosition = home.mochiPositions?.[home.room] ?? (home.room === 'backyard' ? BACKYARD_MOCHI_START : undefined)
     const positions = mochiPosition ? { ...home.positions, mochi: mochiPosition } : home.positions
     return <>{furniture}<RoomResidents active={state.active} residents={residents} looks={state.looks} positions={positions}
       movable={!toolInHand} onSelect={chooseResident} onMove={moveResident} picture={picture} servings={servings}
+      backyard={home.room === 'backyard' ? yard : undefined} swingRider={yardSwing.rider} swingMoving={yardSwing.moving} onBackyardAction={yardAction}
+      pondSwimmers={pondSwimmers}
+      onLiftFromSwing={() => setYardSwing(swing => ({ ...swing, moving: false }))}
       sleepers={home.room === 'bedroom' ? home.sleepers : undefined} holdings={holdings} hugs={hugs} dances={dances} onLetGoPlush={(plush, _from, to) => letGoPlush(plush, to)} />
       {sprayCans}</>
   }

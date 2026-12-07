@@ -4,7 +4,7 @@ import type { RoomCue, RoomLoop, RoomSound } from './roomSounds'
 
 // Every tool has its own little sound; the rest are for dressing up, taking pictures, the capybara being poked
 // or tickled, and everything else.
-export type Sound = Tool | 'pop' | 'shutter' | 'chime' | 'poke-left' | 'poke-right' | 'sneeze' | 'boing' | 'giggle' | 'shake' | 'dress-up' | 'munch' | 'sip'
+export type Sound = Tool | 'pop' | 'shutter' | 'chime' | 'poke-left' | 'poke-right' | 'sneeze' | 'boing' | 'giggle' | 'shake' | 'dress-up' | 'munch' | 'sip' | 'quack'
 const SALON_SAMPLES = import.meta.glob<string>('../assets/salon/*.mp3', { eager: true, query: '?url&no-inline', import: 'default' })
 
 // A song for the living-room radio: where its file is, and the gain that brings it to the radio's level.
@@ -50,6 +50,7 @@ export const SOUND_GAPS: Record<Sound, number> = {
   'dress-up': 0.1,
   munch: 0.18,
   sip: 0.18,
+  quack: 0.42,
 }
 
 // Growing hair climbs up a happy little scale.
@@ -372,6 +373,12 @@ export class SalonAudio {
       case 'sip':
         rush({ filter: 'bandpass', pitch: [880, 1500, 980], q: 1.4, length: 0.23, volume: 0.026 })
         note({ at: 0.2, pitch: [480, 290], length: 0.09, volume: 0.03 })
+        break
+      case 'quack':
+        [0, .16].forEach((at, i) => {
+          note({ at, type: 'triangle', pitch: [370 - i * 45, 290 - i * 42, 190 - i * 25], length: .125, volume: .055 })
+          rush({ at, filter: 'bandpass', pitch: [1020, 760], q: 1.8, length: .1, volume: .04 })
+        })
         break
     }
   }

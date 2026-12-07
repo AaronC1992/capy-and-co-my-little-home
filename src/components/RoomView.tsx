@@ -75,16 +75,17 @@ export function RoomView({ room, fireplaceOn = true, stageRef, children }: { roo
     glide.current = null
   }
 
-  // The kitchen opens on the worktop and cold storage. Other rooms open on the selected friend.
+  // The kitchen and backyard open on their main play areas. Other rooms open on the selected friend.
   useLayoutEffect(() => {
     const scroller = view.current
     if (!scroller) return
-    const target = scroller.querySelector(room === 'kitchen' ? '.kitchen-entry' : '.room-resident[data-selected="true"]')
+    const entry = room === 'kitchen' ? '.kitchen-entry' : room === 'backyard' ? '.backyard-entry' : '.room-resident[data-selected="true"]'
+    const target = scroller.querySelector(entry)
     const chosen = target?.getBoundingClientRect()
     const frame = scroller.getBoundingClientRect()
     if (chosen) scroller.scrollLeft += (chosen.left + chosen.right - frame.left - frame.right) / 2
     else scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2
-  }, [])
+  }, [room])
 
   useEffect(() => {
     const scroller = view.current

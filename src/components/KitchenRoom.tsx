@@ -95,7 +95,8 @@ function BreakfastIsland() {
   </>
 }
 
-const SINK_WELL = 'M1199 295h114q7 0 4 6l-10 23q-3 7-13 7h-78q-10 0-13-7l-10-23q-3-6 6-6Z'
+export const SINK_CENTER_X = 1254
+const SINK_WELL = 'M1143 295h227q7 0 4 6l-10 23q-3 7-13 7h-192q-10 0-13-7l-10-23q-3-6 7-6Z'
 
 function WashStation() {
   return <>
@@ -108,19 +109,21 @@ function WashStation() {
     <rect x="1101" y="299" width="363" height="110" rx="5" fill="#839c8b" /><path d="M1109 409h347v5h-347Z" fill="#777667" />
     <CabinetDoor x={1110} width={78} /><CabinetDoor x={1195} width={87} /><CabinetDoor x={1289} width={78} /><CabinetDoor x={1374} width={81} />
     <rect x="1095" y="295" width="374" height="13" rx="4" fill="#bd9b7c" /><rect x="1095" y="292" width="374" height="8" rx="4" fill="#f6e2c6" />
-    <path d="M1196 289h120q12 0 10 9l-11 28q-4 12-18 12h-83q-14 0-19-12l-10-28q-3-9 11-9Z" fill="#fff5df" stroke="#b1bcae" strokeWidth="2" />
+    <path d="M1140 289h234q12 0 10 9l-11 28q-4 12-18 12h-197q-14 0-19-12l-10-28q-3-9 11-9Z" fill="#fff5df" stroke="#b1bcae" strokeWidth="2" />
     <path data-sink-well="" d={SINK_WELL} fill="#9dbbb1" stroke="#809c93" strokeWidth="2" />
-    <path d="M1200 297h113l-8 20q-3-6-12-6h-73q-10 0-13 6Z" fill="#8faea5" />
+    <path d="M1144 297h226l-8 20q-3-6-12-6h-189q-10 0-13 6Z" fill="#8faea5" />
     <ellipse cx="1254" cy="323" rx="10" ry="3" fill="#6f9188" stroke="#cdded0" strokeWidth="1.5" />
     <path d="M1288 291v-29q0-15-17-15t-17 15v6" fill="none" stroke="#ac8b61" strokeWidth="8" strokeLinecap="round" />
     <path d="M1286 263q0-13-15-13t-15 13" fill="none" stroke="#dfc69e" strokeWidth="2.5" strokeLinecap="round" />
     <path data-faucet-spout="" d="M1250 269h8" stroke="#957752" strokeWidth="4" strokeLinecap="round" />
     <path className="kitchen-faucet-handle" d="M1288 287v-8h12" fill="none" stroke="#b9996e" strokeWidth="4" strokeLinecap="round" />
-    <ellipse cx="1371" cy="293" rx="24" ry="4.5" fill="#ba977a" opacity=".45" />
-    <path d="M1349 286h44l-4 7h-36Z" fill="#e5d0b3" stroke="#a9866d" strokeWidth="1.5" />
-    <ellipse cx="1371" cy="286" rx="22" ry="5" fill="#fff0d6" stroke="#b6987c" strokeWidth="1.5" />
+    <g transform="translate(39 0)">
+      <ellipse cx="1371" cy="293" rx="24" ry="4.5" fill="#ba977a" opacity=".45" />
+      <path d="M1349 286h44l-4 7h-36Z" fill="#e5d0b3" stroke="#a9866d" strokeWidth="1.5" />
+      <ellipse cx="1371" cy="286" rx="22" ry="5" fill="#fff0d6" stroke="#b6987c" strokeWidth="1.5" />
+    </g>
     <path d="M1398 318h47" stroke="#977f63" strokeWidth="4" strokeLinecap="round" /><path d="M1402 316h32l3 55q-14 5-33 0Z" fill="url(#k-gingham)" />
-    <HerbPot x={1435} y={291} color="#dfa377" />
+    <HerbPot x={1451} y={291} color="#dfa377" />
 
     <rect x="1365" y="103" width="92" height="110" rx="3" fill="#b99371" /><rect x="1371" y="109" width="80" height="98" fill="#fff1d9" />
     <path d="M1389 176q14-4 28-35" fill="none" stroke="#859879" strokeWidth="3" />
@@ -130,21 +133,26 @@ function WashStation() {
   </>
 }
 
-export function KitchenSink({ running, panInSink, onToggle }: { running: boolean; panInSink: boolean; onToggle: () => void }) {
+export function KitchenSink({ running, panPositions, onToggle }: { running: boolean; panPositions: readonly number[]; onToggle: () => void }) {
   const tap = useTouchTap(onToggle)
-  const splashY = panInSink ? 314 : 321
+  const panUnderSpout = panPositions.includes(SINK_CENTER_X)
+  const splashY = panUnderSpout ? 316 : 322
+  const rippleWidth = panUnderSpout ? 13 : 26
   return <>
     {running && <svg className="kitchen-sink-water" viewBox="0 0 1520 520" aria-hidden="true">
       <defs><clipPath id="k-sink-splash"><path d={SINK_WELL} /></clipPath></defs>
       <g clipPath="url(#k-sink-splash)">
-        <ellipse cx="1254" cy={splashY} rx={panInSink ? 11 : 24} ry="5" fill="#bce1de" opacity=".73" />
-        <ellipse className="sink-ripple" cx="1254" cy={splashY} rx={panInSink ? 13 : 26} ry="5" fill="none" stroke="#f0fff4" strokeWidth="1.5" />
-        <ellipse className="sink-ripple sink-ripple-late" cx="1254" cy={splashY} rx={panInSink ? 11 : 24} ry="5" fill="none" stroke="#a5d5dc" strokeWidth="1.5" />
-        {[-8, 6, 10].map((x, index) => <circle key={x} className="sink-drop" cx={1254 + x} cy={splashY - 3} r="2"
+        <ellipse cx={SINK_CENTER_X} cy="326" rx="108" ry="8" fill="#bce1de" opacity=".25" />
+        <ellipse cx={SINK_CENTER_X} cy={splashY} rx={rippleWidth - 2} ry="5" fill="#bce1de" opacity=".73" />
+        <ellipse className="sink-ripple" cx={SINK_CENTER_X} cy={splashY} rx={rippleWidth} ry="5" fill="none" stroke="#f0fff4" strokeWidth="1.5" />
+        <ellipse className="sink-ripple sink-ripple-late" cx={SINK_CENTER_X} cy={splashY} rx={rippleWidth - 2} ry="5" fill="none" stroke="#a5d5dc" strokeWidth="1.5" />
+        {panPositions.filter(x => x !== SINK_CENTER_X).map(x => <ellipse key={x} className="sink-ripple" cx={x} cy="325" rx="22" ry="4"
+          fill="none" stroke="#e2f6ef" strokeWidth="1.5" style={{ animationDelay: `${Math.abs(x - SINK_CENTER_X) / 210}s` }} />)}
+        {[-8, 6, 10].map((x, index) => <circle key={x} className="sink-drop" cx={SINK_CENTER_X + x} cy={splashY - 3} r="2"
           fill="#d4fbf6" style={{ animationDelay: `${-.28 * index}s` }} />)}
       </g>
-      <path data-sink-stream="" d={`M1254 271q-1 18 0 ${splashY - 271}`} fill="none" stroke="#90cdd8" strokeWidth="6" strokeLinecap="round" />
-      <path className="sink-stream-shine" d={`M1254 272q-1 18 0 ${splashY - 273}`} fill="none" stroke="#e7ffff" strokeWidth="2" strokeLinecap="round" strokeDasharray="6 9" />
+      <path data-sink-stream="" d={`M${SINK_CENTER_X} 271q-1 18 0 ${splashY - 271}`} fill="none" stroke="#90cdd8" strokeWidth="6" strokeLinecap="round" />
+      <path className="sink-stream-shine" d={`M${SINK_CENTER_X} 272q-1 18 0 ${splashY - 273}`} fill="none" stroke="#e7ffff" strokeWidth="2" strokeLinecap="round" strokeDasharray="6 9" />
     </svg>}
     <button type="button" className="kitchen-faucet" aria-label="Kitchen faucet" aria-pressed={running} {...tap} />
   </>

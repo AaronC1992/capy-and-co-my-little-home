@@ -47,12 +47,95 @@ nav { display: flex; align-items: center; gap: 22px; }
 .wardrobe-door:hover, .wardrobe-door:focus-visible { background: #fff3d223; box-shadow: inset 0 0 0 3px #8e765a; }
 .dresser-door { clip-path: polygon(20% 27%, 22% 16%, 29% 6%, 40% 1%, 50% 0, 60% 1%, 71% 6%, 78% 16%, 80% 27%, 80% 72%, 100% 77%, 100% 100%, 0 100%, 0 77%, 20% 72%); }
 .shelf-item { position: absolute; translate: -50% -100%; width: max(44px, 3.8%); padding: 0; border-radius: 8px; background: transparent; touch-action: none; pointer-events: auto; cursor: grab; }
-.kitchen-stock { z-index: 0; }
-.room-stage:has(.kitchen-stock) > .room-residents { z-index: 1; }
+.kitchen-stock, .backyard-items { z-index: 0; }
+.room-stage:has(.kitchen-stock, .backyard-items) > .room-residents { z-index: 1; }
+.backyard-entry { position: absolute; left: 48%; top: 51%; }
+.backyard-control { position: absolute; min-width: 44px; min-height: 44px; padding: 0; border-radius: 18px; background: transparent; pointer-events: auto; }
+.backyard-control > svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.backyard-control:focus-visible, .backyard-watering-can:focus-visible { outline-offset: 1px; }
+.backyard-tree:focus-visible { background: #fff2c555; }
+.yard-sky-switch { border-radius: 50%; }
+.yard-swing-zone { position: absolute; pointer-events: none; }
+.yard-swing-zone, .yard-night-sky, .yard-stars { opacity: 0; }
+.yard-night-sky, .yard-stars, .yard-clouds { transition: opacity 1.25s ease; }
+.yard-sun, .yard-moon { transition: transform 1.25s ease-in-out, opacity .75s ease; }
+.yard-moon { transform: translateY(184px); opacity: 0; }
+.yard-land { transition: filter 1.25s ease; }
+.room-stage:has(.backyard-items[data-night="true"]) .yard-night-sky,
+.room-stage:has(.backyard-items[data-night="true"]) .yard-stars { opacity: 1; }
+.room-stage:has(.backyard-items[data-night="true"]) .yard-clouds { opacity: .15; }
+.room-stage:has(.backyard-items[data-night="true"]) .yard-land { filter: saturate(.69) brightness(.61) hue-rotate(9deg); }
+.room-stage:has(.backyard-items[data-night="true"]) .yard-sun { transform: translateY(184px); opacity: 0; }
+.room-stage:has(.backyard-items[data-night="true"]) .yard-moon { transform: translateY(0); opacity: 1; }
+.yard-firefly { border-radius: 50%; z-index: 1; }
+.yard-firefly-glow { animation: yard-firefly 2.4s ease-in-out infinite; }
+.yard-jar-firefly { animation: yard-firefly 2s ease-in-out infinite; }
+.yard-vase { z-index: 2; }
+.yard-flower, .yard-jar { width: max(44px, 3.55%); min-height: 44px; display: grid; align-items: end; z-index: 2; }
+.yard-jar-lid { position: absolute; width: max(44px, 3.55%); aspect-ratio: 62 / 64; translate: -50% -100%; pointer-events: none; z-index: 3; }
+.yard-release { left: 50%; top: 29%; width: 82%; translate: -50% -100%; }
+.yard-flower[aria-pressed="true"], .backyard-items:has(.yard-flower[aria-pressed="true"]) .yard-vase,
+.backyard-items:has(.yard-flower[data-held="true"], .backyard-watering-can[data-held="true"], .backyard-watering-can[aria-pressed="true"]) .yard-vase {
+  outline: 2px dashed #668a70;
+  outline-offset: 1px;
+  background: #fff2c555;
+}
+.backyard-ducks { border-radius: 50%; }
+.backyard-duck-swim { transition: transform 1.5s ease-in-out; }
+.backyard-duck-swim[data-east="true"] { transform: translateX(94px); }
+.backyard-duck-bob { animation: backyard-duck-bob 2.7s ease-in-out infinite; }
+.backyard-duck-bob.duckling-first { animation-delay: -.55s; }
+.backyard-duck-bob.duckling-second { animation-delay: -1.1s; }
+.backyard-duck-wake, .backyard-pond-glints { animation: backyard-shimmer 3.6s ease-in-out infinite alternate; }
+.backyard-swing-seat { transform-origin: 85px 7px; }
+.backyard-swing-seat.swinging { animation: backyard-swing 2.3s ease-in-out infinite; }
+.backyard-swing-shadow.swinging { transform-box: fill-box; transform-origin: center; animation: backyard-swing-shadow 2.3s ease-in-out infinite; }
+.backyard-cloud { animation: backyard-cloud 24s ease-in-out infinite alternate; }
+.backyard-cloud-slow { animation-duration: 33s; animation-delay: -12s; }
+.backyard-canopy { transform-box: fill-box; transform-origin: center bottom; animation: backyard-breeze 5.8s ease-in-out infinite alternate; }
+.backyard-squirrel { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.backyard-squirrel-dash { animation: backyard-squirrel-appear linear both; }
+.backyard-squirrel-dash .backyard-squirrel-tail { transform-origin: -10px 4px; animation: backyard-squirrel-tail .24s ease-in-out infinite alternate; }
+.backyard-squirrel-dash .backyard-squirrel-paw { animation: backyard-squirrel-paw .16s ease-in-out infinite alternate; }
+.backyard-squirrel-dash .backyard-squirrel-paw-near { animation-direction: alternate-reverse; }
+.backyard-pennant { transform-box: fill-box; transform-origin: center top; animation: backyard-flag-flutter 3.4s ease-in-out infinite alternate; }
+.backyard-garden-area { position: absolute; left: 57%; top: 52%; width: 25%; height: 24%; }
+.backyard-watering-can { width: max(44px, 4.3%); min-height: 44px; display: grid; align-items: end; }
+.backyard-watering-can[aria-pressed="true"], .backyard-garden[data-can-picked="true"] .backyard-bed,
+.backyard-items:has(.backyard-watering-can[data-held="true"]) .backyard-bed { outline: 2px dashed #668a70; background: #f7f9d855; }
+.backyard-watering { animation: backyard-watering 1.05s ease-out both; }
+.backyard-can-tilt { transform-origin: 36px 23px; transform: rotate(-34deg); }
+.backyard-water-stream { animation: backyard-water-stream .26s linear infinite; }
+.backyard-growing-plant { animation: backyard-grow .62s cubic-bezier(.16, .8, .35, 1.12) both; transform-origin: 0 0; }
+.backyard-butterflies { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.backyard-butterfly-float { animation: backyard-flutter 6.8s ease-in-out infinite alternate; }
+.backyard-butterfly-wings { transform-box: fill-box; transform-origin: center; animation: backyard-wings .28s ease-in-out infinite alternate; }
+.backyard-bubbles { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.backyard-bubbles .soap-bubble { pointer-events: auto; }
+.backyard-bubbles .soap-bubble:disabled { pointer-events: none; }
+.backyard-bubble-puff { animation: backyard-puff .8s ease-out both; }
+@keyframes yard-firefly { 0%, 100% { opacity: .8; } 48% { opacity: 1; transform: translate(5px, -4px); } 72% { opacity: .58; transform: translate(-4px, 2px); } }
+@keyframes backyard-duck-bob { 50% { transform: translateY(-3px) rotate(3deg); } }
+@keyframes backyard-shimmer { from { opacity: .42; } to { opacity: .9; } }
+@keyframes backyard-swing { 25% { rotate: -15deg; } 75% { rotate: 15deg; } }
+@keyframes backyard-swing-shadow { 25% { transform: translateX(26px) scale(.9); } 75% { transform: translateX(-26px) scale(.9); } }
+@keyframes backyard-cloud { to { translate: 34px 2px; } }
+@keyframes backyard-breeze { from { rotate: -1deg; } to { rotate: 1deg; } }
+@keyframes backyard-squirrel-appear { 0%, 100% { opacity: 0; } 7%, 94% { opacity: 1; } }
+@keyframes backyard-squirrel-tail { from { rotate: -8deg; } to { rotate: 9deg; } }
+@keyframes backyard-squirrel-paw { from { translate: -3px -1px; } to { translate: 3px 1px; } }
+@keyframes backyard-flag-flutter { from { transform: skewX(-5deg); } to { transform: skewX(5deg); } }
+@keyframes backyard-watering { 0%, 100% { opacity: 0; } 15%, 75% { opacity: 1; } }
+@keyframes backyard-water-stream { to { stroke-dashoffset: -7; } }
+@keyframes backyard-grow { 0% { transform: scale(.62, .4); } 70% { transform: scale(1.05, 1.08); } 100% { transform: scale(1); } }
+@keyframes backyard-flutter { 38% { transform: translate(25px, -24px) rotate(12deg); } 75% { transform: translate(52px, -12px) rotate(-9deg); } to { transform: translate(86px, -27px) rotate(7deg); } }
+@keyframes backyard-wings { from { scale: .3 1; } to { scale: 1; } }
+@keyframes backyard-puff { to { opacity: 0; translate: 0 -12px; } }
 .kitchen-entry { position: absolute; left: 58%; top: 50%; }
 .kitchen-ingredient { width: max(44px, 3.35%); }
 .kitchen-ingredient[aria-pressed="true"] { outline: 2px solid #658c71; background: #e9f5e3b8; }
 .kitchen-worktop { position: absolute; left: 34%; top: 53%; width: 22%; height: 15%; pointer-events: none; }
+.kitchen-food-targets { position: absolute; left: 24.5%; top: 53%; width: 26.5%; height: 15%; pointer-events: none; }
 .kitchen-cutting-area { display: contents; --board-center: 39.74%; }
 .kitchen-board { position: absolute; left: var(--board-center); top: 66.5%; translate: -50% -100%; width: max(125px, 11.45%); min-height: 44px; display: grid; align-items: end; padding: 0; border-radius: 11px; background: transparent; pointer-events: auto; }
 .kitchen-board > svg, .kitchen-board-food > svg, .kitchen-chopping > svg { display: block; width: 100%; pointer-events: none; }
@@ -85,7 +168,7 @@ nav { display: flex; align-items: center; gap: 22px; }
 .baking-bowl, .baking-oven, .recipe-book-cover { position: absolute; padding: 0; min-height: 44px; border-radius: 9px; background: transparent; pointer-events: auto; }
 .baking-bowl { width: max(57px, 5.15%); }
 .baking-bowl[aria-pressed="true"], .baking-station:has(.baking-ingredient[data-held="true"]) .baking-bowl,
-.kitchen-stock:has(.kitchen-ingredient[data-held="true"]) .baking-bowl { outline: 2px dashed #996a86; outline-offset: 2px; background: #fae5efa6; }
+.kitchen-stock:has(:is(.kitchen-ingredient, .kitchen-slice, .kitchen-board-food)[data-held="true"]) .baking-bowl { outline: 2px dashed #996a86; outline-offset: 2px; background: #fae5efa6; }
 .baking-bowl > svg, .baking-oven > svg { display: block; width: 100%; pointer-events: none; }
 .baking-oven { left: 16.25%; top: 59.42%; width: 9.4%; touch-action: none; }
 .baking-oven[data-loaded="true"][data-oven-phase="prep"], .baking-oven[data-oven-phase="ready"] { box-shadow: 0 0 0 2px #fff5d3, 0 0 0 4px #6f8968; }
@@ -103,7 +186,8 @@ nav { display: flex; align-items: center; gap: 22px; }
 .recipe-book-cover { left: 47.7%; top: 78.2%; translate: -50% -100%; width: max(48px, 4.5%); }
 .recipe-book-cover > svg { display: block; width: 100%; pointer-events: none; filter: drop-shadow(0 2px 1px #825e4938); }
 .baking-pan { width: max(44px, 3.9%); min-height: 44px; }
-.baking-pan.pan-in-sink { z-index: 3; display: grid; align-items: end; }
+.baking-pan.pan-in-sink { z-index: 3; display: grid; align-items: end; justify-items: center; }
+.baking-pan.pan-in-sink > svg { width: 94%; }
 .pan-suds { transform-box: fill-box; transform-origin: center bottom; }
 .pan-suds-rinsing { animation: pan-rinse 1s ease-in both; }
 .pan-sparkle { transform-box: fill-box; transform-origin: center; animation: pan-sparkle .95s ease-out both; }
@@ -113,12 +197,23 @@ nav { display: flex; align-items: center; gap: 22px; }
 .baking-pan[aria-pressed="true"], .baking-station:has(.baking-bowl[data-held="true"]) .baking-pan.pan-ready { outline: 2px dashed #946a83; }
 .baking-pan.pan-filled { outline: 2px solid #719274; background: #f0f4d280; }
 .baking-clear { left: 30.2%; top: 61.5%; }
-.baking-bowl-pouring { position: absolute; top: 81%; width: max(48px, 4.8%); translate: -50% -100%; pointer-events: none; }
-.baking-bowl-pouring > svg { display: block; width: 100%; animation: batter-tip .62s ease-in-out both; }
-.batter-pour-stream { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.batter-pour-stream path { fill: none; stroke: #f4cca1; stroke-width: 7; stroke-linecap: round; opacity: 0; animation: batter-stream .62s ease-in-out both; }
-@keyframes batter-tip { 0%, 100% { opacity: 0; } 23%, 76% { opacity: 1; } 35%, 65% { rotate: -37deg; } }
-@keyframes batter-stream { 0%, 18%, 90%, 100% { opacity: 0; } 30%, 68% { opacity: 1; } }
+.baking-pan.pan-pouring { z-index: 5; }
+.pan-pouring > svg { overflow: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-low-power="false"] .baking-station:has(.pan-pouring) .baking-bowl > svg { visibility: hidden; }
+}
+.batter-bowl-tilt { opacity: 0; animation: batter-tip .62s ease-in-out both; }
+.batter-pour-stream { fill: none; stroke: #f4cca1; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 1; opacity: 0; animation: batter-stream .62s ease-in-out both; }
+@keyframes batter-tip {
+  0% { opacity: 0; transform: translate(12px, -10px) rotate(-8deg); }
+  24%, 76% { opacity: 1; transform: rotate(-46deg); }
+  100% { opacity: 0; transform: translate(12px, -10px) rotate(-8deg); }
+}
+@keyframes batter-stream {
+  0%, 20% { opacity: 0; stroke-dashoffset: 1; }
+  40%, 70% { opacity: 1; stroke-dashoffset: 0; }
+  88%, 100% { opacity: 0; stroke-dashoffset: 0; }
+}
 .modal:has(.recipe-book) { max-width: 640px; pointer-events: auto; }
 .modal:has(.recipe-book) .eyebrow { display: none; }
 .recipe-book { margin-top: 16px; }
@@ -152,10 +247,10 @@ nav { display: flex; align-items: center; gap: 22px; }
 .cold-door-button[aria-expanded="true"] svg { width: 24px; pointer-events: none; }
 .cold-ingredient { width: max(40px, 3.15%); min-height: 40px; animation: show-fridge-item .24s .08s both; }
 @keyframes show-fridge-item { from { opacity: 0; } to { opacity: 1; } }
-.kitchen-wash-area { position: absolute; left: 77%; top: 45%; width: 16%; height: 21%; }
+.kitchen-wash-area { position: absolute; left: 74.2%; top: 45%; width: 20.2%; height: 21%; }
 .kitchen-faucet, .kitchen-basin { position: absolute; min-height: 44px; padding: 0; border-radius: 12px; background: transparent; pointer-events: auto; touch-action: none; }
 .kitchen-faucet { z-index: 4; left: 80.9%; top: 45.5%; width: max(57px, 5.15%); height: 10.5%; }
-.kitchen-basin { z-index: 2; left: 77.8%; top: 55.6%; width: 9.45%; height: 9.5%; }
+.kitchen-basin { z-index: 2; left: 74.2%; top: 55.6%; width: 16.9%; height: 9.5%; }
 .kitchen-basin[data-pan-selected="true"], .baking-station:has(.baking-pan:not(.pan-filled)[data-held="true"]) .kitchen-basin {
   outline: 2px dashed #628879;
   background: #dceee065;
@@ -253,7 +348,7 @@ svg[data-applying] .makeup-tool { animation: makeup-dab .32s ease-in-out infinit
 .shelf-item > svg, .carried-item > svg { display: block; width: 100%; pointer-events: none; }
 .carried-item { position: fixed; z-index: 10; pointer-events: none; filter: drop-shadow(0 3px 2px #644b3733); }
 .house-navigation { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 13px; }
-.room-navigation { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.room-navigation { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .room-button { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 7px 12px; border: 1px solid #e5e4da; border-radius: 14px; background: #fffdfa; color: #66745c; font-size: 12px; font-weight: 650; }
 .room-button:hover { border-color: #a0ad94; background: #f5f6ee; }
 .room-button[aria-pressed="true"] { border-color: #8d9f7e; background: #e9eee2; color: #465e42; box-shadow: inset 0 0 0 1px #8d9f7e; }
@@ -344,6 +439,66 @@ svg[data-applying] .makeup-tool { animation: makeup-dab .32s ease-in-out infinit
 .room-residents { position: absolute; inset: 4px; isolation: isolate; pointer-events: none; }
 /* Friends are sized by the window onto the room (the .room-view container), not the wider room. */
 .resident-slot { position: absolute; inset: 0; display: grid; --resident-width: min(calc((100cqw - 8px) * .58), calc((100cqh - 8px) * .67)); }
+.room-stage:has(.backyard-items) .resident-slot { --resident-width: min(calc((100cqw - 8px) * .45), calc((100cqh - 8px) * .49)); }
+.room-stage:has(.backyard-items) .resident-slot[data-on-swing="true"] {
+  --resident-width: calc(100cqh * 240 / 520);
+  display: block;
+  transform-origin: calc(39.2763% - .86px) calc(33.8462% - 1.29px);
+}
+.resident-slot[data-on-swing="true"] .room-resident {
+  position: absolute;
+  left: calc(39.2763% - .86px);
+  top: calc(24.6154% - 2.03px);
+  width: calc(var(--resident-width) * .48);
+  translate: -50% 0;
+}
+.resident-slot[data-swing-moving="true"] { animation: backyard-swing 2.3s ease-in-out infinite; }
+.resident-slot[data-on-swing="true"] .resident-art::before, .resident-slot[data-on-swing="true"] .resident-dust { display: none; }
+.room-stage:has(.backyard-items) .resident-slot[data-swimming="true"] {
+  --resident-width: min(calc((100cqw - 8px) * .30), calc((100cqh - 8px) * .33));
+  display: block;
+}
+.resident-slot[data-swimming="true"] .room-resident {
+  position: absolute;
+  left: var(--pond-x);
+  top: calc(var(--pond-y) - var(--resident-width) * .604);
+  width: calc(var(--resident-width) * .48);
+  translate: -50% 0;
+}
+.resident-slot[data-swimming="true"] .resident-art {
+  animation: yard-swim-drift 5.4s ease-in-out infinite;
+}
+.resident-slot[data-swimming="true"] .resident-art::before { display: none; }
+.resident-slot[data-swimming="true"] .resident-swing > svg:not(.yard-swimmer-water) { clip-path: inset(0 0 25%); }
+.resident-slot[data-swimming="true"] .resident-tag {
+  position: absolute;
+  top: calc(var(--resident-width) * .685);
+  min-height: 26px;
+  background: #eff6df;
+  color: #516b58;
+}
+.yard-swimmer-water { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.yard-swim-paw { transform-box: fill-box; transform-origin: left center; animation: yard-paddle .85s ease-in-out infinite; }
+.yard-swim-paw-later { animation-delay: -.425s; }
+.yard-swim-ripple { transform-box: fill-box; transform-origin: center; animation: yard-wake 1.85s ease-out infinite; }
+.yard-swim-ripple-later { animation-delay: -.925s; }
+.yard-swim-splash { transform-box: fill-box; transform-origin: center bottom; animation: yard-splash .46s ease-out both; }
+@keyframes yard-swim-drift { 25% { translate: 9% 0; } 50% { translate: 0 -2%; } 75% { translate: -9% 0; } }
+@keyframes yard-paddle { 0%, 100% { rotate: -12deg; } 52% { rotate: 23deg; } }
+@keyframes yard-wake { from { opacity: .85; scale: .72 .55; } to { opacity: .08; scale: 1 1; } }
+@keyframes yard-splash { from { opacity: 1; scale: .82 .7; } to { opacity: 0; scale: 1.12 1.32; } }
+.yard-paw-layer { position: absolute; left: 50%; top: calc(var(--resident-width) * -.176); width: var(--resident-width); aspect-ratio: 500 / 520;
+  translate: -50% 0; pointer-events: none; z-index: 2; }
+.yard-paw-button, .yard-paw-target { position: absolute; top: 78%; width: 44px; height: 44px; padding: 0; translate: -50% -50%;
+  border-radius: 50%; background: transparent; }
+.yard-paw-button[data-side="left"], .yard-paw-target[data-side="left"] { left: 31%; }
+.yard-paw-button[data-side="right"], .yard-paw-target[data-side="right"] { left: 69%; }
+.yard-paw-button { pointer-events: auto; }
+.room-stage:has(.yard-flower[data-held="true"], .yard-jar[data-held="true"]) .yard-paw-layer :is(.yard-paw-target, .yard-paw-button) {
+  pointer-events: auto;
+  outline: 2px dashed #668a70;
+  background: #fff2c530;
+}
 .room-resident { grid-area: 2 / 2; display: grid; justify-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
 .room-resident[data-selected="true"] .resident-art { z-index: 1; }
 .room-resident[data-moving="true"] .resident-art, .room-resident[data-landing="true"] .resident-art { z-index: 2; }
@@ -828,7 +983,7 @@ svg[data-applying] .makeup-tool { animation: makeup-dab .32s ease-in-out infinit
   .settings-button span, .gallery-button span { display: none; }
   .nav-button { min-width: 44px; justify-content: center; }
   .main-shell { padding: 10px 12px 16px; }
-  .house-navigation { grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); gap: 5px; margin-bottom: 9px; }
+  .house-navigation { grid-template-columns: minmax(0, 5fr) minmax(0, 1fr); gap: 5px; margin-bottom: 9px; }
   .room-navigation { gap: 5px; }
   .room-button { min-height: 57px; flex-direction: column; gap: 1px; padding: 5px 2px; border-radius: 12px; font-size: 9px; }
   .room-button-icon { font-size: 17px; }
@@ -893,10 +1048,14 @@ svg[data-applying] .makeup-tool { animation: makeup-dab .32s ease-in-out infinit
 @media (prefers-reduced-motion: no-preference) {
   [data-low-power="true"] .soap-bubble { animation: soap-drift 8s steps(30) both !important; }
   [data-low-power="true"] .soap-bubble:focus-visible { animation-play-state: paused !important; }
+  [data-low-power="true"] :is(.backyard-swing-seat.swinging, .resident-slot[data-swing-moving="true"]) { animation: backyard-swing 2.3s steps(16) infinite !important; }
+  [data-low-power="true"] .resident-slot[data-swimming="true"] .resident-art { animation: yard-swim-drift 5.4s steps(40) infinite !important; }
+  [data-low-power="true"] .yard-swim-paw { animation: yard-paddle .85s steps(12) infinite !important; }
 }
 [data-rendering="false"] *, [data-game-hidden="true"] *, [data-game-hidden="true"] *::before, [data-game-hidden="true"] *::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   /* A carried friend still lifts off the floor with a happy face, without swinging about. */
   .room-resident[data-moving="true"] .resident-swing { transform: none; }
+  .backyard-swing-seat.swinging, .resident-slot[data-swing-moving="true"] { rotate: -10deg; }
 }

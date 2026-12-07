@@ -243,21 +243,21 @@ function BakedBase({ recipe, chocolate }: { recipe: Recipe; chocolate: boolean }
 }
 
 const TOPPINGS: Record<Recipe, readonly (readonly [number, number])[]> = {
-  cake: [[-7, -14], [5, -19], [15, -14], [2, -9], [-13, -10]],
-  cookies: [[-15, -4], [8, -2], [-6, 3], [17, 4], [0, -5]],
-  muffins: [[-14, -14], [13, -15], [-6, -7], [20, -8], [5, -6]],
-  bread: [[-7, -15], [8, -12], [16, -5], [-2, -5], [7, 3]],
+  cake: [[-7, -14], [5, -19], [15, -14], [2, -9], [-14, -10], [8, -15], [-7, -10], [2, -14], [-2, -17], [9, -11]],
+  cookies: [[-15, -4], [8, -2], [-6, 3], [17, 4], [0, -5], [-21, 2], [-13, 7], [7, 7], [15, -4], [20, 8]],
+  muffins: [[-14, -14], [13, -15], [-6, -7], [20, -8], [5, -6], [-11, -8], [-20, -8], [-7, -12], [8, -11], [14, -8]],
+  bread: [[-7, -15], [8, -12], [16, -5], [-2, -5], [7, 3], [3, -15], [14, -11], [0, -12], [11, -3], [3, 0]],
 }
 
 export function BakedShape({ recipe, ingredients = [] }: { recipe: Recipe; ingredients?: readonly Ingredient[] }) {
   const flavors = bakingFlavors(ingredients)
-  const toppings = flavors.length === 1 ? [...flavors, ...flavors] : flavors
+  const toppingScale = flavors.length >= 7 ? .16 : flavors.length >= 4 ? .22 : .32
   return <>
     <BakedBase recipe={recipe} chocolate={flavors.includes('chocolate')} />
     <g strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-      {toppings.slice(0, TOPPINGS[recipe].length).map((flavor, index) => {
+      {flavors.slice(0, TOPPINGS[recipe].length).map((flavor, index) => {
         const [x, y] = TOPPINGS[recipe][index]
-        return <g key={`${flavor}-${index}`} data-bake-flavor={flavor} transform={`translate(${x} ${y}) scale(${recipe === 'cake' ? .32 : .27})`}>
+        return <g key={index} data-bake-flavor={flavor} transform={`translate(${x} ${y}) scale(${toppingScale})`}>
           <SliceShape ingredient={flavor} />
         </g>
       })}

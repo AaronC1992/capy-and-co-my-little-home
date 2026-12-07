@@ -44,8 +44,8 @@ describe('local persistence', () => {
     const data = freshSave()
     data.home.fireplaceOn = false
     data.home.kitchen = { ...EMPTY_KITCHEN, nextId: 2,
-      baking: { recipe: 'cookies', ingredients: [...BAKE_RECIPES.cookies.base, 'carrot'], phase: 'panned' },
-      ready: [{ id: 1, snack: { kind: 'baked', recipe: 'bread', ingredients: [...BAKE_RECIPES.bread.base, 'banana'] }, position: { x: 420, y: 350 } }] }
+      baking: { recipe: 'cookies', ingredients: [...BAKE_RECIPES.cookies.base, 'chocolate', 'carrot', 'chocolate', 'chocolate', 'carrot', 'chocolate'], phase: 'panned' },
+      ready: [{ id: 1, snack: { kind: 'baked', recipe: 'bread', ingredients: [...BAKE_RECIPES.bread.base, 'banana', 'banana'] }, position: { x: 420, y: 350 } }] }
     expect(saveGame(storage, data)).toBeNull()
     expect(loadGame(storage)).toEqual({ data, error: null })
   })
@@ -82,11 +82,31 @@ describe('local persistence', () => {
     expect(loaded.data.home.kitchen).toMatchObject({ blender: ['milk'], blend: null, ready, nextId: 4 })
     expect(loaded.data.home.kitchen?.ready[0].position).not.toEqual(loaded.data.home.kitchen?.ready[1].position)
   })
-  it('starts with Mochi in all four rooms and sound on when storage is empty', () => {
+  it('starts with Mochi in all five rooms and sound on when storage is empty', () => {
     expect(loadGame(memoryStorage())).toEqual({ data: freshSave(), error: null })
     expect(freshSave().sound).toBe(true)
     for (const room of ROOMS) expect(residentsInRoom(freshSave().locations, room)).toEqual(['mochi'])
     expect(freshSave().home).toMatchObject(freshHome())
+  })
+  it('adds Mochi to the new yard in an existing save and preserves later backyard removals and flowers', () => {
+    const storage = memoryStorage()
+    const data = freshSave()
+    data.locations.mochi = ['bedroom']
+    data.locations.cocoa = ['kitchen']
+    const ingredients = [...BAKE_RECIPES.cake.base, 'strawberry', 'strawberry', 'chocolate'] as const
+    data.home.kitchen = { ...EMPTY_KITCHEN, baking: { phase: 'panned', recipe: 'cake', ingredients } }
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...data, version: 16 }))
+    const migrated = loadGame(storage)
+    expect(migrated.error).toBeNull()
+    expect(migrated.data.locations).toEqual({ ...data.locations, mochi: ['bedroom', 'backyard'] })
+    expect(migrated.data.home.kitchen).toEqual(data.home.kitchen)
+
+    migrated.data.locations.mochi = ['bedroom']
+    migrated.data.home.backyardFlowers = ['sunflowers', 'daisies']
+    migrated.data.home.room = 'backyard'
+    migrated.data.active = null
+    expect(saveGame(storage, migrated.data)).toBeNull()
+    expect(loadGame(storage)).toEqual({ data: migrated.data, error: null })
   })
   it('moves the former kitchen starting spot beside the fridge and keeps the player’s other placements', () => {
     const storage = memoryStorage()

@@ -1,5 +1,6 @@
 import blender from '../assets/sfx/blender.mp3'
 import chop from '../assets/sfx/chop.mp3'
+import crickets from '../assets/sfx/crickets.mp3'
 import eat from '../assets/sfx/eat.mp3'
 import fireLight from '../assets/sfx/fire-light.mp3'
 import fireOut from '../assets/sfx/fire-out.mp3'
@@ -12,12 +13,13 @@ import pour from '../assets/sfx/pour.mp3'
 import sip from '../assets/sfx/sip.mp3'
 import smoothieShiver from '../assets/sfx/smoothie-shiver.mp3'
 
-// ElevenLabs foley assets, trimmed and level-matched for the game.
+// Bundled foley and ambience, level-matched for the game.
 export const ROOM_LOOPS = {
   blender: { url: blender, gain: .52 },
   oven: { url: oven, gain: .45 },
   fire: { url: fire, gain: .45 },
   'kitchen-sink': { url: kitchenSink, gain: .52 },
+  crickets: { url: crickets, gain: .38 },
 }
 
 export const ROOM_CUES = {

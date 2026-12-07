@@ -31,7 +31,10 @@ import {
 import type { Member, Scene, Sticker } from '../game/photoBooth'
 import { addPhoto, freshSave } from '../game/storage'
 import { DRINKS, FOODS, freshHome } from '../game/home'
-import { BAKE_RECIPES, drinkColor } from '../game/kitchen'
+import { BAKE_RECIPES, MAX_BAKING_FLAVORS, RECIPES, drinkColor } from '../game/kitchen'
+import type { Ingredient } from '../game/kitchen'
+import { BowlArt } from './BakingStation'
+import { BakedArt } from './KitchenServing'
 import { REACTION_KINDS } from '../game/reactions'
 import type { Reaction } from '../game/reactions'
 import { RoomResidents } from './RoomResidents'
@@ -48,6 +51,16 @@ const wardrobeShelves = ['Clips', 'Bracelets', 'Necklaces', 'Hats', 'Glasses', '
 const shoePairs = SHOES.filter(pair => pair !== 'none')
 describe('application initialization and artwork', () => {
   const count = (html: string, marker: string) => html.split(marker).length - 1
+  it('renders every flavor portion in the bowl and on each shape of finished bake', () => {
+    const ingredients = Array.from({ length: MAX_BAKING_FLAVORS }, (_, index): Ingredient => index % 2 ? 'chocolate' : 'strawberry')
+    const bowl = renderToStaticMarkup(<BowlArt full ingredients={ingredients} />)
+    expect(count(bowl, 'data-batter-flavor=')).toBe(MAX_BAKING_FLAVORS)
+    for (const recipe of RECIPES) {
+      const treat = renderToStaticMarkup(<BakedArt recipe={recipe} ingredients={ingredients} />)
+      expect(count(treat, 'data-bake-flavor="strawberry"')).toBe(5)
+      expect(count(treat, 'data-bake-flavor="chocolate"')).toBe(5)
+    }
+  })
   it('reduces actual painted hair paths and effects, not editable strands or saved style, at lower graphics levels', () => {
     const look = createLook('mochi')
     look.hair = look.hair.map((strand) => ({ ...strand, curl: 1, soapy: true, glitter: true, wetness: 1, rainbow: true }))
@@ -130,7 +143,7 @@ describe('application initialization and artwork', () => {
   it('opens only the controls and canvas mode for the saved room', () => {
     const saved = freshSave()
     vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(saved) })
-    for (const room of ['bathroom', 'bedroom', 'kitchen'] as const) {
+    for (const room of ['bathroom', 'bedroom', 'kitchen', 'backyard'] as const) {
       saved.home.room = room
       const html = renderToStaticMarkup(<App />)
       expect(html).not.toContain('Pick a tool to style hair. Drag friends to move them.')
@@ -191,7 +204,11 @@ describe('application initialization and artwork', () => {
       expect(html.includes('aria-label="Snack plate"')).toBe(room === 'kitchen')
       expect(html.includes('aria-label="Blender"')).toBe(room === 'kitchen')
       expect(html).not.toContain('aria-label="Serve smoothie"')
-      expect(html.includes('data-testid="resident-canvas"')).toBe(room === 'kitchen')
+      expect(html.includes('data-testid="resident-canvas"')).toBe(room === 'kitchen' || room === 'backyard')
+      for (const label of ['Swing', 'Play with the ducks', 'Blow bubbles', 'daisies planter', 'Watering can', 'Sun, make it nighttime',
+        'Flower vase, 0 of 10 flowers, empty of water', 'Firefly jar, 0 of 10 fireflies']) {
+        expect(html.includes(`aria-label="${label}"`)).toBe(room === 'backyard')
+      }
       expect(html).not.toContain('aria-label="Radio"')
       expect(html).not.toContain('class="disco"')
       expect(html).not.toContain('aria-label="Camera"')
@@ -601,7 +618,7 @@ describe('dress-up outfits', () => {
   const wearing = (outfit: Outfit, character: CharacterId = 'mochi') => renderToStaticMarkup(<Capybara look={{ ...createLook(character), outfit }} />)
   const idsIn = (html: string, attribute: RegExp) => [...html.matchAll(attribute)].map(([, id]) => id)
 
-  // 84 full drawings of the capybara take most of the default 5 seconds, so a busy machine needs longer.
+  // Drawing every outfit on every friend can take longer than the default timeout.
   it('draws every outfit differently on every friend, with the same hair and head over the top', { timeout: 20_000 }, () => {
     for (const { id } of CHARACTERS) {
       const drawn = OUTFITS.map((outfit) => wearing(outfit, id))

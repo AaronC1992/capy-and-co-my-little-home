@@ -61,7 +61,7 @@ export function ShelfItem({ id, label, base: [x, y], active, enabled = active !=
   id: string; label: string; base: [number, number]; active: CharacterId | null
   children: ReactNode; enabled?: boolean; pressed?: boolean; renderCarry?: (carry: Carry) => ReactNode
   className?: string; motion?: CSSProperties; onDrop?: (base: Spot, recipient: CharacterId | null) => void; onLetGo?: (recipient: CharacterId | null) => void; onSettle?: () => void
-  onDropTarget?: (target: Element | null) => void
+  onDropTarget?: (target: Element | null, point: Spot) => void
   onDragChange?: (dragging: boolean) => void
   dropZone?: string
   // Hands-on tools finish their work while held on a friend, so letting go on one must not use them up; only the keyboard path does.
@@ -114,7 +114,7 @@ export function ShelfItem({ id, label, base: [x, y], active, enabled = active !=
       ? CHARACTERS.find(friend => friend.id === target.dataset.resident) : undefined
     const stock = event.currentTarget.closest<HTMLElement>('.shelf-stock')
     putBack()
-    if (onDropTarget && carry.moved) onDropTarget(roomViewOf(hit) === carry.room ? hit : null)
+    if (onDropTarget && carry.moved) onDropTarget(roomViewOf(hit) === carry.room ? hit : null, { x: event.clientX, y: event.clientY })
     else if (onLetGo) { if (carry.moved) onLetGo(recipient?.id ?? null) }
     else if (onDrop && carry.moved) {
       const view = carry.room.getBoundingClientRect(), shelf = stock?.getBoundingClientRect()

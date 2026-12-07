@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { freshHome, homeReducer, isHomeState, plushieHeldBy, releasePlushies, roomPosition, SNACKS } from './home'
 import { DANCES, danceAssignments } from './dances'
 import { CHARACTERS } from './model'
-import { BAKE_RECIPES, BAKE_TIME, BLEND_TIME, EMPTY_KITCHEN, MAX_INGREDIENTS, MAX_READY_SERVINGS, POUR_SPOT, blendProgress, blenderDrink, drinkBandColors, drinkColor, isKitchenState, isSmoothie, prepareKitchen, servingName } from './kitchen'
+import { BAKE_RECIPES, BAKE_TIME, BLEND_TIME, EMPTY_KITCHEN, MAX_BAKING_FLAVORS, MAX_INGREDIENTS, MAX_READY_SERVINGS, POUR_SPOT, bakingFlavors, blendProgress, blenderDrink, drinkBandColors, drinkColor, isKitchenState, isSmoothie, prepareKitchen, servingName } from './kitchen'
 import type { Recipe } from './kitchen'
 
 describe('household rooms and activities', () => {
@@ -91,6 +91,34 @@ describe('household rooms and activities', () => {
     expect(prepareKitchen(soapy, rinse).panSoil).toEqual({ muffins: 'dirty' })
     expect(isKitchenState({ ...kitchen, panSoil: { cake: 'clean' } })).toBe(false)
     expect(isKitchenState(EMPTY_KITCHEN)).toBe(true)
+  })
+  it('transfers individual board slices to the bowl and counts repeated flavors separately from staples', () => {
+    const load = { type: 'load-board', ingredient: 'strawberry' } as const
+    const firstSlice = { type: 'add-baking', ingredient: 'strawberry', fromBoard: { slice: 0 } } as const
+    let kitchen = prepareKitchen(EMPTY_KITCHEN, load)
+    expect(prepareKitchen(kitchen, firstSlice)).toBe(kitchen)
+    kitchen = prepareKitchen(kitchen, { type: 'chop' })
+    expect(prepareKitchen(kitchen, { ...firstSlice, ingredient: 'apple' })).toBe(kitchen)
+    kitchen = prepareKitchen(kitchen, firstSlice)
+    expect(kitchen.board?.slices).toEqual([1, 2])
+    expect(prepareKitchen(kitchen, firstSlice)).toBe(kitchen)
+    for (const slice of [1, 2]) kitchen = prepareKitchen(kitchen, { ...firstSlice, fromBoard: { slice } })
+    expect(kitchen.board).toBeUndefined()
+
+    const addChocolate = { type: 'add-baking', ingredient: 'chocolate' } as const
+    for (let i = 3; i < MAX_BAKING_FLAVORS; i++) kitchen = prepareKitchen(kitchen, addChocolate)
+    expect(prepareKitchen(kitchen, addChocolate)).toBe(kitchen)
+    kitchen = prepareKitchen(prepareKitchen(kitchen, load), { type: 'chop' })
+    expect(prepareKitchen(kitchen, firstSlice)).toBe(kitchen)
+    expect(kitchen.board?.slices).toEqual([0, 1, 2])
+
+    for (const ingredient of BAKE_RECIPES.cake.base) kitchen = prepareKitchen(kitchen, { type: 'add-baking', ingredient })
+    kitchen = prepareKitchen(kitchen, { type: 'pour-batter', recipe: 'cake' })
+    expect(kitchen.baking?.phase).toBe('panned')
+    const ingredients = kitchen.baking!.ingredients
+    expect(bakingFlavors(ingredients)).toEqual(['strawberry', 'strawberry', 'strawberry', ...Array(7).fill('chocolate')])
+    expect(servingName({ kind: 'baked', recipe: 'cake', ingredients })).toBe('Strawberry and chocolate cake')
+    expect(isKitchenState(kitchen)).toBe(true)
   })
   it('can plate one slice and consumes only the chosen dish when serving', () => {
     let home = homeReducer(freshHome(), { type: 'room', room: 'kitchen' }, null)
@@ -229,7 +257,7 @@ describe('household rooms and activities', () => {
     expect(home).not.toHaveProperty('needs')
   })
 
-  it('switches among four rooms and turns off a playing radio when leaving the living room', () => {
+  it('switches among five rooms and turns off a playing radio when leaving the living room', () => {
     const home = freshHome()
     const music = homeReducer(home, { type: 'music' }, 'mochi')
     expect(music.musicPlaying).toBe(true)
@@ -239,7 +267,20 @@ describe('household rooms and activities', () => {
     expect(kitchen.musicPlaying).toBe(false)
     expect(homeReducer(kitchen, { type: 'room', room: 'bedroom' }, 'mochi').room).toBe('bedroom')
     expect(homeReducer(kitchen, { type: 'room', room: 'bathroom' }, 'mochi').room).toBe('bathroom')
+    expect(homeReducer(kitchen, { type: 'room', room: 'backyard' }, 'mochi').room).toBe('backyard')
     expect(homeReducer(kitchen, { type: 'room', room: 'living-room' }, 'mochi').room).toBe('living-room')
+  })
+  it('keeps backyard flowers in bloom and allows watering in an empty backyard', () => {
+    const home = freshHome()
+    const water = { type: 'backyard', action: { type: 'water-bed', bed: 'tulips' } } as const
+    expect(homeReducer(home, water, null)).toBe(home)
+    const backyard = homeReducer(home, { type: 'room', room: 'backyard' }, null)
+    const blooming = homeReducer(backyard, water, null)
+    expect(blooming.backyard?.beds).toEqual({ tulips: 3 })
+    expect(homeReducer(blooming, water, null)).toBe(blooming)
+    expect(homeReducer(blooming, { type: 'room', room: 'bedroom' }, null).backyard?.beds).toEqual({ tulips: 3 })
+    expect(isHomeState({ ...blooming, backyardFlowers: ['tulips', 'tulips'] })).toBe(false)
+    expect(isHomeState({ ...blooming, backyardFlowers: ['roses'] })).toBe(false)
   })
 
   it('lets the radio be switched by anyone, only in the living room', () => {

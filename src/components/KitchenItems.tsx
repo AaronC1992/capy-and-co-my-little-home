@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { EMPTY_BOWL, INGREDIENTS, MAX_INGREDIENTS, MIN_BLEND_TIME, bakingOnly, blenderDrink, blenderOnly, blendProgress, canAddToBowl, canPlate, drinkColor, pourSpotTaken, servingName } from '../game/kitchen'
-import type { DrinkServing, Ingredient, KitchenState, PrepAction, Recipe, Station } from '../game/kitchen'
+import type { BakingAddition, DrinkServing, Ingredient, KitchenState, PrepAction, Recipe, Station } from '../game/kitchen'
 import type { CharacterId } from '../game/model'
 import { BakingStation } from './BakingStation'
 import { ColdStorage } from './ColdStorage'
@@ -158,6 +158,8 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
   const plateReady = kitchen.plate.length > 0
   const board = kitchen.board
   const baking = kitchen.baking ?? EMPTY_BOWL
+  const bakingSelection = pickedFood ? { ingredient: pickedFood.ingredient, fromBoard: { slice: pickedFood.slice } }
+    : selected ? { ingredient: selected } : null
 
   function pick(item: Ingredient | 'cup') {
     const next = selection === item ? null : item
@@ -182,10 +184,11 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
     if (next) revealInRoom(stock.current?.querySelector('.baking-bowl') ?? null)
   }
 
-  function addToBaking(ingredient: Ingredient) {
+  function addToBaking(addition: BakingAddition) {
     setSelection(null)
-    if (!canAddToBowl(baking, ingredient)) return
-    onPrepare({ type: 'add-baking', ingredient })
+    if (!canAddToBowl(baking, addition.ingredient)) return
+    setBakeFocus(true)
+    onPrepare({ type: 'add-baking', ...addition })
     revealInRoom(stock.current?.querySelector('.baking-work-area') ?? null)
   }
 
@@ -229,7 +232,8 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
       return
     }
     setSelection(item)
-    revealInRoom(stock.current?.querySelector('.kitchen-plate') ?? null)
+    const target = canAddToBowl(baking, item.ingredient) ? '.kitchen-food-targets' : '.kitchen-plate'
+    revealInRoom(stock.current?.querySelector(target) ?? null)
   }
 
   function plateSlice(item: PickedSlice) {
@@ -246,10 +250,18 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
   }
 
   function dropIngredient(ingredient: Ingredient, target: Element | null) {
-    if (target?.closest('[data-drop-zone="baking"]')) addToBaking(ingredient)
+    if (target?.closest('[data-drop-zone="baking"]')) addToBaking({ ingredient })
     else if (target?.closest('[data-drop-zone="board"]')) loadBoard(ingredient)
     else if (target?.closest('.kitchen-plate')) plateWhole(ingredient)
     else if (target?.closest('.kitchen-blender')) addToBlender(ingredient)
+  }
+
+  function dropBoardFood(item: PickedFood, target: Element | null) {
+    if (target?.closest('[data-drop-zone="baking"]')) addToBaking({ ingredient: item.ingredient, fromBoard: { slice: item.slice } })
+    else if (target?.closest('.kitchen-plate')) {
+      if (item.slice === null) plateWhole(item.ingredient, true)
+      else plateSlice(item)
+    }
   }
 
   function pourDrink() {
@@ -281,11 +293,12 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
     {PANTRY.map(([ingredient, x, y]) => <ShelfItem key={ingredient} id={`ingredient-${ingredient}`} label={INGREDIENTS[ingredient].label} className="kitchen-ingredient platable"
       base={[x, y]} active={null} enabled pressed={selected === ingredient}
       onToggle={() => pick(ingredient)} onDropTarget={target => dropIngredient(ingredient, target)}><IngredientArt ingredient={ingredient} /></ShelfItem>)}
-    <BakingStation baking={baking} panSoil={kitchen.panSoil} sinkRunning={sinkRunning} selected={selected}
+    <BakingStation baking={baking} panSoil={kitchen.panSoil} sinkRunning={sinkRunning} selected={bakingSelection}
       onPick={pickForBaking} onAdd={addToBaking} onPour={pourBatter} onOven={useOven}
       onClear={() => onPrepare({ type: 'clear-baking' })} onGoBake={() => setBakeFocus(true)} onToggleSink={onToggleSink} onWash={onPrepare} />
     <ColdStorage open={cold} selected={selected} onOpen={openCold} onPick={pick} onDrop={dropIngredient} />
     <div className="kitchen-worktop" aria-hidden="true" />
+    <div className="kitchen-food-targets" aria-hidden="true" />
     <div className="kitchen-cutting-area" data-drop-zone="board">
       <button type="button" className="kitchen-board" aria-label={selected ? `Put ${INGREDIENTS[selected].label} on the cutting board` : 'Cutting board'}
         onClick={() => { if (selected) loadBoard(selected) }}>
@@ -294,14 +307,14 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
       {board && !board.slices && <ShelfItem id="whole-board-food" label={`Whole ${INGREDIENTS[board.ingredient].label} on the cutting board`}
         base={[BOARD_X, BOARD_FOOD_Y]} active={null} enabled className="kitchen-board-food" pressed={pickedFood?.slice === null}
         onToggle={() => pickBoardFood({ ingredient: board.ingredient, slice: null })}
-        onDropTarget={target => { if (target?.closest('.kitchen-plate')) plateWhole(board.ingredient, true) }}>
+        onDropTarget={target => dropBoardFood({ ingredient: board.ingredient, slice: null }, target)}>
         <IngredientArt ingredient={board.ingredient} />
       </ShelfItem>}
       {board?.slices?.map(slice => {
         const item = { ingredient: board.ingredient, slice }
         return <ShelfItem key={`${board.ingredient}-${slice}`} id={`slice-${slice}`} label={`${INGREDIENTS[board.ingredient].label} slice ${slice + 1}`}
           base={[SLICE_X[slice], BOARD_FOOD_Y]} active={null} enabled className="kitchen-slice" pressed={pickedFood?.slice === slice}
-          onToggle={() => pickBoardFood(item)} onDropTarget={target => { if (target?.closest('.kitchen-plate')) plateSlice(item) }}>
+          onToggle={() => pickBoardFood(item)} onDropTarget={target => dropBoardFood(item, target)}>
           <SliceArt ingredient={board.ingredient} />
         </ShelfItem>
       })}

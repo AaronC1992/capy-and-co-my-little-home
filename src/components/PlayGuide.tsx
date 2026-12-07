@@ -5,6 +5,9 @@ import type { PreparedServing } from '../game/kitchen'
 import { createLook } from '../game/model'
 import { POLISHES } from '../game/nails'
 import { BowlArt, OvenArt, PanArt } from './BakingStation'
+import { BubbleBlowerArt, WateringCanShape } from './BackyardItems'
+import { FireflyJar } from './BackyardArt'
+import { GardenFlower } from './BackyardRoom'
 import { PolishBottle } from './BathroomRoom'
 import { Capybara } from './Capybara'
 import { ROOM_ICONS } from './HouseholdHome'
@@ -32,6 +35,9 @@ const LESSONS = [
   { id: 'snack', label: 'Make a plate', icon: <PlateArt ingredients={PICNIC.ingredients} whole={[0]} />, caption: 'Drag whole food to the plate, or chop it on the board and add slices. Tap Finish to serve.' },
   { id: 'blend', label: 'Blend a drink', icon: <DrinkArt drink={SMOOTHIE} />, caption: 'Hold the blender to mix. Drag an empty cup to the blender when you’re ready to pour.' },
   { id: 'bake', label: 'Bake a treat', icon: <BakedArt recipe="cookies" ingredients={['chocolate']} />, caption: 'Find the base ingredients in the recipe book, add a flavor, pour the bowl into a pan, then bake it in the oven.' },
+  { id: 'backyard', label: 'Backyard play', icon: <span>{ROOM_ICONS.backyard}</span>, caption: 'Water the planters with the can, then tap a flower to pick it. Drag flowers to a friend or the vase. Drag a friend onto the swing and tap the swing to start or stop it.' },
+  { id: 'fireflies', label: 'Fireflies', icon: <svg viewBox="0 0 62 64"><FireflyJar flies={[0, 1, 2]} /></svg>,
+    caption: 'Tap the sun, then tap a firefly to catch it in the jar. Drag the jar to a friend so they can hold it. Tap the moon to bring back the day.' },
   { id: 'cuddle', label: 'Toys', icon: <PlushIcon plush="bear" />, caption: 'Drag a teddy to a friend for a cuddle.' },
   { id: 'photo', label: 'Pictures', icon: <Icon name="camera" size={24} />, caption: 'Tap the camera. Tap Snap! to save your picture.' },
 ] as const
@@ -92,9 +98,9 @@ function Illustration({ lesson }: { lesson: Lesson }) {
       return <>
         <GuideFrame>
           <rect x="11" y="16" width="198" height="51" rx="11" fill="#fffaf2" />
-          {ROOMS.map((room, index) => <g key={room} transform={`translate(${17 + index * 48} 21)`}>
-            <rect width="42" height="39" rx="8" fill={index === 0 ? '#e0eadc' : '#f7f0e6'} />
-            <text x="21" y="28" fontSize="22" textAnchor="middle">{ROOM_ICONS[room]}</text>
+          {ROOMS.map((room, index) => <g key={room} transform={`translate(${17 + index * 38} 21)`}>
+            <rect width="34" height="39" rx="8" fill={index === 0 ? '#e0eadc' : '#f7f0e6'} />
+            <text x="17" y="27" fontSize="19" textAnchor="middle">{ROOM_ICONS[room]}</text>
           </g>)}
           <Friend y={48} /><Gesture from={[36, 42]} />
         </GuideFrame>
@@ -237,6 +243,49 @@ function Illustration({ lesson }: { lesson: Lesson }) {
             <Item x={-28} y={-41} size={56}><PanArt recipe="cake" full /></Item>
           </Gesture>
           <Item x={141} y={107} size={65}><BakedArt recipe="cake" ingredients={['apple']} /></Item>
+        </GuideFrame>
+      </>
+    case 'backyard':
+      return <>
+        <GuideFrame>
+          <path d="M0 133q57-17 108-5 67-10 112 5v63H0Z" fill="#cee0ad" />
+          <path d="M107 129h88l-9 25h-70Z" fill="#c99e77" stroke="#8c6b50" strokeWidth="2" />
+          <path d="M113 128q38-12 76 0l-7 5h-62Z" fill="#997654" />
+          {[126, 151, 176].map((x, i) => <g key={x} transform={`translate(${x} ${94 - (i % 2) * 13})`}>
+            <path d="M0 4v31m0-7q-9 1-13-6m13 0q7-1 11-7" fill="none" stroke="#749462" strokeWidth="2.5" strokeLinecap="round" />
+            <GardenFlower petal={i === 1 ? '#eab4ae' : '#f4d478'} />
+          </g>)}
+          <Gesture from={[57, 113]} to={[133, 65]}>
+            <g transform="translate(-21 -30) scale(.7)"><WateringCanShape /></g>
+          </Gesture>
+        </GuideFrame>
+        <GuideFrame>
+          <path d="M0 133q57-17 108-5 67-10 112 5v63H0Z" fill="#cee0ad" />
+          <Item x={21} y={45} size={117}><BubbleBlowerArt /></Item>
+          <g fill="#d2ebea" stroke="#83b1b9" strokeWidth="2.3">
+            <circle cx="114" cy="42" r="10" /><circle cx="160" cy="69" r="16" /><circle cx="151" cy="25" r="8" />
+            <path d="M154 63q3-4 7-3m-51-20 4-3" fill="none" stroke="#fff4e1" strokeLinecap="round" />
+          </g>
+          <Gesture from={[88, 106]} /><Gesture from={[159, 65]} delay={.65} />
+        </GuideFrame>
+      </>
+    case 'fireflies':
+      return <>
+        <GuideFrame>
+          <rect width="220" height="147" fill="#bce0dc" />
+          <path d="M0 134q67-20 125-4 50-17 95-4v70H0Z" fill="#b9ce97" />
+          <circle cx="108" cy="62" r="34" fill="#feedba" /><circle cx="108" cy="62" r="25" fill="#ffd995" />
+          <Gesture from={[107, 58]} />
+        </GuideFrame>
+        <GuideFrame>
+          <rect width="220" height="147" fill="#445979" />
+          <path d="M0 134q67-20 125-4 50-17 95-4v70H0Z" fill="#83966d" />
+          <path d="M61 23q-12 5-12 17 1 15 19 16-11 9-25-1-11-11-2-24 7-10 20-8Z" fill="#ffedb9" />
+          {[[85, 74], [112, 54], [139, 86]].map(([x, y]) => <g key={x} transform={`translate(${x} ${y})`}>
+            <circle r="8" fill="#fce3a0" opacity=".45" /><circle r="3.2" fill="#fff0ae" />
+          </g>)}
+          <g transform="translate(119 105) scale(1.04)"><FireflyJar flies={[0, 1, 2]} /></g>
+          <Gesture from={[112, 54]} delay={.55} />
         </GuideFrame>
       </>
     case 'cuddle':

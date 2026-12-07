@@ -5,16 +5,19 @@ import fireLight from '../assets/sfx/fire-light.mp3'
 import fireOut from '../assets/sfx/fire-out.mp3'
 import fire from '../assets/sfx/fire.mp3'
 import food from '../assets/sfx/food.mp3'
+import kitchenSink from '../assets/sfx/kitchen-sink.mp3'
 import ovenReady from '../assets/sfx/oven-ready.mp3'
 import oven from '../assets/sfx/oven.mp3'
 import pour from '../assets/sfx/pour.mp3'
 import sip from '../assets/sfx/sip.mp3'
+import smoothieShiver from '../assets/sfx/smoothie-shiver.mp3'
 
 // ElevenLabs foley assets, trimmed and level-matched for the game.
 export const ROOM_LOOPS = {
   blender: { url: blender, gain: .52 },
   oven: { url: oven, gain: .45 },
   fire: { url: fire, gain: .45 },
+  'kitchen-sink': { url: kitchenSink, gain: .52 },
 }
 
 export const ROOM_CUES = {
@@ -26,6 +29,7 @@ export const ROOM_CUES = {
   'oven-ready': { url: ovenReady, gain: .72 },
   pour: { url: pour, gain: .68 },
   sip: { url: sip, gain: .68 },
+  'smoothie-shiver': { url: smoothieShiver, gain: .7 },
 }
 
 export type RoomCue = keyof typeof ROOM_CUES

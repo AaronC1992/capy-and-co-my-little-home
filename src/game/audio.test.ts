@@ -81,6 +81,20 @@ afterEach(() => {
 })
 
 describe('salon sounds', () => {
+  it('plays the imported salon recording for tool and character actions', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    const load = vi.fn(async (url: string) => new Response(url))
+    vi.stubGlobal('fetch', load)
+    const audio = new SalonAudio()
+    for (const sound of ['brush', 'poke-left', 'shake', 'dress-up'] as const) await audio.play(sound)
+    expect(load.mock.calls.map(([url]) => url)).toEqual(expect.arrayContaining([
+      expect.stringMatching(/brush.*\.mp3/), expect.stringMatching(/poke-left.*\.mp3/),
+      expect.stringMatching(/shake.*\.mp3/), expect.stringMatching(/dress-up.*\.mp3/),
+    ]))
+    expect(FakeAudioContext.last.started).toHaveLength(4)
+    expect(FakeAudioContext.last.started.every(entry => entry.startsWith('song '))).toBe(true)
+  })
+
   it('gives every tool and every other moment a sound of its own', async () => {
     vi.stubGlobal('AudioContext', FakeAudioContext)
     const audio = new SalonAudio()

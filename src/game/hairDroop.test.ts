@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { FLOOR_Y, strandPoints } from './hair'
 import type { Point } from './hair'
-import { droopChain, droopOffsets, soakedOffsets } from './hairDroop'
+import { brushDownLocks, droopChain, droopOffsets, soakedOffsets } from './hairDroop'
 import { HAIR_CENTER_X, HAIR_POINTS, HAIR_SHAPE_LENGTH, MAX_LENGTH } from './hairLayout'
 import { headClearance } from './headShape'
-import { createLook, STRAND_COUNT } from './model'
+import { createLook, createLooks, salonReducer, STRAND_COUNT } from './model'
 
 const look = createLook('mochi')
 const restOf = (index: number) => strandPoints(look.hair[index], index)
@@ -16,6 +16,15 @@ const segment = (points: Point[], step: number) => Math.hypot(points[step].x - p
 const endAngle = (points: Point[]) => Math.atan2(points[24].y - points[21].y, points[24].x - points[21].x) * 180 / Math.PI
 
 describe('wet hair drooping', () => {
+  it('brushes hair down as one undoable dry pose', () => {
+    const original = { active: 'mochi' as const, looks: createLooks(), history: [] }
+    const hair = original.looks.mochi.hair
+    const state = salonReducer(original, { type: 'pose', locks: brushDownLocks(original.looks.mochi), checkpoint: true })
+    const brushed = state.looks.mochi.hair
+    expect(strandPoints(brushed[5], 5).at(-1)!.y).toBeGreaterThan(strandPoints(hair[5], 5).at(-1)!.y)
+    expect(brushed.map(({ length, wetness, color }) => [length, wetness, color])).toEqual(hair.map(({ length, wetness, color }) => [length, wetness, color]))
+    expect(salonReducer(state, { type: 'undo' }).looks.mochi).toBe(original.looks.mochi)
+  })
   it('leaves dry hair exactly where it is', () => {
     expect(droopOffsets(droopChain(restOf(5)), leaned(0))).toEqual(new Array(HAIR_SHAPE_LENGTH).fill(0))
   })

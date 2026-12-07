@@ -1,6 +1,7 @@
-import { FLOOR_EDGES, floorUnder } from './hair'
+import { FLOOR_EDGES, floorUnder, strandPoints } from './hair'
 import type { Point } from './hair'
-import { HAIR_CENTER_X, HAIR_POINTS, HAIR_SHAPE_LENGTH } from './hairLayout'
+import { HAIR_CENTER_X, HAIR_POINTS, HAIR_SHAPE_LENGTH, isBald, normalizeShape, roundShape } from './hairLayout'
+import type { HairPoseEdit, Look } from './model'
 import { wrapAngle } from './hairWind'
 import { headClearance } from './headShape'
 
@@ -133,4 +134,14 @@ export function droopOffsets(chain: DroopChain, lean: ArrayLike<number>): number
 // The pose of a strand that is soaked from root to tip, for wetting all the hair at once.
 export function soakedOffsets(points: readonly Point[]): number[] {
   return droopOffsets(droopChain(points), FULL_LEAN)
+}
+
+// Brushing everything down uses the hanging shape without changing the hair's wetness, length or color.
+export function brushDownLocks(look: Look): HairPoseEdit[] {
+  return look.hair.flatMap((strand, index) => {
+    if (isBald(strand.length)) return []
+    const rest = strandPoints({ ...strand, shape: undefined }, index)
+    const shape = normalizeShape(roundShape(soakedOffsets(rest))) ?? null
+    return [{ index, flow: strand.flow, shape }]
+  })
 }

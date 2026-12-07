@@ -16,8 +16,8 @@ import { POLISHES } from '../game/nails'
 import type { Polish } from '../game/nails'
 import { PlushIcon } from './Plushies'
 import { BEAUTY, PolishBottle, ShampooBottle, SoapBar } from './BathroomRoom'
-import { CarriedMakeup } from './CarriedMakeup'
-import type { ApplyMakeup } from './CarriedMakeup'
+import { CarriedMakeup, MakeupApplied } from './CarriedMakeup'
+import type { ApplyMakeup, MakeupCompletion } from './CarriedMakeup'
 import { makeupLabel, MakeupToolIcon } from './Makeup'
 import { Icon } from './Icon'
 import { revealInRoom, roomViewOf, trackRoomEdge } from './RoomView'
@@ -43,6 +43,7 @@ const pressBox = ({ x, y, width, height }: { x: number; y: number; width: number
 
 interface Carry {
   id: number
+  pointerType: string
   room: HTMLElement
   start: Spot
   client: Spot
@@ -51,15 +52,18 @@ interface Carry {
   width: number
   height: number
   stop: () => void
+  pausePanning: (paused: boolean) => void
 }
 
 // A tool can also be let go of anywhere in the room (`onDrop`, with its base in picture units) instead of being used on a friend.
 // `onLetGo` instead hears every carry that moved, with the friend it ended on (or null), for things a friend can hold.
-export function ShelfItem({ id, label, base: [x, y], active, enabled = active !== null, onUse, onToggle, onDrop, onDropTarget, onLetGo, onSettle, pressed, className, motion, dropUses = true, children, renderCarry }: {
+export function ShelfItem({ id, label, base: [x, y], active, enabled = active !== null, onUse, onToggle, onDrop, onDropTarget, onLetGo, onSettle, onDragChange, pressed, className, motion, dropZone, dropUses = true, children, renderCarry }: {
   id: string; label: string; base: [number, number]; active: CharacterId | null
   children: ReactNode; enabled?: boolean; pressed?: boolean; renderCarry?: (carry: Carry) => ReactNode
   className?: string; motion?: CSSProperties; onDrop?: (base: Spot, recipient: CharacterId | null) => void; onLetGo?: (recipient: CharacterId | null) => void; onSettle?: () => void
   onDropTarget?: (target: Element | null) => void
+  onDragChange?: (dragging: boolean) => void
+  dropZone?: string
   // Hands-on tools finish their work while held on a friend, so letting go on one must not use them up; only the keyboard path does.
   dropUses?: boolean
 } & ({ onUse: (recipient: CharacterId) => void; onToggle?: () => void } | { onUse?: never; onToggle: () => void })) {
@@ -68,6 +72,7 @@ export function ShelfItem({ id, label, base: [x, y], active, enabled = active !=
   useEffect(() => () => { held.current?.stop() }, [])
 
   function putBack() {
+    if (held.current?.moved) onDragChange?.(false)
     held.current?.stop()
     held.current = null
     setPreview(null)
@@ -89,9 +94,11 @@ export function ShelfItem({ id, label, base: [x, y], active, enabled = active !=
     const box = button.getBoundingClientRect(), start = { x: event.clientX, y: event.clientY }
     button.focus({ preventScroll: true })
     button.setPointerCapture(event.pointerId)
-    // A reachable drop target should stay under the pointer, even at the room's edge.
-    const canPan = onDropTarget ? ({ x, y }: Spot) => !document.elementFromPoint(x, y)?.closest('[data-drop-zone]') : undefined
-    const carry = { id: event.pointerId, room: view, start, client: start, moved: false, offset: { x: start.x - box.left, y: start.y - box.top },
+    // A reachable drop target or an in-progress makeup application should stay put at the room's edge.
+    let panningPaused = false
+    const canPan = ({ x, y }: Spot) => !panningPaused && (!onDropTarget || !document.elementFromPoint(x, y)?.closest('[data-drop-zone]'))
+    const carry = { id: event.pointerId, pointerType: event.pointerType, room: view, start, client: start, moved: false, offset: { x: start.x - box.left, y: start.y - box.top },
+      pausePanning: (paused: boolean) => { panningPaused = paused },
       width: box.width, height: box.height, stop: trackRoomEdge(view, () => held.current, undefined, canPan) }
     held.current = carry
     setPreview(carry)
@@ -122,7 +129,7 @@ export function ShelfItem({ id, label, base: [x, y], active, enabled = active !=
   }
 
   return <>
-    <button type="button" className={className ? `shelf-item ${className}` : 'shelf-item'} data-item={id} data-held={!!preview}
+    <button type="button" className={className ? `shelf-item ${className}` : 'shelf-item'} data-item={id} data-held={!!preview} data-drop-zone={dropZone}
       style={{ left: `${x / 1520 * 100}%`, top: `${y / 520 * 100}%`, ...motion }} disabled={!enabled}
       aria-label={label} aria-pressed={pressed}
       onAnimationEnd={event => { if (event.target === event.currentTarget && event.animationName === 'can-fall') onSettle?.() }}
@@ -131,6 +138,7 @@ export function ShelfItem({ id, label, base: [x, y], active, enabled = active !=
         if (held.current?.id !== event.pointerId) return
         const client = { x: event.clientX, y: event.clientY }
         const carry = { ...held.current, client, moved: held.current.moved || Math.hypot(client.x - held.current.start.x, client.y - held.current.start.y) >= 6 }
+        if (carry.moved && !held.current.moved) onDragChange?.(true)
         held.current = carry
         setPreview(carry)
       }}
@@ -172,10 +180,17 @@ export function BathSupplies({ active, onWork, onFlutter, looks, graphics, fps, 
   onOpenMakeup: () => void; onMakeup: ApplyMakeup
   onUseMakeup: (recipient: CharacterId) => void; onPaintNails: (recipient: CharacterId) => void; onBlush: (recipient: CharacterId) => void
 }) {
+  const [makeupDone, setMakeupDone] = useState<MakeupCompletion | null>(null)
+  useEffect(() => {
+    if (!makeupDone) return
+    const timer = window.setTimeout(() => setMakeupDone(null), 760)
+    return () => window.clearTimeout(timer)
+  }, [makeupDone])
   const carryTool = (tool: ShelfHairTool, art: ReactNode, flat = false) => (carry: Carry) =>
-    <CarriedHairTool tool={tool} flat={flat} room={carry.room} client={carry.client} looks={looks} graphics={graphics} fps={fps}
+    <CarriedHairTool tool={tool} flat={flat} room={carry.room} client={carry.client} touch={carry.pointerType === 'touch'} looks={looks} graphics={graphics} fps={fps}
       onWork={onWork} onFlutter={onFlutter}>{art}</CarriedHairTool>
   return <div className="shelf-stock bath-supplies" role="group" aria-label="Bath supplies">
+    {makeupDone && <MakeupApplied {...makeupDone} />}
     <div className="storage-shelf" role="group" aria-label="Storage shelf">
       {STORAGE_TOOLS.map(({ id, label, x }) => {
         const art = <Icon name={id} size={24} style={{ height: 'auto', color: '#705f52' }} />
@@ -192,7 +207,8 @@ export function BathSupplies({ active, onWork, onFlutter, looks, graphics, fps, 
       <ShelfItem id="polish-bottle" label={polish ? `${polish} nail polish` : 'Polish remover'} base={[...BEAUTY.bottleDish]} active={active}
         className="beauty-slot polish-slot" onUse={onPaintNails}><PolishBottle color={polish && POLISHES[polish]} /></ShelfItem>
       {makeupJob && <ShelfItem id="makeup-tool" label={makeupLabel(makeupJob)} base={[...BEAUTY.toolDish]} active={active} className="beauty-slot"
-        dropUses={false} onUse={onUseMakeup} renderCarry={carry => <CarriedMakeup job={makeupJob} room={carry.room} client={carry.client} looks={looks} fps={fps} onApply={onMakeup} />}>
+        dropUses={false} onUse={onUseMakeup} renderCarry={carry => <CarriedMakeup job={makeupJob} room={carry.room} client={carry.client}
+          touch={carry.pointerType === 'touch'} looks={looks} fps={fps} onApply={onMakeup} onComplete={setMakeupDone} onContact={carry.pausePanning} />}>
         <MakeupToolIcon job={makeupJob} /></ShelfItem>}
     </div>
     <button type="button" className="wardrobe-door updo-mirror" aria-label="Mirror: updos and hair ties" aria-haspopup="dialog" onClick={onOpenUpdos} style={pressBox(MIRROR)} />

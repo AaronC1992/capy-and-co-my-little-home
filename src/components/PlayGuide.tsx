@@ -4,7 +4,7 @@ import { ROOMS } from '../game/home'
 import type { PreparedServing } from '../game/kitchen'
 import { createLook } from '../game/model'
 import { POLISHES } from '../game/nails'
-import { BowlArt, OvenArt } from './BakingStation'
+import { BowlArt, OvenArt, PanArt } from './BakingStation'
 import { PolishBottle } from './BathroomRoom'
 import { Capybara } from './Capybara'
 import { ROOM_ICONS } from './HouseholdHome'
@@ -29,9 +29,9 @@ const LESSONS = [
   { id: 'hair', label: 'Hair', icon: <Icon name="brush" size={26} />, caption: 'Drag the brush from its rack through Mochi’s hair.' },
   { id: 'dress', label: 'Dress up', icon: <OutfitIcon outfit="party" />, caption: 'Tap the wardrobe. Tap an outfit to try it on.' },
   { id: 'paws', label: 'Paint paws', icon: <PolishBottle color={POLISHES.Peony} />, caption: 'Drag nail polish to a friend. Pick a color and paint a nail.' },
-  { id: 'snack', label: 'Make a plate', icon: <PlateArt ingredients={PICNIC.ingredients} />, caption: 'Put food on the board. Drag the knife over it to chop. Drag slices to the plate and tap Finish.' },
+  { id: 'snack', label: 'Make a plate', icon: <PlateArt ingredients={PICNIC.ingredients} whole={[0]} />, caption: 'Drag whole food to the plate, or chop it on the board and add slices. Tap Finish to serve.' },
   { id: 'blend', label: 'Blend a drink', icon: <DrinkArt drink={SMOOTHIE} />, caption: 'Hold the blender to mix. Drag an empty cup to the blender when you’re ready to pour.' },
-  { id: 'bake', label: 'Bake a treat', icon: <BakedArt recipe="cookies" />, caption: 'Match the recipe pictures. Drag ingredients into the bowl, tap the oven, then tap again when your treat is ready.' },
+  { id: 'bake', label: 'Bake a treat', icon: <BakedArt recipe="cookies" ingredients={['chocolate']} />, caption: 'Find the base ingredients in the recipe book, add a flavor, pour the bowl into a pan, then bake it in the oven.' },
   { id: 'cuddle', label: 'Toys', icon: <PlushIcon plush="bear" />, caption: 'Drag a teddy to a friend for a cuddle.' },
   { id: 'photo', label: 'Pictures', icon: <Icon name="camera" size={24} />, caption: 'Tap the camera. Tap Snap! to save your picture.' },
 ] as const
@@ -194,7 +194,7 @@ function Illustration({ lesson }: { lesson: Lesson }) {
         </GuideFrame>
         <GuideFrame>
           <Item x={10} y={63} size={105}><CuttingBoardArt /></Item>
-          <Item x={106} y={76} size={101}><PlateArt ingredients={['apple']} /></Item>
+          <Item x={106} y={76} size={101}><PlateArt ingredients={['apple', 'banana']} whole={[1]} /></Item>
           <Item x={33} y={87} size={52}><SliceArt ingredient="apple" /></Item>
           <Gesture from={[70, 102]} to={[155, 120]} delay={1.4}>
             <Item x={-26} y={-27} size={52}><SliceArt ingredient="apple" /></Item>
@@ -223,20 +223,20 @@ function Illustration({ lesson }: { lesson: Lesson }) {
     case 'bake':
       return <>
         <GuideFrame>
-          <rect x="30" y="22" width="160" height="51" rx="9" fill="#fff3db" stroke="#bd947a" strokeWidth="2" />
-          <Item x={34} y={29} size={36}><IngredientArt ingredient="flour" /></Item>
-          <Item x={73} y={29} size={36}><IngredientArt ingredient="butter" /></Item>
-          <Item x={111} y={29} size={36}><IngredientArt ingredient="sugar" /></Item>
-          <Item x={149} y={29} size={36}><IngredientArt ingredient="chocolate" /></Item>
-          <Item x={108} y={78} size={84}><BowlArt full /></Item>
-          <Gesture from={[57, 112]} to={[148, 117]}>
-            <Item x={-26} y={-40} size={51}><IngredientArt ingredient="chocolate" /></Item>
+          <rect x="10" y="22" width="200" height="47" rx="9" fill="#fff3db" stroke="#bd947a" strokeWidth="2" />
+          {(['flour', 'egg', 'milk', 'butter', 'sugar', 'apple'] as const).map((ingredient, index) =>
+            <Item key={ingredient} x={15 + 32 * index} y={29} size={30}><IngredientArt ingredient={ingredient} /></Item>)}
+          <Item x={126} y={79} size={74}><PanArt recipe="cake" /></Item>
+          <Gesture from={[52, 109]} to={[161, 119]}>
+            <Item x={-32} y={-52} size={64}><BowlArt full ingredients={['apple']} /></Item>
           </Gesture>
         </GuideFrame>
         <GuideFrame>
-          <Item x={17} y={28} size={133}><OvenArt phase="ready" recipe="cookies" /></Item>
-          <Gesture from={[84, 94]} delay={1.6} />
-          <Item x={143} y={87} size={67}><BakedArt recipe="cookies" /></Item>
+          <Item x={65} y={19} size={123}><OvenArt phase="baking" recipe="cake" ingredients={['apple']} /></Item>
+          <Gesture from={[42, 105]} to={[105, 81]} delay={1.5}>
+            <Item x={-28} y={-41} size={56}><PanArt recipe="cake" full /></Item>
+          </Gesture>
+          <Item x={141} y={107} size={65}><BakedArt recipe="cake" ingredients={['apple']} /></Item>
         </GuideFrame>
       </>
     case 'cuddle':
@@ -286,17 +286,12 @@ export default function PlayGuide({ onClose }: { onClose: () => void }) {
         <span className="guide-next" aria-hidden="true"><Icon name="arrow" size={21} /></span>
       </div>
       <figcaption className="guide-caption">
-        <span aria-live="polite">{lesson.caption}</span>
+        <span className="sr-only" aria-live="polite">{lesson.caption}</span>
         <button className="round-button guide-replay" type="button" aria-label="Watch again" onClick={() => setReplay(value => value + 1)}>
           <Icon name="reset" size={20} />
         </button>
       </figcaption>
     </figure>
     <button className="primary-button guide-done" type="button" onClick={onClose}>Let’s play <Icon name="arrow" size={19} /></button>
-    <details className="guide-grownups">
-      <summary>For grown-ups</summary>
-      <p>Use Tab to focus a control and Enter or Space to use it. Use the arrow keys on the room to look around, or on a friend’s name to move them. Press Escape to close Help.</p>
-      <p>Looks and pictures stay in this browser. Download favorites before clearing browser data.</p>
-    </details>
   </div>
 }

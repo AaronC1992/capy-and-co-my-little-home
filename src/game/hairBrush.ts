@@ -34,7 +34,7 @@ export function brushSlip(carried: Point, delta: Point): number {
 }
 
 // Where the swept fingertip touches the strand, if at all.
-export function brushContact(points: readonly Point[], from: Point, to: Point): BrushContact | null {
+export function brushContact(points: readonly Point[], from: Point, to: Point, radius = BRUSH_RADIUS): BrushContact | null {
   let nearest = Infinity
   let point = 0
   for (let step = 1; step < points.length; step++) {
@@ -45,7 +45,7 @@ export function brushContact(points: readonly Point[], from: Point, to: Point): 
       point = step
     }
   }
-  const weight = 1 - smoothstep(CORE, 1, nearest / BRUSH_RADIUS)
+  const weight = 1 - smoothstep(CORE, 1, nearest / radius)
   return weight > 0 ? { weight, point } : null
 }
 

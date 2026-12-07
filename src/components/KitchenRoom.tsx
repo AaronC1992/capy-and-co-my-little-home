@@ -1,3 +1,6 @@
+import { ColdStorageArt } from './ColdStorage'
+import { useTouchTap } from './useTouchTap'
+
 function HerbPot({ x, y, color = '#c78165' }: { x: number; y: number; color?: string }) {
   return <g transform={`translate(${x} ${y})`}>
     <path d="M0-12q-1-18 6-36m-7 32q-4-10-13-17" fill="none" stroke="#698663" strokeWidth="2.5" />
@@ -19,24 +22,20 @@ function CabinetDoor({ x, width }: { x: number; width: number }) {
 function StoveCorner() {
   return <>
     <ellipse cx="145" cy="419" rx="99" ry="7" fill="#70624f" opacity=".14" />
-    <rect x="76" y="400" width="132" height="16" rx="4" fill="#766957" />
-    <rect x="61" y="118" width="162" height="291" rx="23" fill="url(#k-fridge)" stroke="#819b8d" strokeWidth="3" />
-    <path d="M71 151q0-24 22-24h98" fill="none" stroke="#f2f4dc" strokeWidth="4" strokeLinecap="round" />
-    <path d="M62 226h160" stroke="#769485" strokeWidth="4" /><path d="M64 230h156" stroke="#d8e6cc" strokeWidth="2" />
-    {[175, 249].map(y => <g key={y} transform={`translate(196 ${y})`}><rect x="-1" y="1" width="10" height="39" rx="5" fill="#82978a" />
-      <rect width="7" height="36" rx="3.5" fill="#e1c89d" stroke="#9a8463" strokeWidth="1.5" /></g>)}
-    <g transform="translate(88 259) rotate(-7 32 28)">
-      <rect x="1" y="2" width="65" height="54" rx="2" fill="#8fa69a" /><rect width="65" height="54" rx="2" fill="#fff6e2" />
-      <rect x="5" y="5" width="55" height="38" rx="1" fill="#c6dfd8" /><path d="M5 32q14-14 28-4t27-2v17H5Z" fill="#afc594" />
-      <path d="M13 40q0-15 13-15 5-12 15-6l6 7q9 0 9 7 0 7-13 7Z" fill="#b68e64" /><circle cx="34" cy="19" r="4" fill="#aa805b" /><circle cx="44" cy="26" r="1.6" fill="#69543e" />
-      <path d="M23 48h20" stroke="#cead88" strokeWidth="2" /><circle cx="30" cy="2" r="5" fill="#cb7968" />
-    </g>
-    <path d="M85 386h32m-32 5h32" stroke="#8ba497" strokeWidth="2" strokeLinecap="round" />
-    <path d="M103 89q0-24 19-24t19 24" fill="none" stroke="#b48b64" strokeWidth="4" />
-    <path d="M86 89h75l-5 27q-31 4-65 0Z" fill="#d2af80" />
-    <path d="M90 99h68m-66 8h64" stroke="#b9956c" strokeWidth="2" /><rect x="83" y="86" width="81" height="6" rx="3" fill="#c19b70" />
-    <path d="M128 85q9-4 20 0l-2 17-11-3-7 2Z" fill="url(#k-gingham)" />
-
+    <rect x="56" y="124" width="159" height="281" rx="12" fill="#c39d79" stroke="#9d7d63" strokeWidth="2.5" />
+    <rect x="65" y="136" width="141" height="137" rx="6" fill="#fff0d4" />
+    <path d="M67 201h138m-139 70h140" stroke="#ad8669" strokeWidth="8" />
+    <path d="M73 197h126m-126 70h126" stroke="#dfbe99" strokeWidth="3" />
+    <path d="M78 169h36l-4 24H82Zm48 6h31l-4 18h-23Z" fill="#b9cbb0" stroke="#879e87" strokeWidth="2" />
+    <path d="M78 170q18 6 36 0m12 5q15 5 31 0" fill="none" stroke="#edf4dd" strokeWidth="2" />
+    <path d="M79 242h111l-5 24H84Z" fill="url(#k-gingham)" stroke="#a98967" strokeWidth="2" />
+    <path d="M99 243q4-17 18-14 8-9 17 4 14-11 25-3l13 13" fill="#f3e7cd" stroke="#c9b298" strokeWidth="2" />
+    <rect x="66" y="281" width="67" height="111" rx="5" fill="#a7bba3" stroke="#748e7f" strokeWidth="2" />
+    <rect x="138" y="281" width="67" height="111" rx="5" fill="#a7bba3" stroke="#748e7f" strokeWidth="2" />
+    <path d="M75 290h49v92H75Zm72 0h49v92h-49Z" fill="none" stroke="#c5d2b6" strokeWidth="2" />
+    <circle cx="121" cy="332" r="4" fill="#a38058" /><circle cx="150" cy="332" r="4" fill="#a38058" />
+    <path d="M67 399h137v14h-12l-4-6H82l-4 6H67Z" fill="#a38363" />
+    <HerbPot x={155} y={123} color="#bd8677" />
     <circle cx="312" cy="153" r="34" fill="#ccae8c" /><circle cx="312" cy="150" r="33" fill="#fff7df" stroke="#ae815e" strokeWidth="5" />
     {Array.from({ length: 12 }, (_, i) => <path key={i} d="M312 123v3" transform={`rotate(${i * 30} 312 150)`} stroke="#bca37d" strokeWidth="2" />)}
     <path d="M312 132v18l13 8" fill="none" stroke="#6b7567" strokeWidth="4" strokeLinecap="round" />
@@ -44,8 +43,6 @@ function StoveCorner() {
 
     <rect x="229" y="196" width="211" height="8" rx="3" fill="url(#k-oak)" />
     <path d="M239 204v10l12-10m163 0v10l12-10" fill="#bd946d" />
-    <rect x="345" y="249" width="94" height="8" rx="3" fill="url(#k-oak)" />
-    <path d="M354 257v10l12-10m53 0v10l12-10" fill="#bd946d" />
 
     <rect x="234" y="220" width="169" height="6" rx="3" fill="#a58963" />
     <g fill="none" stroke="#a58963" strokeWidth="3" strokeLinecap="round"><path d="M255 220q-5 12 3 12v18m32-30q-5 12 3 12v18m33-30q-5 12 3 12v18" /></g>
@@ -63,13 +60,6 @@ function StoveCorner() {
     <path d="M267 281q-6-21 7-21t11 18" fill="none" stroke="#798470" strokeWidth="4" />
     <path d="M286 282q7-2 11-9l5 1q-3 13-13 15Zm-22 8q2-18 10-19h5q9 0 13 19-1 6-14 6t-14-6Z" fill="#e9b65f" stroke="#bc955b" strokeWidth="2" />
     <path d="M269 272h16" stroke="#9e875f" strokeWidth="3" /><circle cx="277" cy="269" r="2.5" fill="#7e846d" />
-    <g transform="translate(569 296) rotate(-5)">
-      <path d="M-16-2v-23q0-5 6-5h4v-6a5 5 0 0 1 10 0v6h6q5 0 5 5v23Z" fill="#dbb78b" stroke="#b99772" strokeWidth="1.5" />
-      <circle cx="-1" cy="-35" r="2" fill="#f3e7d0" /><path d="m-9-13 8-9m-4 15 11-13" stroke="#caa579" strokeWidth="2" />
-    </g>
-    <rect x="585" y="274" width="22" height="22" rx="4" fill="#f9f1da" stroke="#bdad91" strokeWidth="1.5" />
-    <rect x="584" y="270" width="24" height="6" rx="2" fill="#ae8965" /><path d="M591 285h10" stroke="#a9b79a" strokeWidth="3" />
-
     <rect x="426" y="144" width="239" height="103" rx="9" fill="#d5bc98" />
     <rect x="432" y="149" width="227" height="91" rx="5" fill="#fff2d6" />
     <path d="M442 162h207" stroke="#ead5ad" strokeWidth="2" />
@@ -77,6 +67,10 @@ function StoveCorner() {
     <path d="M440 247v23l26-23m178 0v23l-26-23" fill="#bd946d" />
     <rect x="422" y="238" width="247" height="11" rx="4" fill="url(#k-oak)" />
     <path d="M428 239h235" stroke="#f2d8af" strokeWidth="2" />
+    <ellipse cx="359" cy="474" rx="131" ry="7" fill="#786854" opacity=".15" />
+    <path d="M239 447h12v26h-12Zm227 0h12v26h-12Z" fill="#a68665" />
+    <rect x="229" y="437" width="258" height="12" rx="4" fill="url(#k-oak)" />
+    <path d="M234 439h247" stroke="#f2d8af" strokeWidth="2" strokeLinecap="round" />
   </>
 }
 
@@ -92,34 +86,16 @@ function BreakfastIsland() {
     <rect x="665" y="232" width="152" height="9" rx="3" fill="url(#k-oak)" />
     <HerbPot x={785} y={232} />
 
-    <rect x="636" y="277" width="68" height="7" rx="3" fill="url(#k-oak)" />
-    <path d="M645 284v10l10-10m38 0v10l-10-10" fill="#bd946d" />
     <ellipse cx="680" cy="442" rx="178" ry="8" fill="#897764" opacity=".15" />
     <path d="M518 346h13l-3 92h-9Zm310 0h13l-2 92h-9Z" fill="#ac8462" />
     <path d="M522 407l8-8h297l8 8v8H522Z" fill="#bf9871" /><path d="M529 405h297" stroke="#dbb888" strokeWidth="3" />
     <rect x="515" y="344" width="326" height="21" rx="4" fill="#c79b70" /><path d="M527 358h304" stroke="#b88c64" strokeWidth="2" />
-    <path d="M503 340l7-12h337l7 12Z" fill="#edcba2" /><rect x="503" y="339" width="351" height="10" rx="4" fill="url(#k-oak)" />
+    <path d="M503 340l16-25h318l17 25Z" fill="#edcba2" /><rect x="503" y="339" width="351" height="10" rx="4" fill="url(#k-oak)" />
     <path d="M704 328h68l2 27q-4 5-8 0-4 5-8 0-4 5-8 0-4 5-8 0-4 5-8 0-4 5-8 0-4 5-8 0-4 5-8 0l-7 1Z" fill="url(#k-gingham)" />
   </>
 }
 
-function PantryHutch() {
-  return <>
-    <ellipse cx="958" cy="415" rx="124" ry="6" fill="#746852" opacity=".13" />
-    <path d="M853 401h211v13h-11l-3-7H867l-3 7h-11Z" fill="#998065" />
-    <path d="M844 404V143q0-12 12-12h34q22 0 34-12 12-11 34-11t34 11q12 12 34 12h34q12 0 12 12v261Z" fill="#c49d76" stroke="#ac8867" strokeWidth="2.5" />
-    <rect x="853" y="151" width="210" height="158" rx="6" fill="#faecd3" />
-    <path d="M861 156h193" stroke="#e4d3b6" strokeWidth="3" />
-    <path d="M940 133q18 5 36-8m-21 7q-10-2-9-11 9 1 9 11Zm6-1q1-9 11-11-1 10-11 11Z" fill="#718e75" stroke="#718e75" strokeWidth="1.5" />
-    <rect x="850" y="196" width="216" height="9" rx="3" fill="url(#k-oak)" />
-    <rect x="847" y="246" width="222" height="10" rx="3" fill="url(#k-oak)" />
-    <path d="M864 276h189" stroke="#eedcc1" strokeWidth="2" />
-    <path d="M843 309h230" stroke="#ac8461" strokeWidth="8" strokeLinecap="round" />
-    {[854, 961].map(x => <g key={x}><rect x={x} y="321" width="101" height="73" rx="4" fill="#dfbd93" />
-      <rect x={x + 7} y="328" width="87" height="59" rx="3" fill="none" stroke="#c6a37c" strokeWidth="2" />
-      <circle cx={x === 854 ? 939 : 977} cy="345" r="4" fill="#977b55" /></g>)}
-  </>
-}
+const SINK_WELL = 'M1199 295h114q7 0 4 6l-10 23q-3 7-13 7h-78q-10 0-13-7l-10-23q-3-6 6-6Z'
 
 function WashStation() {
   return <>
@@ -132,11 +108,17 @@ function WashStation() {
     <rect x="1101" y="299" width="363" height="110" rx="5" fill="#839c8b" /><path d="M1109 409h347v5h-347Z" fill="#777667" />
     <CabinetDoor x={1110} width={78} /><CabinetDoor x={1195} width={87} /><CabinetDoor x={1289} width={78} /><CabinetDoor x={1374} width={81} />
     <rect x="1095" y="295" width="374" height="13" rx="4" fill="#bd9b7c" /><rect x="1095" y="292" width="374" height="8" rx="4" fill="#f6e2c6" />
-    <path d="M1184 296h141v30q0 12-13 12h-115q-13 0-13-12Z" fill="#f9f4e3" stroke="#c4c6b3" strokeWidth="2" />
-    <rect x="1193" y="291" width="125" height="7" rx="3.5" fill="#b2c1b2" /><path d="M1194 329h120" stroke="#e1dfca" strokeWidth="3" />
-    <path d="M1288 290v-25q0-12-12-12t-12 12v4" fill="none" stroke="#ac8b61" strokeWidth="7" strokeLinecap="round" />
-    <path d="M1288 288v-8h12" fill="none" stroke="#b9996e" strokeWidth="4" strokeLinecap="round" />
-    <rect x="1332" y="273" width="16" height="19" rx="4" fill="#a0b7a3" /><path d="M1340 273v-6h7" fill="none" stroke="#a08869" strokeWidth="3" />
+    <path d="M1196 289h120q12 0 10 9l-11 28q-4 12-18 12h-83q-14 0-19-12l-10-28q-3-9 11-9Z" fill="#fff5df" stroke="#b1bcae" strokeWidth="2" />
+    <path data-sink-well="" d={SINK_WELL} fill="#9dbbb1" stroke="#809c93" strokeWidth="2" />
+    <path d="M1200 297h113l-8 20q-3-6-12-6h-73q-10 0-13 6Z" fill="#8faea5" />
+    <ellipse cx="1254" cy="323" rx="10" ry="3" fill="#6f9188" stroke="#cdded0" strokeWidth="1.5" />
+    <path d="M1288 291v-29q0-15-17-15t-17 15v6" fill="none" stroke="#ac8b61" strokeWidth="8" strokeLinecap="round" />
+    <path d="M1286 263q0-13-15-13t-15 13" fill="none" stroke="#dfc69e" strokeWidth="2.5" strokeLinecap="round" />
+    <path data-faucet-spout="" d="M1250 269h8" stroke="#957752" strokeWidth="4" strokeLinecap="round" />
+    <path className="kitchen-faucet-handle" d="M1288 287v-8h12" fill="none" stroke="#b9996e" strokeWidth="4" strokeLinecap="round" />
+    <ellipse cx="1371" cy="293" rx="24" ry="4.5" fill="#ba977a" opacity=".45" />
+    <path d="M1349 286h44l-4 7h-36Z" fill="#e5d0b3" stroke="#a9866d" strokeWidth="1.5" />
+    <ellipse cx="1371" cy="286" rx="22" ry="5" fill="#fff0d6" stroke="#b6987c" strokeWidth="1.5" />
     <path d="M1398 318h47" stroke="#977f63" strokeWidth="4" strokeLinecap="round" /><path d="M1402 316h32l3 55q-14 5-33 0Z" fill="url(#k-gingham)" />
     <HerbPot x={1435} y={291} color="#dfa377" />
 
@@ -148,6 +130,26 @@ function WashStation() {
   </>
 }
 
+export function KitchenSink({ running, panInSink, onToggle }: { running: boolean; panInSink: boolean; onToggle: () => void }) {
+  const tap = useTouchTap(onToggle)
+  const splashY = panInSink ? 314 : 321
+  return <>
+    {running && <svg className="kitchen-sink-water" viewBox="0 0 1520 520" aria-hidden="true">
+      <defs><clipPath id="k-sink-splash"><path d={SINK_WELL} /></clipPath></defs>
+      <g clipPath="url(#k-sink-splash)">
+        <ellipse cx="1254" cy={splashY} rx={panInSink ? 11 : 24} ry="5" fill="#bce1de" opacity=".73" />
+        <ellipse className="sink-ripple" cx="1254" cy={splashY} rx={panInSink ? 13 : 26} ry="5" fill="none" stroke="#f0fff4" strokeWidth="1.5" />
+        <ellipse className="sink-ripple sink-ripple-late" cx="1254" cy={splashY} rx={panInSink ? 11 : 24} ry="5" fill="none" stroke="#a5d5dc" strokeWidth="1.5" />
+        {[-8, 6, 10].map((x, index) => <circle key={x} className="sink-drop" cx={1254 + x} cy={splashY - 3} r="2"
+          fill="#d4fbf6" style={{ animationDelay: `${-.28 * index}s` }} />)}
+      </g>
+      <path data-sink-stream="" d={`M1254 271q-1 18 0 ${splashY - 271}`} fill="none" stroke="#90cdd8" strokeWidth="6" strokeLinecap="round" />
+      <path className="sink-stream-shine" d={`M1254 272q-1 18 0 ${splashY - 273}`} fill="none" stroke="#e7ffff" strokeWidth="2" strokeLinecap="round" strokeDasharray="6 9" />
+    </svg>}
+    <button type="button" className="kitchen-faucet" aria-label="Kitchen faucet" aria-pressed={running} {...tap} />
+  </>
+}
+
 // Drawn in the stock overlay's 1520 x 520 coordinates; shelf and island tops meet the bases in KitchenItems.
 export function KitchenRoom() {
   return <>
@@ -155,7 +157,6 @@ export function KitchenRoom() {
       <linearGradient id="k-wall" x2="0" y2="1"><stop stopColor="#f4e4cb" /><stop offset="1" stopColor="#fff3db" /></linearGradient>
       <linearGradient id="k-sky" x2="0" y2="1"><stop stopColor="#bedddc" /><stop offset="1" stopColor="#fff1c9" /></linearGradient>
       <linearGradient id="k-oak" x2="0" y2="1"><stop stopColor="#d8b287" /><stop offset=".45" stopColor="#cba078" /><stop offset="1" stopColor="#b28b68" /></linearGradient>
-      <linearGradient id="k-fridge"><stop stopColor="#b3c9b3" /><stop offset=".28" stopColor="#cfdebf" /><stop offset=".91" stopColor="#bfd3ba" /><stop offset="1" stopColor="#acc3ad" /></linearGradient>
       <pattern id="k-tiles" width="68" height="40" patternUnits="userSpaceOnUse"><rect width="68" height="40" fill="#eee7d7" />
         <path d="M0 0h68M0 20h68M34 0v20M0 20v20" fill="none" stroke="#fff8e9" strokeWidth="2" /></pattern>
       <pattern id="k-floor" width="136" height="42" patternUnits="userSpaceOnUse"><rect width="136" height="42" fill="#e5d7c2" /><path d="m0 21 68-21 68 21-68 21Z" fill="#d7c7b1" /></pattern>
@@ -167,6 +168,6 @@ export function KitchenRoom() {
     <rect y="411" width="1520" height="109" fill="url(#k-floor)" /><path d="M0 407h1520" stroke="#c0ab91" strokeWidth="8" />
     <ellipse cx="1268" cy="461" rx="184" ry="17" fill="#c99f85" /><ellipse cx="1268" cy="461" rx="167" ry="12" fill="none" stroke="#ead2b1" strokeWidth="2" />
     <path d="M1128 461h280" stroke="#b78e75" strokeWidth="2" strokeDasharray="4 4" />
-    <StoveCorner /><PantryHutch /><WashStation /><BreakfastIsland />
+    <StoveCorner /><ColdStorageArt /><WashStation /><BreakfastIsland />
   </>
 }

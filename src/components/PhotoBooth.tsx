@@ -170,14 +170,14 @@ export function BoothControls({ looks, active, scene, tab, sticker, selected, on
       </>}
       {tab === 'words' && <>
         <section aria-label="Words"><h3>Words on the picture</h3>
-          <input className="booth-input" type="text" maxLength={MAX_CAPTION} aria-label="Words on the picture" placeholder="Write something sweet" value={scene.caption ?? ''}
+          <input className="booth-input" type="text" maxLength={MAX_CAPTION} aria-label="Words on the picture" value={scene.caption ?? ''}
+            aria-description={scene.frame === 'polaroid' ? 'The snapshot frame writes the words in its own label.' : undefined}
             onChange={(event) => onScene(setCaption(scene, event.target.value))} />
           <button className="text-button" disabled={!scene.caption} onClick={() => onScene(setCaption(scene, ''))}><Icon name="trash" size={17} /> Clear words</button>
         </section>
         <section aria-label="Word styles"><h3>Style</h3><div className="booth-grid">
           {tiles(CAPTION_STYLES, (item) => (scene.captionStyle ?? 'script') === item, CAPTION_LABELS, (item) => <CaptionIcon style={item} />, (captionStyle) => choose({ captionStyle }))}
-        </div>
-        {scene.frame === 'polaroid' && <p className="booth-status">The snapshot frame writes the words in its own label.</p>}</section>
+        </div></section>
       </>}
     </div>
   </div>

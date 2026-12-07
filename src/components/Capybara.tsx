@@ -327,7 +327,7 @@ function ReactionArt({ reaction }: { reaction: Reaction }) {
   </g>
 }
 
-export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', portrait = false, graphics = 'high', hairOffsets, airflow, spray, lifted, beat = 0, eating, eatBeat = 0, shivering = false, carried = false, sleeping = false, holding, hugBeat, dance, bubbleSide = 'right', className, ...props }: CapybaraProps) {
+export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', portrait = false, graphics = 'high', hairOffsets, airflow, spray, lifted, beat = 0, eating, eatBeat = 0, shivering = false, carried = false, sleeping = false, holding, hugBeat, dance, bubbleSide = 'right', className, children, ...props }: CapybaraProps) {
   const id = useId().replace(/:/g, '')
   const friend = CHARACTERS.find((c) => c.id === look.character)!
   const ear = <>
@@ -411,5 +411,6 @@ export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', po
     {reaction && <ReactionArt key={beat} reaction={reaction} />}
     {visualMood === 'wheee' && !eating && <g className="wheee" pointerEvents="none" aria-hidden="true"><SpeechBubble words="Wheee!" side={bubbleSide} /></g>}
     {glad && <g className="joy-sparkles" fill="#e4b361" pointerEvents="none"><path d="m123 245 4 10 11 3-11 4-4 10-3-10-11-4 11-3Zm247-90 3 8 9 3-9 3-3 8-3-8-8-3 8-3Z" /></g>}
+    {children}
   </svg>
 })

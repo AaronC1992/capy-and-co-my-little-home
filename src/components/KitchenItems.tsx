@@ -1,31 +1,32 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { BAKE_RECIPES, FIRST_RECIPE, INGREDIENTS, MAX_INGREDIENTS, MIN_BLEND_TIME, bakingOnly, blenderDrink, blenderOnly, blendProgress, drinkColor, nextBakingIngredient, pourSpotTaken, recipeIngredients, servingName } from '../game/kitchen'
+import { EMPTY_BOWL, INGREDIENTS, MAX_INGREDIENTS, MIN_BLEND_TIME, bakingOnly, blenderDrink, blenderOnly, blendProgress, canAddToBowl, canPlate, drinkColor, pourSpotTaken, servingName } from '../game/kitchen'
 import type { DrinkServing, Ingredient, KitchenState, PrepAction, Recipe, Station } from '../game/kitchen'
 import type { CharacterId } from '../game/model'
 import { BakingStation } from './BakingStation'
+import { ColdStorage } from './ColdStorage'
+import type { Compartment } from './ColdStorage'
 import { Icon } from './Icon'
 import { BakedArt, BlenderArt, CuttingBoardArt, DrinkArt, EmptyCupArt, IngredientArt, KnifeArt, PlateArt, SliceArt } from './KitchenServing'
 import { revealInRoom } from './RoomView'
 import { ShelfItem } from './ShelfItems'
+import { useTouchTap } from './useTouchTap'
 
 // Kitchen shelf and table positions use the room illustration's 1520 by 520 view box.
-const PLACES: Partial<Record<Ingredient, [number, number]>> = {
-  watermelon: [473, 242], carrot: [548, 242], cucumber: [623, 242],
-  banana: [473, 192], orange: [548, 192], pineapple: [623, 192],
-  apple: [883, 250], blueberries: [953, 250], strawberry: [1023, 250],
-  milk: [883, 198], water: [953, 198], ice: [1023, 198],
-  grapes: [953, 311], oats: [475, 296],
-}
-const PANTRY = Object.entries(PLACES) as [Ingredient, [number, number]][]
+const PANTRY: readonly [Ingredient, number, number][] = [
+  ['banana', 473, 192], ['orange', 548, 192], ['pineapple', 623, 192], ['apple', 473, 242], ['oats', 548, 242],
+]
 const POUR_TIME = 840
-const SLICE_X = [540, 600, 660]
+const BOARD_X = 604
+const SLICE_X = [BOARD_X - 42, BOARD_X + 6, BOARD_X + 54]
+const BOARD_FOOD_Y = 337
 type PickedSlice = { ingredient: Ingredient; slice: number }
+type PickedFood = PickedSlice | { ingredient: Ingredient; slice: null }
 
 type BlendInput = { pointer: number } | { key: string }
 type BlendHold = { input: BlendInput; start: number; frame: number }
 
-function BlenderControl({ ingredients, drink, pouring, selected, cupSelected, onAdd, onPour, onBlendRunning, onBlend, onHint }: {
+function BlenderControl({ ingredients, drink, pouring, selected, cupSelected, onAdd, onPour, onBlendRunning, onBlend }: {
   ingredients: readonly Ingredient[]
   drink: DrinkServing | null
   pouring: DrinkServing | null
@@ -35,7 +36,6 @@ function BlenderControl({ ingredients, drink, pouring, selected, cupSelected, on
   onPour: () => void
   onBlendRunning: (running: boolean) => void
   onBlend: (mix: number) => void
-  onHint: (notice: string) => void
 }) {
   const hold = useRef<BlendHold | null>(null)
   const ignoreClick = useRef(false)
@@ -88,8 +88,7 @@ function BlenderControl({ ingredients, drink, pouring, selected, cupSelected, on
     const current = stop()
     if (!current) return
     const elapsed = performance.now() - current.start
-    if (elapsed < MIN_BLEND_TIME) onHint('Hold the blender a little longer to mix.')
-    else onBlend(blendProgress(elapsed))
+    if (elapsed >= MIN_BLEND_TIME) onBlend(blendProgress(elapsed))
   }
 
   function matchesPointer(pointer: number) {
@@ -129,257 +128,210 @@ function BlenderControl({ ingredients, drink, pouring, selected, cupSelected, on
       if (pouring) return
       if (cupSelected) onPour()
       else if (selected) onAdd(selected)
-      else onHint(drink ? 'Hold to mix more, or bring an empty cup.' : ready ? 'Hold the blender to mix the drink.' : 'Add an ingredient to the blender.')
     }}>
     <BlenderArt ingredients={pouring?.ingredients ?? ingredients} ready={ready}
       mix={pouring?.mix ?? mix ?? drink?.mix ?? null} bands={(pouring ?? drink)?.bands} />
-    {canHold && <span style={{ '--blend-progress': `${(mix ?? currentMix) * 100}%` } as CSSProperties}>
-      {mix === null ? drink ? 'Hold to remix' : 'Hold to blend' : mix === 1 ? 'Mixed' : 'Mixing'}
-    </span>}
+    {canHold && <span className="blend-progress" aria-hidden="true" style={{ '--blend-progress': `${(mix ?? currentMix) * 100}%` } as CSSProperties} />}
   </button>
 }
 
-export function KitchenItems({ active, kitchen, onPrepare, onServe, onBlendRunning }: {
+export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPrepare, onServe, onBlendRunning }: {
   active: CharacterId | null
   kitchen: KitchenState
+  sinkRunning: boolean
+  onToggleSink: () => void
   onPrepare: (action: PrepAction) => void
   onServe: (id: number, recipient: CharacterId) => void
   onBlendRunning: (running: boolean) => void
 }) {
   const stock = useRef<HTMLDivElement>(null)
-  const [selection, setSelection] = useState<Ingredient | 'cup' | PickedSlice | null>(null)
-  const [notice, setNotice] = useState('')
+  const [selection, setSelection] = useState<Ingredient | 'cup' | PickedFood | null>(null)
   const [pour, setPour] = useState<{ id: number; drink: DrinkServing } | null>(null)
   const [chopBeat, setChopBeat] = useState(0)
+  const [cold, setCold] = useState<Compartment | null>(null)
+  const [bakeFocus, setBakeFocus] = useState(false)
   const pourTimer = useRef<number>(0)
-  const plateTouch = useRef<{ id: number; x: number; y: number } | null>(null)
-  const handledPlateTap = useRef(false)
   useEffect(() => () => window.clearTimeout(pourTimer.current), [])
   const selected = typeof selection === 'string' && selection !== 'cup' ? selection : null
-  const pickedSlice = typeof selection === 'object' ? selection : null
+  const pickedFood = typeof selection === 'object' ? selection : null
   const drink = blenderDrink(kitchen)
   const plateReady = kitchen.plate.length > 0
   const board = kitchen.board
-  const baking = kitchen.baking ?? { recipe: FIRST_RECIPE, phase: 'prep' as const, ingredients: [] }
+  const baking = kitchen.baking ?? EMPTY_BOWL
 
   function pick(item: Ingredient | 'cup') {
-    setNotice('')
     const next = selection === item ? null : item
     setSelection(next)
-    if (next) revealInRoom(stock.current?.querySelector(next === 'cup' || blenderOnly(next) ? '.kitchen-blender' : bakingOnly(next) ? '.baking-bowl' : '.kitchen-worktop') ?? null)
+    if (!next) return
+    const target = next === 'cup' ? '.kitchen-blender'
+      : bakingOnly(next) || (bakeFocus && canAddToBowl(baking, next)) ? '.baking-bowl'
+        : blenderOnly(next) ? '.kitchen-blender' : '.kitchen-worktop'
+    revealInRoom(stock.current?.querySelector(target) ?? null)
+  }
+
+  function openCold(compartment: Compartment) {
+    const next = cold !== compartment ? compartment : null
+    setCold(next)
+    if (next) revealInRoom(stock.current?.querySelector('.cold-storage-location') ?? null)
   }
 
   function pickForBaking(ingredient: Ingredient) {
-    setSelection(selection === ingredient ? null : ingredient)
-    setNotice('Tap the bowl or drag an ingredient into it.')
+    setBakeFocus(true)
+    const next = selection === ingredient ? null : ingredient
+    setSelection(next)
+    if (next) revealInRoom(stock.current?.querySelector('.baking-bowl') ?? null)
   }
 
   function addToBaking(ingredient: Ingredient) {
-    if (baking.phase !== 'prep') { setNotice('The oven has a batch inside.'); return }
-    if (!nextBakingIngredient(baking, ingredient)) {
-      setNotice(baking.ingredients.includes(ingredient) ? 'That ingredient is already in the bowl.' : 'Match the ingredients pictured on the recipe.')
-      setSelection(null)
-      return
-    }
-    onPrepare({ type: 'add-baking', ingredient })
     setSelection(null)
-    setNotice(baking.ingredients.length + 1 === recipeIngredients(baking.recipe).length ? 'The bowl is ready. Tap the oven!' : 'Add the rest of the ingredients pictured on the recipe.')
+    if (!canAddToBowl(baking, ingredient)) return
+    onPrepare({ type: 'add-baking', ingredient })
+    revealInRoom(stock.current?.querySelector('.baking-work-area') ?? null)
   }
 
-  function chooseRecipe(recipe: Recipe) {
-    if (recipe === baking.recipe) return
-    onPrepare({ type: 'choose-recipe', recipe })
+  function pourBatter(recipe: Recipe) {
     setSelection(null)
-    setNotice(`Match the pictures to bake ${BAKE_RECIPES[recipe].label.toLowerCase()}.`)
+    setBakeFocus(false)
+    onPrepare({ type: 'pour-batter', recipe })
   }
 
   function useOven() {
-    if (baking.phase === 'baking') return
-    if (baking.phase === 'ready') {
-      onPrepare({ type: 'collect-baking' })
-      setSelection(null)
-      setNotice('Share the freshly baked treat with a friend.')
-      return
-    }
-    if (baking.ingredients.length !== recipeIngredients(baking.recipe).length) {
-      setNotice('Add the ingredients pictured on the recipe to the bowl first.')
-      return
-    }
     setSelection(null)
-    onPrepare({ type: 'start-baking', now: Date.now() })
-    setNotice('')
+    if (baking.phase === 'ready') onPrepare({ type: 'collect-baking' })
+    else if (baking.phase === 'panned') onPrepare({ type: 'start-baking', now: Date.now() })
   }
 
   function addToBlender(ingredient: Ingredient) {
     if (pour) return
-    if (kitchen.blender.length >= MAX_INGREDIENTS) {
-      setSelection(null)
-      setNotice('The blender is full. Mix and pour, or clear it.')
-      return
-    }
-    onPrepare({ type: 'add', station: 'blender', ingredient })
+    setBakeFocus(false)
     setSelection(null)
-    setNotice(`${kitchen.blender.length + 1}/${MAX_INGREDIENTS} in the blender. Hold it to mix.`)
+    if (!bakingOnly(ingredient) && kitchen.blender.length < MAX_INGREDIENTS) onPrepare({ type: 'add', station: 'blender', ingredient })
   }
 
   function loadBoard(ingredient: Ingredient) {
-    if (blenderOnly(ingredient) || bakingOnly(ingredient)) { setNotice(bakingOnly(ingredient) ? 'Use that ingredient in the baking bowl.' : 'Use that ingredient in the blender.'); return }
+    if (!canPlate(ingredient)) return
+    setBakeFocus(false)
     onPrepare({ type: 'load-board', ingredient })
     setSelection(null)
     setChopBeat(0)
-    setNotice('Bring the knife to the board to chop.')
   }
 
   function chop() {
-    if (!board) { setNotice('Put some food on the cutting board first.'); return }
-    if (board.slices !== null) { setNotice('Drag a slice to the plate.'); return }
+    if (!board || board.slices !== null) return
     onPrepare({ type: 'chop' })
     setSelection(null)
     setChopBeat(previous => previous + 1)
-    setNotice('Drag the slices you want onto the plate.')
   }
 
-  function pickSlice(item: PickedSlice) {
-    if (pickedSlice?.ingredient === item.ingredient && pickedSlice.slice === item.slice) {
+  function pickBoardFood(item: PickedFood) {
+    if (pickedFood?.ingredient === item.ingredient && pickedFood.slice === item.slice) {
       setSelection(null)
-      setNotice('')
       return
     }
     setSelection(item)
-    setNotice('Tap the plate.')
     revealInRoom(stock.current?.querySelector('.kitchen-plate') ?? null)
   }
 
   function plateSlice(item: PickedSlice) {
-    if (kitchen.plate.length >= MAX_INGREDIENTS) {
-      setSelection(null)
-      setNotice('The plate is full. Finish it or clear it.')
-      return
-    }
-    if (board?.ingredient !== item.ingredient || !board.slices?.includes(item.slice)) return
-    onPrepare({ type: 'plate-slice', ...item })
     setSelection(null)
-    setNotice(`${kitchen.plate.length + 1}/${MAX_INGREDIENTS} on the plate. Tap it when you’re ready.`)
+    if (kitchen.plate.length < MAX_INGREDIENTS && board?.ingredient === item.ingredient && board.slices?.includes(item.slice)) {
+      onPrepare({ type: 'plate-slice', ...item })
+    }
+  }
+
+  function plateWhole(ingredient: Ingredient, fromBoard = false) {
+    setBakeFocus(false)
+    setSelection(null)
+    if (canPlate(ingredient) && kitchen.plate.length < MAX_INGREDIENTS) onPrepare({ type: 'plate-whole', ingredient, fromBoard })
   }
 
   function dropIngredient(ingredient: Ingredient, target: Element | null) {
     if (target?.closest('[data-drop-zone="baking"]')) addToBaking(ingredient)
     else if (target?.closest('[data-drop-zone="board"]')) loadBoard(ingredient)
-    else if (target?.closest('.kitchen-plate')) {
-      setNotice('Chop the food on the cutting board first.')
-      revealInRoom(stock.current?.querySelector('.kitchen-board') ?? null)
-    }
+    else if (target?.closest('.kitchen-plate')) plateWhole(ingredient)
     else if (target?.closest('.kitchen-blender')) addToBlender(ingredient)
-    else if (target?.closest('.room-resident')) setNotice('Make a plate or blend a drink first.')
-  }
-
-  function mix(amount: number) {
-    onPrepare({ type: 'blend', mix: amount })
-    setNotice('Mix again, add an ingredient, or bring an empty cup.')
   }
 
   function pourDrink() {
-    if (pour) return
-    if (!drink) { setNotice('Blend the ingredients before adding a cup.'); return }
-    if (pourSpotTaken(kitchen)) { setNotice('Move the filled cup beside the blender first.'); return }
+    if (pour || !drink || pourSpotTaken(kitchen)) return
     revealInRoom(stock.current?.querySelector('.kitchen-worktop') ?? null)
     setSelection(null)
     setPour({ id: kitchen.nextId, drink })
     onPrepare({ type: 'pour' })
-    setNotice('Pick up the filled cup to serve it or set it down.')
     pourTimer.current = window.setTimeout(() => setPour(null), POUR_TIME)
   }
 
   function tapPlate() {
-    if (pickedSlice) plateSlice(pickedSlice)
-    else if (selected) {
-      setNotice('Chop the food on the cutting board first.')
-      revealInRoom(stock.current?.querySelector('.kitchen-board') ?? null)
+    if (pickedFood) {
+      if (pickedFood.slice === null) plateWhole(pickedFood.ingredient, true)
+      else plateSlice(pickedFood)
     }
-    else if (plateReady) {
-      setSelection(null)
-      onPrepare({ type: 'finish-plate' })
-      setNotice('Pick up the snack plate to serve it or set it down.')
-    } else setNotice('Add a slice to the plate.')
+    else if (selected) plateWhole(selected)
+    else if (plateReady) onPrepare({ type: 'finish-plate' })
   }
 
   function clear(station: Station) {
     if (station === 'blender' && pour) return
     onPrepare({ type: 'clear', station })
-    setNotice('')
   }
 
+  const plateTap = useTouchTap(tapPlate)
   return <div ref={stock} className="shelf-stock kitchen-stock" role="group" aria-label="Kitchen ingredients and preparation">
-    <div className="kitchen-hint" role="status">
-      {notice || (selection === 'cup' || (selected && blenderOnly(selected)) ? 'Tap the blender.' : selected ? 'Bring the ingredient to a station.'
-        : baking.phase === 'ready' ? 'Your treat is ready! Tap the oven to take it out.' : baking.phase === 'baking' ? 'Watch your treat rise in the oven.'
-          : 'Chop a snack, blend a drink, or bake a treat.')}
-    </div>
-    {PANTRY.map(([ingredient, position]) => <ShelfItem key={ingredient} id={`ingredient-${ingredient}`} label={INGREDIENTS[ingredient].label} className="kitchen-ingredient"
-      base={position} active={null} enabled pressed={selected === ingredient}
+    <div className="kitchen-entry" aria-hidden="true" />
+    {PANTRY.map(([ingredient, x, y]) => <ShelfItem key={ingredient} id={`ingredient-${ingredient}`} label={INGREDIENTS[ingredient].label} className="kitchen-ingredient platable"
+      base={[x, y]} active={null} enabled pressed={selected === ingredient}
       onToggle={() => pick(ingredient)} onDropTarget={target => dropIngredient(ingredient, target)}><IngredientArt ingredient={ingredient} /></ShelfItem>)}
-    <BakingStation baking={baking} selected={selected} onPick={pickForBaking} onAdd={addToBaking} onChoose={chooseRecipe} onOven={useOven} />
+    <BakingStation baking={baking} panSoil={kitchen.panSoil} sinkRunning={sinkRunning} selected={selected}
+      onPick={pickForBaking} onAdd={addToBaking} onPour={pourBatter} onOven={useOven}
+      onClear={() => onPrepare({ type: 'clear-baking' })} onGoBake={() => setBakeFocus(true)} onToggleSink={onToggleSink} onWash={onPrepare} />
+    <ColdStorage open={cold} selected={selected} onOpen={openCold} onPick={pick} onDrop={dropIngredient} />
     <div className="kitchen-worktop" aria-hidden="true" />
     <div className="kitchen-cutting-area" data-drop-zone="board">
       <button type="button" className="kitchen-board" aria-label={selected ? `Put ${INGREDIENTS[selected].label} on the cutting board` : 'Cutting board'}
-        onClick={() => selected ? loadBoard(selected) : setNotice(board ? 'Bring the knife to the board to chop.' : 'Put a food on the cutting board.')}>
+        onClick={() => { if (selected) loadBoard(selected) }}>
         <CuttingBoardArt />
       </button>
-      {board && !board.slices && <div className="kitchen-board-food"><IngredientArt ingredient={board.ingredient} /></div>}
+      {board && !board.slices && <ShelfItem id="whole-board-food" label={`Whole ${INGREDIENTS[board.ingredient].label} on the cutting board`}
+        base={[BOARD_X, BOARD_FOOD_Y]} active={null} enabled className="kitchen-board-food" pressed={pickedFood?.slice === null}
+        onToggle={() => pickBoardFood({ ingredient: board.ingredient, slice: null })}
+        onDropTarget={target => { if (target?.closest('.kitchen-plate')) plateWhole(board.ingredient, true) }}>
+        <IngredientArt ingredient={board.ingredient} />
+      </ShelfItem>}
       {board?.slices?.map(slice => {
         const item = { ingredient: board.ingredient, slice }
         return <ShelfItem key={`${board.ingredient}-${slice}`} id={`slice-${slice}`} label={`${INGREDIENTS[board.ingredient].label} slice ${slice + 1}`}
-          base={[SLICE_X[slice], 330]} active={null} enabled className="kitchen-slice" pressed={pickedSlice?.slice === slice}
-          onToggle={() => pickSlice(item)} onDropTarget={target => { if (target?.closest('.kitchen-plate')) plateSlice(item) }}>
+          base={[SLICE_X[slice], BOARD_FOOD_Y]} active={null} enabled className="kitchen-slice" pressed={pickedFood?.slice === slice}
+          onToggle={() => pickBoardFood(item)} onDropTarget={target => { if (target?.closest('.kitchen-plate')) plateSlice(item) }}>
           <SliceArt ingredient={board.ingredient} />
         </ShelfItem>
       })}
       {chopBeat > 0 && <div key={chopBeat} className="kitchen-chopping" aria-hidden="true"><KnifeArt /></div>}
     </div>
-    <ShelfItem id="kitchen-knife" label="Kitchen knife" base={[670, 281]} active={null} enabled className="kitchen-knife"
+    <ShelfItem id="kitchen-knife" label="Kitchen knife" base={[537, 346]} active={null} enabled className="kitchen-knife"
       onToggle={chop} onDropTarget={target => { if (target?.closest('[data-drop-zone="board"]')) chop() }}>
-      <KnifeArt />
+      <KnifeArt resting />
     </ShelfItem>
     {board && <button type="button" className="kitchen-clear kitchen-clear-board" aria-label="Clear cutting board" onClick={() => {
-      if (pickedSlice) setSelection(null)
+      if (pickedFood) setSelection(null)
       onPrepare({ type: 'clear-board' })
       setChopBeat(0)
-      setNotice('')
     }}><Icon name="reset" size={17} /></button>}
-    <button type="button" className="kitchen-plate" data-drop-zone="plate"
-      onPointerDown={event => {
-        if (!event.isPrimary) return
-        handledPlateTap.current = false
-        if (event.pointerType === 'touch') plateTouch.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
-      }}
-      onPointerUp={event => {
-        const touch = plateTouch.current
-        if (touch?.id !== event.pointerId) return
-        plateTouch.current = null
-        if (Math.hypot(event.clientX - touch.x, event.clientY - touch.y) >= 6
-          || !event.currentTarget.contains(document.elementFromPoint(event.clientX, event.clientY))) return
-        // A tap right after dropping a slice may arrive without a browser-generated click.
-        handledPlateTap.current = true
-        tapPlate()
-      }}
-      onPointerCancel={event => { if (plateTouch.current?.id === event.pointerId) plateTouch.current = null }}
-      onClick={event => {
-        if (event.detail === 0 || !handledPlateTap.current) tapPlate()
-        handledPlateTap.current = false
-      }}
-      aria-label={pickedSlice ? `Add ${INGREDIENTS[pickedSlice.ingredient].label} slice to the plate` : plateReady ? 'Finish plate' : 'Snack plate'}>
-      <PlateArt ingredients={kitchen.plate} />
-      {plateReady && !selected && !pickedSlice && <span>Finish · {kitchen.plate.length}/{MAX_INGREDIENTS}</span>}
+    <button type="button" className="kitchen-plate" data-drop-zone="plate" {...plateTap}
+      aria-label={pickedFood ? pickedFood.slice === null ? `Add whole ${INGREDIENTS[pickedFood.ingredient].label} to the plate`
+        : `Add ${INGREDIENTS[pickedFood.ingredient].label} slice to the plate`
+        : selected && canPlate(selected) ? `Add whole ${INGREDIENTS[selected].label} to the plate` : plateReady ? 'Finish plate' : 'Snack plate'}>
+      <PlateArt ingredients={kitchen.plate} whole={kitchen.plateWhole} />
+      {plateReady && !selected && !pickedFood && <span className="plate-ready-symbol"><Icon name="check" size={15} /></span>}
     </button>
     <BlenderControl ingredients={kitchen.blender} drink={drink} pouring={pour?.drink ?? null} selected={selected && !bakingOnly(selected) ? selected : null} cupSelected={selection === 'cup'}
-      onAdd={addToBlender} onPour={pourDrink} onBlendRunning={onBlendRunning} onBlend={mix} onHint={setNotice} />
+      onAdd={addToBlender} onPour={pourDrink} onBlendRunning={onBlendRunning} onBlend={mix => onPrepare({ type: 'blend', mix })} />
     {kitchen.ready.map(({ id, snack, position }) => {
       const filling = pour?.id === id
       const name = servingName(snack).toLowerCase()
       return <ShelfItem key={id} id={`serving-${id}`} label={filling ? 'Cup filling' : snack.kind === 'drink' ? `Cup of ${name}` : snack.kind === 'baked' ? servingName(snack) + ' to serve' : 'Finished snack plate'}
         className={`kitchen-serving ${snack.kind === 'drink' ? 'kitchen-cup' : 'kitchen-food'}${filling ? ' kitchen-filling' : ''}`}
         base={[position.x, position.y]} active={active} enabled={!filling}
-        onToggle={() => { if (active) onServe(id, active); else setNotice('Bring a friend here to share it.') }}
+        onToggle={() => { if (active) onServe(id, active) }}
         onDrop={(position, recipient) => {
           if (recipient) onServe(id, recipient)
           else onPrepare({ type: 'move-serving', id, position: {
@@ -387,10 +339,10 @@ export function KitchenItems({ active, kitchen, onPrepare, onServe, onBlendRunni
             y: Math.max(72, Math.min(515, position.y)),
           } })
         }}>
-        {snack.kind === 'drink' ? <DrinkArt drink={snack} /> : snack.kind === 'baked' ? <BakedArt recipe={snack.recipe} /> : <PlateArt ingredients={snack.ingredients} />}
+        {snack.kind === 'drink' ? <DrinkArt drink={snack} /> : snack.kind === 'baked' ? <BakedArt recipe={snack.recipe} ingredients={snack.ingredients} /> : <PlateArt ingredients={snack.ingredients} whole={snack.whole} />}
       </ShelfItem>
     })}
-    <ShelfItem id="empty-cup" label="Empty cup" className="kitchen-empty-cup" base={[1023, 310]} active={null} enabled
+    <ShelfItem id="empty-cup" label="Empty cup" className="kitchen-empty-cup" base={[812, 406]} active={null} enabled
       pressed={selection === 'cup'} onToggle={() => pick('cup')} onDropTarget={target => { if (target?.closest('.kitchen-blender')) pourDrink() }}>
       <EmptyCupArt />
     </ShelfItem>

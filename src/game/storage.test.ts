@@ -7,7 +7,7 @@ import { brushNail } from './nails'
 import type { Scene } from './photoBooth'
 import { freshHome, homeReducer, residentsInRoom, ROOMS } from './home'
 import type { RoomId } from './home'
-import { EMPTY_KITCHEN, INGREDIENTS, bakingOnly, recipeIngredients } from './kitchen'
+import { BAKE_RECIPES, EMPTY_KITCHEN, INGREDIENTS, bakingOnly, frozenFruit } from './kitchen'
 import type { Ingredient } from './kitchen'
 
 function memoryStorage(): StoragePort {
@@ -26,7 +26,7 @@ describe('local persistence', () => {
   it('keeps unfinished plates and blended drinks across reload with their original ingredients', () => {
     const storage = memoryStorage()
     const data = freshSave()
-    data.home.kitchen = { plate: ['carrot', 'carrot'], board: { ingredient: 'carrot', slices: [2] }, blender: ['orange', 'orange', 'water'], blend: { mix: .55 },
+    data.home.kitchen = { plate: ['carrot', 'carrot'], plateWhole: [0], board: { ingredient: 'carrot', slices: [2] }, blender: ['orange', 'orange', 'water'], blend: { mix: .55 },
       ready: [{ id: 1, snack: { kind: 'drink', ingredients: ['blueberries', 'oats'], mix: .3 }, position: { x: 940, y: 321 } }], nextId: 2 }
     expect(saveGame(storage, data)).toBeNull()
     expect(loadGame(storage)).toEqual({ data, error: null })
@@ -34,7 +34,7 @@ describe('local persistence', () => {
   it('retains a version 12 batch that used more than ten distinct ingredients', () => {
     const storage = memoryStorage()
     const old = freshSave()
-    const blender = (Object.keys(INGREDIENTS) as Ingredient[]).filter(ingredient => !bakingOnly(ingredient))
+    const blender = (Object.keys(INGREDIENTS) as Ingredient[]).filter(ingredient => !bakingOnly(ingredient) && !frozenFruit(ingredient))
     old.home.kitchen = { plate: ['carrot'], blender, blend: { mix: .6 }, ready: [], nextId: 1 }
     storage.setItem(STORAGE_KEY, JSON.stringify({ ...old, version: 12 }))
     expect(loadGame(storage)).toEqual({ data: old, error: null })
@@ -44,10 +44,22 @@ describe('local persistence', () => {
     const data = freshSave()
     data.home.fireplaceOn = false
     data.home.kitchen = { ...EMPTY_KITCHEN, nextId: 2,
-      baking: { recipe: 'cookies', ingredients: recipeIngredients('cookies'), phase: 'baking', endsAt: 450000 },
-      ready: [{ id: 1, snack: { kind: 'baked', recipe: 'bread', ingredients: recipeIngredients('bread') }, position: { x: 420, y: 350 } }] }
+      baking: { recipe: 'cookies', ingredients: [...BAKE_RECIPES.cookies.base, 'carrot'], phase: 'panned' },
+      ready: [{ id: 1, snack: { kind: 'baked', recipe: 'bread', ingredients: [...BAKE_RECIPES.bread.base, 'banana'] }, position: { x: 420, y: 350 } }] }
     expect(saveGame(storage, data)).toBeNull()
     expect(loadGame(storage)).toEqual({ data, error: null })
+  })
+  it('carries an older recipe already in the oven through the baking update', () => {
+    const storage = memoryStorage()
+    const data = freshSave()
+    const ingredients = ['flour', 'egg', 'sugar', 'strawberry']
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...data, version: 15, home: { ...data.home,
+      kitchen: { ...EMPTY_KITCHEN, baking: { recipe: 'cake', phase: 'baking', ingredients, endsAt: 450000 } },
+    } }))
+    const loaded = loadGame(storage)
+    expect(loaded.error).toBeNull()
+    expect(loaded.data.home.kitchen?.baking).toEqual({ recipe: 'cake', phase: 'baking', endsAt: 450000,
+      ingredients: [...ingredients, 'milk', 'butter'] })
   })
   it('keeps the version 10 drink in the blender and preserves the in-progress plate', () => {
     const storage = memoryStorage()
@@ -75,6 +87,16 @@ describe('local persistence', () => {
     expect(freshSave().sound).toBe(true)
     for (const room of ROOMS) expect(residentsInRoom(freshSave().locations, room)).toEqual(['mochi'])
     expect(freshSave().home).toMatchObject(freshHome())
+  })
+  it('moves the former kitchen starting spot beside the fridge and keeps the player’s other placements', () => {
+    const storage = memoryStorage()
+    const data = freshSave()
+    data.home.mochiPositions = { kitchen: { x: .55, y: 1 }, bedroom: { x: .15, y: .45 } }
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...data, version: 14 }))
+    expect(loadGame(storage).data.home.mochiPositions).toEqual({ ...freshSave().home.mochiPositions, bedroom: { x: .15, y: .45 } })
+    data.home.mochiPositions.kitchen = { x: .6, y: .8 }
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...data, version: 14 }))
+    expect(loadGame(storage).data.home.mochiPositions).toEqual(data.home.mochiPositions)
   })
   it('migrates existing saves to the active friend and safely repairs invalid household IDs', () => {
     const storage = memoryStorage()

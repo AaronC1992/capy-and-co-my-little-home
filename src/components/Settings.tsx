@@ -16,17 +16,14 @@ export function Settings({ graphics, pwa }: { graphics: ReturnType<typeof useGra
         <option value="high">High (default)</option>
       </select>
       <p role="status">Using {graphics.quality} graphics at up to {graphics.fps} FPS.</p>
-      <p>The game starts on High. Auto picks a quality from your device's processor, memory and data-saving hints. If play feels slow or your device gets warm, choose Auto, Medium or Low. All hairstyles and tools work at every quality.</p>
       <label className="check-setting"><input type="checkbox" checked={graphics.settings.limitFps || graphics.quality === 'low'} disabled={graphics.quality === 'low'} onChange={(event) => graphics.update({ ...graphics.settings, limitFps: event.target.checked })} />30 FPS mode (save power)</label>
-      <p>Low reduces bubbles, glitter animation, reflections and shadows, and always uses 30 FPS. Medium keeps some effects; High has all the details. Rendering pauses when the studio is offscreen or covered by a dialog.</p>
       {graphics.error && <p className="inline-error" role="alert">{graphics.error}</p>}
     </section>
     <section>
       <h3>Install &amp; play offline</h3>
       <p role="status">{pwa.status}</p>
       {pwa.canInstall && <button className="primary-button" onClick={() => void pwa.install()}>Install game</button>}
-      <p>{pwa.installed ? 'The game is installed.' : 'On iPhone or iPad, open in Safari, tap Share, then Add to Home Screen. On Android or desktop, use Install game or your browser menu when offered.'}</p>
-      <p>Visit online once and wait for “Ready to play offline” before disconnecting. Clearing browser data removes the offline download and saved looks. Download favorite pictures to keep them.</p>
+      {pwa.installed && <p>The game is installed.</p>}
       {pwa.error && <p className="inline-error" role="alert">{pwa.error}</p>}
     </section>
   </div>

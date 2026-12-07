@@ -22,6 +22,7 @@ import { useHairMotion } from './useHairMotion'
 import { cutHairStroke, HairGrowth } from '../game/hairEditing'
 import { HairBlower } from '../game/hairBlower'
 import { HairComb } from '../game/hairComb'
+import { brushDownLocks } from '../game/hairDroop'
 import { HairCrimper, HairCurler } from '../game/hairCurl'
 import { HairSprayer, sprayJetAt, wholeHeadRinse } from '../game/hairSprayer'
 import type { SprayJet } from '../game/hairSprayer'
@@ -33,6 +34,7 @@ import { BodyTouch, isFaceSpot, isReaction, REACTION_TIMES, reactionFor, spotAt 
 import type { BodySpot, Reaction } from '../game/reactions'
 import type { GraphicsQuality } from '../game/performance'
 import { useInView } from './usePerformance'
+import { touchHairRadius } from '../game/shelfHair'
 
 interface Props {
   look: Look
@@ -62,8 +64,8 @@ interface Props {
 }
 
 export const TOOL_HINTS: Record<HandTool, string> = {
-  brush: 'Brush right where you touch! Hair stays where you leave it.',
-  comb: 'Trace a path with the comb! The hair lies along your line.',
+  brush: 'Swipe over the hair to brush it. Brush down smooths the whole head.',
+  comb: 'Swipe over the hair to comb it. Comb down smooths the whole head.',
   snip: 'Drag to cut right where your finger goes. Cut down to the scalp to go bald!',
   grow: 'Hold to grow! Slide to another patch of hair, even bare scalp.',
   curl: 'Hold your finger on the hair. The longer you hold, the curlier it gets!',
@@ -92,6 +94,7 @@ interface HairGesture {
   id: number
   tool: HandTool
   last: Point
+  touchRadius?: number
   touched: Set<number>
   started: boolean
   look: Look
@@ -118,7 +121,7 @@ const CLIP_SLIDE = 6
 // Fingers aren't precise: dropping this close to the trash can still counts as dropping in it.
 const TRASH_REACH = 14
 
-const REACTION_SOUNDS: Record<Reaction, Sound> = { 'poked-left': 'poke', 'poked-right': 'poke', sneeze: 'sneeze', boop: 'boing', ticklish: 'giggle' }
+const REACTION_SOUNDS: Record<Reaction, Sound> = { 'poked-left': 'poke-left', 'poked-right': 'poke-right', sneeze: 'sneeze', boop: 'boing', ticklish: 'giggle' }
 
 // A finger on the capybara that might turn out to be a poke or a tickle. `busy` means the press already put on or
 // picked up a clip, or moved something being worn, so lifting it isn't a poke.
@@ -136,6 +139,7 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
   const inView = useInView(panelRef)
   const rendering = active && inView
   const svgRef = useRef<SVGSVGElement>(null)
+  const hairTouchRing = useRef<SVGCircleElement>(null)
   const trashRef = useRef<HTMLDivElement>(null)
   const gesture = useRef<HairGesture | null>(null)
   const carried = useRef<Carried | null>(null)
@@ -156,6 +160,7 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
   const removeBubble = useCallback((id: number) => setBubbles(items => items.filter(item => item.id !== id)), [])
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const friend = CHARACTERS.find((c) => c.id === look.character)!
+  const smoothing = stylingHair && (tool === 'brush' || tool === 'comb')
   const full = look.clips.length >= MAX_CLIPS
   const clipName = clip ? CLIP_LABELS[clip].toLowerCase() : null
   const wearing = `Drag anything ${friend.name} is wearing to move it, or drop it in the trash can to take it off.`
@@ -175,6 +180,7 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
     current?.blower?.stop()
     current?.sprayer?.stop()
     gesture.current = null
+    hairTouchRing.current?.setAttribute('visibility', 'hidden')
     if (current && svgRef.current?.hasPointerCapture(current.id)) svgRef.current.releasePointerCapture(current.id)
     const held = carried.current
     carried.current = null
@@ -204,10 +210,10 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
     return current && performance.now() < current.until ? current.reaction : null
   }
 
-  // Hair tools pass themselves; clips and clothes just pop.
+  // Hair tools pass themselves. Clips and clothes share the dress-up sound.
   function reactToStyling(using: HandTool | null = null) {
     if (!reactionPlaying()) feel(using ? TOOL_MOODS[using] : 'happy')
-    onStyle(using ?? 'pop')
+    onStyle(using ?? 'dress-up')
   }
 
   // A sneeze plays out before the next one, and a tickle carries on while the rubbing does; anything else starts over.
@@ -232,7 +238,7 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
   // A soaked capybara shakes the water off once the spraying stops.
   function shakeOff() {
     feel('shake', 900)
-    onStyle('wash')
+    onStyle('shake')
   }
 
   function pointFromEvent(event: { clientX: number; clientY: number }): Point | null {
@@ -333,7 +339,7 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
   // The comb takes hold of the hair it touches and lays it along the line the finger draws. Nothing is
   // saved until the finger lifts.
   function combHair(current: HairGesture, comb: HairComb, point: Point) {
-    const taken = comb.move(look, point, motion.current.offsets())
+    const taken = comb.move(look, point, motion.current.offsets(), current.touchRadius)
     const curly = taken.filter((index) => isTextured(look.hair[index]))
     if (curly.length) {
       // Combing smooths curls and crimps out at once.
@@ -398,6 +404,10 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
   function stroke(point: Point) {
     const current = gesture.current
     if (!current) return
+    if (current.touchRadius && hairTouchRing.current) {
+      hairTouchRing.current.setAttribute('cx', String(point.x))
+      hairTouchRing.current.setAttribute('cy', String(point.y))
+    }
     if (current.tool === 'snip') {
       changeLengths(current, cutHairStroke(current.look, current.last, point))
       current.last = point
@@ -452,7 +462,7 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
       setSpray(sprayJetAt(point, color))
       return
     }
-    const hits = current.tool === 'brush' ? motion.current.drag(look, current.last, point) : hitHairStroke(look, current.last, point, motion.current.offsets())
+    const hits = current.tool === 'brush' ? motion.current.drag(look, current.last, point, current.touchRadius) : hitHairStroke(look, current.last, point, motion.current.offsets())
     const fresh = hits.filter((index) => !current.touched.has(index))
     if (fresh.length) {
       if (current.tool === 'soap' && !current.started) releaseBubbles(point)
@@ -579,10 +589,18 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
       return
     }
     if (!stylingHair || !tool) return
+    const matrix = event.currentTarget.getScreenCTM()
+    const radius = event.pointerType === 'touch' && matrix && (tool === 'brush' || tool === 'comb')
+      ? touchHairRadius(tool, Math.hypot(matrix.a, matrix.b)) : undefined
+    if (radius && hairTouchRing.current) {
+      hairTouchRing.current.setAttribute('r', String(radius))
+      hairTouchRing.current.setAttribute('visibility', 'visible')
+    }
     gesture.current = {
       id: event.pointerId,
       tool,
       last: point,
+      touchRadius: radius,
       touched: new Set(),
       started: false,
       look,
@@ -603,6 +621,7 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
 
   function finish() {
     moves.current = []
+    hairTouchRing.current?.setAttribute('visibility', 'hidden')
     const current = gesture.current
     if (!current) return
     const swept = current.blower?.settled() ?? []
@@ -667,7 +686,8 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
       shakeOff()
       return
     }
-    dispatch(wholeHeadStyle(using, color))
+    if (using === 'brush' || using === 'comb') dispatch({ type: 'pose', locks: brushDownLocks(look), checkpoint: true })
+    else dispatch(wholeHeadStyle(using, color))
     reactToStyling(using)
   }
 
@@ -766,11 +786,15 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
           else if (stylingHair && tool) styleAll(tool)
           else react('belly', false)
         }}
-      />)}
+      >{smoothing && <>
+        <rect className="hair-touch-pad" x="55" y="9" width="390" height="285" rx="95" fill="transparent" pointerEvents="none" aria-hidden="true" />
+        <circle ref={hairTouchRing} className="hair-touch-ring" visibility="hidden" pointerEvents="none" aria-hidden="true" />
+      </>}</Capybara>)}
       {bubbles.map(bubble => <SoapBubble key={bubble.id} bubble={bubble} onGone={removeBubble} onPop={() => onStyle('pop')} />)}
     </RoomView>
     {((stylingHair && tool) || decorating) && <div className="studio-tray">
-      {stylingHair && tool && <button className="tray-button" onClick={() => styleAll(tool)}><Icon name={tool} size={17} /> Do all the hair</button>}
+      {stylingHair && tool && <button className="tray-button" onClick={() => styleAll(tool)}><Icon name={tool} size={17} />
+        {tool === 'brush' ? 'Brush down' : tool === 'comb' ? 'Comb down' : 'Do all the hair'}</button>}
       {decorating && (lifted
         ? <div ref={trashRef} className={`tray-button trash-can${binning ? ' over' : ''}`} data-testid="trash-can">
           <Icon name="trash" size={17} />{binning ? 'Release to remove' : 'Drop here to remove'}

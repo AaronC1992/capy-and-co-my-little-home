@@ -48,13 +48,13 @@ export class MakeupStroke {
   }
 
   // The spot of the face the tool is on, if there is anything left to do there.
-  aim(at: Point, look: Look): MakeupAim | null {
+  aim(at: Point, look: Look, extraReach = 0): MakeupAim | null {
     let best: MakeupAim | null = null
     for (const slot of SLOTS) {
       if (!needsWork(this.job, slot, look)) continue
       for (const zone of FACE_ZONES[slot]) {
         const distance = Math.hypot(at.x - zone.x, at.y - zone.y)
-        if (distance <= zone.reach && (!best || distance < best.distance)) best = { slot, distance }
+        if (distance <= zone.reach + extraReach && (!best || distance < best.distance)) best = { slot, distance }
       }
     }
     return best

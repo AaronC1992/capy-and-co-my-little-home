@@ -86,7 +86,7 @@ interface Grip {
   pose?: number[]
 }
 
-function takeHold(saved: Strand, index: number, shown: HairShape | undefined, from: Point, to: Point, travelled: number): Grip | undefined {
+function takeHold(saved: Strand, index: number, shown: HairShape | undefined, from: Point, to: Point, travelled: number, radius: number): Grip | undefined {
   // Shaved scalp has no hair to hold.
   if (isBald(saved.length)) return undefined
   const points = strandPoints(saved, index, shown)
@@ -102,7 +102,7 @@ function takeHold(saved: Strand, index: number, shown: HairShape | undefined, fr
       along = Math.hypot(closest.x - from.x, closest.y - from.y)
     }
   }
-  if (nearest > COMB_RADIUS) return undefined
+  if (nearest > radius) return undefined
   // Always leave at least one segment to lay down, even when the tip is what was touched.
   const anchor = Math.min(touched, HAIR_POINTS - 1)
   const natural = strandPoints({ ...saved, shape: undefined }, index)
@@ -164,12 +164,12 @@ export class HairComb {
 
   // Moves the comb to `point`. `shown` is the hair as the studio is drawing it right now. Returns the
   // strands the comb has just taken hold of.
-  move(look: Look, point: Point, shown: HairOffsets): number[] {
+  move(look: Look, point: Point, shown: HairOffsets, radius = COMB_RADIUS): number[] {
     const taken: number[] = []
     const travelled = this.trace.length
     look.hair.forEach((strand, index) => {
       if (this.grips.has(index)) return
-      const grip = takeHold(strand, index, shown[index], this.finger, point, travelled)
+      const grip = takeHold(strand, index, shown[index], this.finger, point, travelled, radius)
       if (!grip) return
       this.grips.set(index, grip)
       taken.push(index)

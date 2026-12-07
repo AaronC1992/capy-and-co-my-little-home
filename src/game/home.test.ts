@@ -2,10 +2,33 @@ import { describe, expect, it } from 'vitest'
 import { freshHome, homeReducer, isHomeState, plushieHeldBy, releasePlushies, roomPosition, SNACKS } from './home'
 import { DANCES, danceAssignments } from './dances'
 import { CHARACTERS } from './model'
-import { BAKE_RECIPES, BAKE_TIME, BLEND_TIME, EMPTY_KITCHEN, MAX_INGREDIENTS, MAX_READY_SERVINGS, POUR_SPOT, blendProgress, blenderDrink, drinkBandColors, drinkColor, isKitchenState, prepareKitchen, recipeIngredients, servingName } from './kitchen'
+import { BAKE_RECIPES, BAKE_TIME, BLEND_TIME, EMPTY_KITCHEN, MAX_INGREDIENTS, MAX_READY_SERVINGS, POUR_SPOT, blendProgress, blenderDrink, drinkBandColors, drinkColor, isKitchenState, isSmoothie, prepareKitchen, servingName } from './kitchen'
 import type { Recipe } from './kitchen'
 
 describe('household rooms and activities', () => {
+  it('serves a mixed plate of whole foods and slices and clears that plate’s cut state', () => {
+    const first = prepareKitchen({ ...EMPTY_KITCHEN, plate: ['carrot'] }, { type: 'plate-whole', ingredient: 'apple' })
+    expect(first.plateWhole).toEqual([1])
+    expect(prepareKitchen(first, { type: 'plate-whole', ingredient: 'egg' })).toBe(first)
+    expect(prepareKitchen(first, { type: 'plate-whole', ingredient: 'milk' })).toBe(first)
+    const finished = prepareKitchen(first, { type: 'finish-plate' })
+    expect(finished.plate).toEqual([])
+    expect(finished.plateWhole).toBeUndefined()
+    expect(finished.ready[0].snack).toEqual({ kind: 'plate', ingredients: ['carrot', 'apple'], whole: [1] })
+    expect(isKitchenState(finished)).toBe(true)
+    expect(isKitchenState({ ...first, plateWhole: [2] })).toBe(false)
+    const loaded = prepareKitchen(EMPTY_KITCHEN, { type: 'load-board', ingredient: 'apple' })
+    const whole = prepareKitchen(loaded, { type: 'plate-whole', ingredient: 'apple', fromBoard: true })
+    expect(whole.board).toBeUndefined()
+    expect(whole.plateWhole).toEqual([0])
+  })
+
+  it('uses frozen fruit to chill smoothies and still mixes its color into the drink', () => {
+    const drink = { kind: 'drink', ingredients: ['frozen-mango', 'frozen-blueberries'], mix: 1 } as const
+    expect(isSmoothie(drink)).toBe(true)
+    expect(servingName(drink)).toBe('Smoothie')
+    expect(drinkColor(drink.ingredients)).toBe('rgb(163, 145, 150)')
+  })
   it('lets anyone switch the fireplace and keeps its setting on room changes', () => {
     const house = freshHome()
     const out = homeReducer(house, { type: 'fireplace' }, null)
@@ -17,15 +40,22 @@ describe('household rooms and activities', () => {
     expect(homeReducer(back, { type: 'fireplace' }, null).fireplaceOn).toBe(true)
   })
 
-  it.each(Object.keys(BAKE_RECIPES) as Recipe[])('bakes %s from its pictured ingredients and collects one serving', recipe => {
+  it.each(Object.keys(BAKE_RECIPES) as Recipe[])('pours the base and chosen toppings into the %s pan before baking', recipe => {
     const start = { type: 'start-baking', now: 4000 } as const
-    const ingredients = recipeIngredients(recipe)
-    let kitchen = prepareKitchen(EMPTY_KITCHEN, { type: 'choose-recipe', recipe })
+    const pour = { type: 'pour-batter', recipe } as const
+    const ingredients = [...BAKE_RECIPES[recipe].base, 'apple', 'carrot'] as const
+    let kitchen = EMPTY_KITCHEN
     expect(prepareKitchen(kitchen, start)).toBe(kitchen)
+    expect(prepareKitchen(kitchen, pour)).toBe(kitchen)
     expect(prepareKitchen(kitchen, { type: 'add-baking', ingredient: 'water' })).toBe(kitchen)
     expect(prepareKitchen(kitchen, { type: 'add', station: 'blender', ingredient: 'flour' })).toBe(kitchen)
     for (const ingredient of ingredients) kitchen = prepareKitchen(kitchen, { type: 'add-baking', ingredient })
     expect(prepareKitchen(kitchen, { type: 'add-baking', ingredient: ingredients[0] })).toBe(kitchen)
+    expect(prepareKitchen(kitchen, start)).toBe(kitchen)
+    kitchen = prepareKitchen(kitchen, pour)
+    expect(kitchen.baking).toEqual({ recipe, phase: 'panned', ingredients })
+    expect(prepareKitchen(kitchen, { type: 'add-baking', ingredient: 'chocolate' })).toBe(kitchen)
+    expect(isKitchenState(kitchen)).toBe(true)
     kitchen = prepareKitchen(kitchen, start)
     expect(kitchen.baking).toEqual({ recipe, phase: 'baking', ingredients, endsAt: start.now + BAKE_TIME })
     expect(prepareKitchen(kitchen, { type: 'collect-baking' })).toBe(kitchen)
@@ -33,10 +63,34 @@ describe('household rooms and activities', () => {
     const house = homeReducer({ ...freshHome(), kitchen }, { type: 'prepare', action: { type: 'finish-baking', now: start.now + BAKE_TIME } }, null)
     expect(house.kitchen?.baking?.phase).toBe('ready')
     const plated = prepareKitchen(house.kitchen!, { type: 'collect-baking' })
-    expect(plated.baking).toEqual({ recipe, phase: 'prep', ingredients: [] })
+    expect(plated.baking).toBeUndefined()
+    expect(plated.panSoil).toEqual({ [recipe]: 'dirty' })
     expect(plated.ready[0].snack).toEqual({ kind: 'baked', recipe, ingredients })
+    expect(servingName(plated.ready[0].snack)).toBe(`Apple and carrot ${BAKE_RECIPES[recipe].label.toLowerCase()}`)
     expect(prepareKitchen(plated, { type: 'collect-baking' })).toBe(plated)
     expect(isKitchenState(plated)).toBe(true)
+  })
+  it('lets a dirty pan bake again and washes only the pan that was soaped and rinsed', () => {
+    const recipe = 'cake'
+    const kitchen = { ...EMPTY_KITCHEN, panSoil: { [recipe]: 'dirty', muffins: 'dirty' } } as const
+    const rinse = { type: 'rinse-pan', recipe } as const
+    const scrub = { type: 'scrub-pan', recipe } as const
+    expect(prepareKitchen(kitchen, rinse)).toBe(kitchen)
+
+    const batter = { ...kitchen, baking: { phase: 'prep', ingredients: [...BAKE_RECIPES[recipe].base] } } as const
+    const panned = prepareKitchen(batter, { type: 'pour-batter', recipe })
+    expect(panned.baking?.phase).toBe('panned')
+    expect(prepareKitchen(panned, scrub)).toBe(panned)
+    expect(prepareKitchen(panned, { type: 'start-baking', now: 1000 }).baking?.phase).toBe('baking')
+    expect(prepareKitchen(panned, { type: 'clear-baking' }).panSoil?.cake).toBe('dirty')
+
+    const soapy = prepareKitchen(kitchen, scrub)
+    expect(soapy.panSoil).toEqual({ cake: 'soapy', muffins: 'dirty' })
+    expect(prepareKitchen(soapy, scrub)).toBe(soapy)
+    expect(isKitchenState(JSON.parse(JSON.stringify(soapy)))).toBe(true)
+    expect(prepareKitchen(soapy, rinse).panSoil).toEqual({ muffins: 'dirty' })
+    expect(isKitchenState({ ...kitchen, panSoil: { cake: 'clean' } })).toBe(false)
+    expect(isKitchenState(EMPTY_KITCHEN)).toBe(true)
   })
   it('can plate one slice and consumes only the chosen dish when serving', () => {
     let home = homeReducer(freshHome(), { type: 'room', room: 'kitchen' }, null)

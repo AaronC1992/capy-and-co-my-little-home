@@ -4,7 +4,8 @@ import type { RoomCue, RoomLoop, RoomSound } from './roomSounds'
 
 // Every tool has its own little sound; the rest are for dressing up, taking pictures, the capybara being poked
 // or tickled, and everything else.
-export type Sound = Tool | 'pop' | 'shutter' | 'chime' | 'poke' | 'sneeze' | 'boing' | 'giggle' | 'munch' | 'sip'
+export type Sound = Tool | 'pop' | 'shutter' | 'chime' | 'poke-left' | 'poke-right' | 'sneeze' | 'boing' | 'giggle' | 'shake' | 'dress-up' | 'munch' | 'sip'
+const SALON_SAMPLES = import.meta.glob<string>('../assets/salon/*.mp3', { eager: true, query: '?url&no-inline', import: 'default' })
 
 // A song for the living-room radio: where its file is, and the gain that brings it to the radio's level.
 export interface RadioSong {
@@ -27,23 +28,26 @@ export function pickSong(count: number, previous: number | null, random: () => n
 
 // The shortest gap between two of the same sound, in seconds, so a held or dragged tool hums along instead of buzzing.
 export const SOUND_GAPS: Record<Sound, number> = {
-  brush: 0.12,
-  comb: 0.1,
+  brush: 0.22,
+  comb: 0.23,
   snip: 0.14,
-  grow: 0.22,
-  curl: 0.3,
-  crimp: 0.26,
-  soap: 0.16,
+  grow: 0.29,
+  curl: 0.37,
+  crimp: 0.36,
+  soap: 0.26,
   wash: 0.3,
   blower: 0.36,
-  color: 0.22,
+  color: 0.24,
   pop: 0.06,
   shutter: 0.3,
   chime: 0.09,
-  poke: 0.12,
-  sneeze: 0.9,
-  boing: 0.15,
-  giggle: 0.3,
+  'poke-left': 0.48,
+  'poke-right': 0.48,
+  sneeze: 1.15,
+  boing: 0.38,
+  giggle: 0.9,
+  shake: 0.67,
+  'dress-up': 0.1,
   munch: 0.18,
   sip: 0.18,
 }
@@ -99,8 +103,15 @@ export class SalonAudio {
     const last = this.heard.get(sound)
     if (last !== undefined && now - last < SOUND_GAPS[sound]) return
     this.heard.set(sound, now)
+    const url = SALON_SAMPLES[`../assets/salon/${sound}.mp3`]
+    const turn = this.roomTurn
+    const buffer = url ? await this.loadRoomSound(context, url).catch(() => null) : null
+    if (this.context !== context || this.roomTurn !== turn || this.heard.get(sound) !== now) return
+    const start = context.currentTime
+    this.heard.set(sound, start)
     this.step += 1
-    this.voice(context, sound, now)
+    if (buffer) this.playSample(context, buffer, .8)
+    else this.voice(context, sound, start)
   }
 
   // Starts sound inside a tap or key press, since phones only let the radio be heard after one.
@@ -146,6 +157,10 @@ export class SalonAudio {
     const { url, gain: level } = ROOM_CUES[cue]
     const buffer = await this.loadRoomSound(context, url)
     if (this.context !== context || turn !== this.roomTurn) return
+    this.playSample(context, buffer, level)
+  }
+
+  private playSample(context: AudioContext, buffer: AudioBuffer, level: number) {
     const source = context.createBufferSource()
     const gain = context.createGain()
     gain.gain.value = level
@@ -153,7 +168,7 @@ export class SalonAudio {
     source.connect(gain).connect(context.destination)
     this.roomShots.add(source)
     source.onended = () => { this.roomShots.delete(source); source.disconnect(); gain.disconnect() }
-    source.start()
+    source.start(context.currentTime)
   }
 
   async startRoomLoop(loop: RoomLoop) {
@@ -306,6 +321,9 @@ export class SalonAudio {
       case 'wash':
         rush({ filter: 'highpass', pitch: [2600, 3200], q: 0.5, length: 0.34, volume: 0.05 })
         break
+      case 'shake':
+        rush({ filter: 'bandpass', pitch: [680, 2400, 800], q: 0.65, length: 0.32, volume: 0.075 })
+        break
       case 'blower':
         rush({ filter: 'lowpass', pitch: [350, 1300, 600], q: 1.5, length: 0.42, volume: 0.1 })
         break
@@ -317,6 +335,9 @@ export class SalonAudio {
       case 'pop':
         note({ pitch: [360, 980], length: 0.08, volume: 0.08 })
         break
+      case 'dress-up':
+        note({ pitch: [480, 1100, 1400], length: 0.12, volume: 0.06 })
+        break
       case 'shutter':
         rush({ filter: 'highpass', pitch: [2000], length: 0.03, volume: 0.16 })
         rush({ at: 0.09, filter: 'bandpass', pitch: [1500], length: 0.05, volume: 0.12 })
@@ -326,8 +347,9 @@ export class SalonAudio {
       case 'chime':
         note({ pitch: [520, 780], length: 0.16, volume: 0.055 })
         break
-      case 'poke':
-        note({ type: 'triangle', pitch: [880, 440], length: 0.12, volume: 0.07 })
+      case 'poke-left':
+      case 'poke-right':
+        note({ type: 'triangle', pitch: sound === 'poke-left' ? [880, 440] : [780, 390], length: 0.12, volume: 0.07 })
         note({ at: 0.1, pitch: [660, 990], length: 0.1, volume: 0.04 })
         break
       case 'sneeze':

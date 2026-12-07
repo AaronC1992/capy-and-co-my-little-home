@@ -96,7 +96,7 @@ export class HairMotion {
 
   // Moves the fingertip from `from` to `to`. Only hair under the fingertip bends, and only the part
   // of each strand around the touch point follows. Returns every strand the fingertip is touching.
-  drag(look: Look, from: Point, to: Point): number[] {
+  drag(look: Look, from: Point, to: Point, radius?: number): number[] {
     const delta = { x: to.x - from.x, y: to.y - from.y }
     const moving = delta.x !== 0 || delta.y !== 0
     const touched: number[] = []
@@ -105,7 +105,7 @@ export class HairMotion {
       if (isBald(saved.length)) return
       const strand = this.strands[index]
       const points = strandPoints(saved, index, strand.held ? strand.target : strand.position)
-      const contact = brushContact(points, from, to)
+      const contact = brushContact(points, from, to, radius)
       if (!contact) return
       touched.push(index)
       if (!moving) return

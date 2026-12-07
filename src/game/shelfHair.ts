@@ -20,6 +20,12 @@ export type ShelfEdit = { tool: 'soap'; strands: number[] } | { tool: 'curl'; ed
 export const TOOL_REACH = { soap: 24, curl: 30, crimp: 30, blower: 80, wash: SPRAY_RADIUS * 1.6, grow: 28,
   brush: BRUSH_RADIUS, comb: COMB_RADIUS, snip: CUT_REACH, color: 46 }
 
+// Hold the grab area at a useful screen size when the capybara is drawn small on a phone.
+export function touchHairRadius(tool: 'brush' | 'comb', scale: number): number {
+  const fingertip = tool === 'brush' ? 17 : 15
+  return Math.max(TOOL_REACH[tool], Math.min(64, fingertip / scale))
+}
+
 // One continuous contact with one friend. Restarting on re-entry avoids curling or soaping
 // an imaginary stroke across the locks the player lifted the tool over.
 export class ShelfHairStroke {
@@ -56,7 +62,7 @@ export class ShelfHairStroke {
     }))
   }
 
-  nearest(at: Point, look: Look) {
+  nearest(at: Point, look: Look, reach = TOOL_REACH[this.tool]) {
     // Length edits move the locks themselves; old tips must not keep a tool in contact.
     if ((this.tool === 'grow' || this.tool === 'snip') && look.hair !== this.sampledHair) {
       this.samples = look.hair.map((strand, i) => strand === this.sampledHair[i]
@@ -64,14 +70,13 @@ export class ShelfHairStroke {
           : isBald(strand.length) ? [] : strandPoints(strand, i).slice(1) })
       this.sampledHair = look.hair
     }
-    const reach = TOOL_REACH[this.tool]
     this.from = this.probe ?? at
     this.probe = at
     const swept = this.tool === 'brush' || this.tool === 'comb' || this.tool === 'snip'
     return this.spray ? this.spray.nearestHair(at, reach) : nearestHair(this.samples, at, reach, swept ? this.from : at)
   }
 
-  work(look: Look, at: Point, rest: Point, now: number, reducedMotion: boolean): ShelfEdit | null {
+  work(look: Look, at: Point, rest: Point, now: number, reducedMotion: boolean, radius?: number): ShelfEdit | null {
     const previous = this.last
     this.last = this.tool === 'grow' || this.tool === 'snip' ? at : rest
     if (this.tool === 'soap') {
@@ -100,10 +105,10 @@ export class ShelfHairStroke {
     if (this.tool === 'brush' || this.tool === 'comb') {
       this.motion ??= new HairMotion()
       let taken: number[]
-      if (this.tool === 'brush') taken = this.motion.drag(this.base, this.from ?? at, at)
+      if (this.tool === 'brush') taken = this.motion.drag(this.base, this.from ?? at, at, radius)
       else {
         this.comb ??= new HairComb(this.from ?? at)
-        taken = this.comb.move(this.base, at, this.motion.offsets())
+        taken = this.comb.move(this.base, at, this.motion.offsets(), radius)
         this.motion.comb(this.comb.poses())
       }
       this.motion.step((now - this.motionTime) / 1000, reducedMotion)

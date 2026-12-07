@@ -18,6 +18,16 @@ function holdFor(stroke: MakeupStroke, at: { x: number; y: number }, ms: number,
 }
 
 describe('makeup on a face', () => {
+  it('allows a little fingertip drift while keeping the same hold duration', () => {
+    const stroke = new MakeupStroke(lipstick, 0)
+    const near = { ...mouth, x: mouth.x + FACE_ZONES.lipstick[0].reach + 6 }
+    expect(stroke.aim(near, look)).toBeNull()
+    const aim = stroke.aim(near, look, 12)
+    expect(aim?.slot).toBe('lipstick')
+    expect(stroke.hold(aim, 50).change).toBeUndefined()
+    for (let now = 100; now < MAKEUP_TIME; now += 50) expect(stroke.hold(aim, now).change).toBeUndefined()
+    expect(stroke.hold(aim, MAKEUP_TIME).change).toEqual({ slot: 'lipstick', item: 'cherry' })
+  })
   it('needs the tool held on the right spot, not just brushed past', () => {
     const stroke = new MakeupStroke(lipstick, 0)
     expect(holdFor(stroke, mouth, MAKEUP_TIME / 2, 0)).toBeUndefined()

@@ -4,7 +4,7 @@ import { GROWTH_PER_SECOND } from './hairEditing'
 import { isBald, MIN_LENGTH } from './hairLayout'
 import { applyHairAir, applyHairCurl, applyHairLengths, applyHairSpray, createLook, createLooks, salonReducer } from './model'
 import type { Look } from './model'
-import { ShelfHairStroke } from './shelfHair'
+import { ShelfHairStroke, touchHairRadius } from './shelfHair'
 
 function moveTool(stroke: ShelfHairStroke, look: Look, at: { x: number; y: number }, now: number): Look {
   const target = stroke.nearest(at, look)
@@ -34,6 +34,20 @@ function holdGrow(look: Look, at: { x: number; y: number }, start: number, ms: n
 
 describe('working with tools carried from bathroom furniture', () => {
   const index = 12
+  it.each(['brush', 'comb'] as const)('gives the %s more reach beneath a fingertip', tool => {
+    const look = createLook('mochi')
+    look.hair = look.hair.map((strand, i) => i === index ? strand : { ...strand, length: MIN_LENGTH })
+    const right = strandPoints(look.hair[index], index).slice(1).reduce((a, b) => a.x > b.x ? a : b)
+    const start = { x: right.x + 25, y: right.y }, end = { x: right.x + 23, y: right.y + 20 }
+    const radius = touchHairRadius(tool, .35)
+    const stroke = new ShelfHairStroke(tool, look, start, 0)
+    expect(stroke.nearest(start, look)).toBeNull()
+    const first = stroke.nearest(start, look, radius)
+    expect(first).not.toBeNull()
+    stroke.work(look, start, first!.rest, 0, true, radius)
+    const next = stroke.nearest(end, look, radius)
+    expect(stroke.work(look, end, next!.rest, 30, true, radius)?.tool).toBe(tool)
+  })
   it('lathers only the patch under the soap, and does not keep reapplying a stationary rub', () => {
     const look = createLook('mochi'), at = strandPoints(look.hair[index], index)[18]
     const soap = new ShelfHairStroke('soap', look, at, 0)

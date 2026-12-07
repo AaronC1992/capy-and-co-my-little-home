@@ -85,9 +85,11 @@ export default function App() {
   const ovenEndsAt = kitchen.baking?.phase === 'baking' ? kitchen.baking.endsAt : null
   const fireplaceOn = home.fireplaceOn !== false
   const [blenderRunning, setBlenderRunning] = useState(false)
+  const [sinkRunning, setSinkRunning] = useState(false)
   const [danceSeed, setDanceSeed] = useState(newDanceSeed)
   const [hugs, setHugs] = useState<Hugs>({})
   const [servings, setServings] = useState<Servings>({})
+  const previousServings = useRef<Servings>({})
   const [sound, setSound] = useState(initial.data.sound)
   // Hands start empty: friends can be dragged until a hair tool or a clip is picked up.
   const [tool, setTool] = useState<HandTool | null>(null)
@@ -120,6 +122,7 @@ export default function App() {
   useRoomLoop(audio, 'fire', audibleRoom && home.room === 'living-room' && fireplaceOn)
   useRoomLoop(audio, 'oven', audibleRoom && home.room === 'kitchen' && ovenEndsAt !== null)
   useRoomLoop(audio, 'blender', audibleRoom && home.room === 'kitchen' && blenderRunning)
+  useRoomLoop(audio, 'kitchen-sink', audibleRoom && home.room === 'kitchen' && sinkRunning)
   const hugTimers = useRef(new Map<CharacterId, ReturnType<typeof setTimeout>>())
   const hugCount = useRef(0)
   const feedingTimers = useRef(new Map<CharacterId, ReturnType<typeof setTimeout>>())
@@ -216,7 +219,7 @@ export default function App() {
   useEffect(() => {
     if (!audibleRoom || (home.room !== 'living-room' && home.room !== 'kitchen')) return
     void audio.prepareRoomSounds(home.room === 'living-room' ? ['fire', 'fire-light', 'fire-out']
-      : ['blender', 'chop', 'food', 'eat', 'sip', 'pour', 'oven', 'oven-ready']).catch(roomSoundFailure)
+      : ['blender', 'chop', 'food', 'eat', 'sip', 'smoothie-shiver', 'pour', 'oven', 'oven-ready', 'kitchen-sink']).catch(roomSoundFailure)
     const wake = () => { void audio.wake().catch(roomSoundFailure) }
     const events = ['pointerdown', 'pointerup', 'keydown'] as const
     for (const event of events) window.addEventListener(event, wake, true)
@@ -225,6 +228,14 @@ export default function App() {
       audio.stopRoomCues()
     }
   }, [audio, audibleRoom, home.room])
+
+  useEffect(() => {
+    const previous = previousServings.current
+    previousServings.current = servings
+    if (!audibleRoom || home.room !== 'kitchen') return
+    const shivered = CHARACTERS.some(({ id }) => servings[id]?.phase === 'shiver' && servings[id] !== previous[id])
+    if (shivered) void audio.playRoomCue('smoothie-shiver').catch(roomSoundFailure)
+  }, [audio, audibleRoom, home.room, servings])
 
   useEffect(() => {
     if (ovenEndsAt === null) return
@@ -239,6 +250,7 @@ export default function App() {
   function toggleSound() {
     setAudioError(null)
     if (!sound) void audio.play().catch(soundFailure)
+    else audio.stopRoomCues()
     setSound(!sound)
   }
 
@@ -278,6 +290,7 @@ export default function App() {
 
   function changeRoom(room: typeof home.room) {
     if (room === home.room) return
+    setSinkRunning(false)
     feedingTimers.current.forEach(timer => clearTimeout(timer))
     feedingTimers.current.clear()
     setServings({})
@@ -347,11 +360,13 @@ export default function App() {
   function prepareFood(action: PrepAction) {
     setHome(previous => homeReducer(previous, { type: 'prepare', action }, null))
     switch (action.type) {
-      case 'pour': playRoomCue('pour'); break
+      case 'pour': case 'pour-batter': playRoomCue('pour'); break
       case 'chop': playRoomCue('chop'); break
-      case 'plate-slice': case 'finish-plate': case 'add-baking': case 'collect-baking': case 'load-board': case 'add':
+      case 'plate-whole': case 'plate-slice': case 'finish-plate': case 'add-baking': case 'collect-baking': case 'load-board': case 'add':
         playRoomCue('food'); break
-      case 'clear': case 'clear-board': case 'choose-recipe': playSound('pop'); break
+      case 'clear': case 'clear-board': case 'clear-baking': playSound('pop'); break
+      case 'scrub-pan': playSound('soap'); break
+      case 'rinse-pan': playSound('pop'); break
     }
   }
 
@@ -548,7 +563,8 @@ export default function App() {
     setModal(null)
   }
 
-  const roomItems = home.room === 'kitchen' ? <KitchenItems active={state.active} kitchen={kitchen} onPrepare={prepareFood} onServe={serve} onBlendRunning={setBlenderRunning} />
+  const roomItems = home.room === 'kitchen' ? <KitchenItems active={state.active} kitchen={kitchen} sinkRunning={sinkRunning} onToggleSink={() => setSinkRunning(running => !running)}
+    onPrepare={prepareFood} onServe={serve} onBlendRunning={setBlenderRunning} />
     : home.room === 'bathroom' ? <><BathSupplies active={state.active} onWork={workOnHair} onFlutter={setShelfFlutter} looks={state.looks} graphics={graphics.quality} fps={graphics.fps}
       heldTool={heldShelfTool} onToggle={toggleShelfTool} onOpenSprays={() => setModal('spray')} onOpenUpdos={openUpdos}
       makeupJob={makeupJob} polish={polish} blush={blush} onOpenMakeup={() => setModal('makeup')}
@@ -608,7 +624,7 @@ export default function App() {
           setClip(kind)
           placingClip.current = kind !== null
           setModal(null)
-        }} onWear={() => playSound('pop')} dispatch={dispatch} />
+        }} onWear={() => playSound('dress-up')} dispatch={dispatch} />
         : modal === 'spray' ? <SprayPicker onPick={spawnCan} />
         : modal === 'makeup' ? <MakeupPicker job={makeupJob} onPick={pickMakeup} />
         : modal === 'updos' && look ? <UpdoPanel tie={tie} onTie={chooseTie} onStyle={putHairUp} onLetDown={letDown} />

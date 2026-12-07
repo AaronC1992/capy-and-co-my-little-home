@@ -31,8 +31,7 @@ import {
 import type { Member, Scene, Sticker } from '../game/photoBooth'
 import { addPhoto, freshSave } from '../game/storage'
 import { DRINKS, FOODS, freshHome } from '../game/home'
-import { BAKE_RECIPES, INGREDIENTS, bakingOnly, drinkColor } from '../game/kitchen'
-import type { Ingredient } from '../game/kitchen'
+import { BAKE_RECIPES, drinkColor } from '../game/kitchen'
 import { REACTION_KINDS } from '../game/reactions'
 import type { Reaction } from '../game/reactions'
 import { RoomResidents } from './RoomResidents'
@@ -174,11 +173,19 @@ describe('application initialization and artwork', () => {
       expect(html.includes('aria-label="Open dresser"')).toBe(room === 'bedroom')
       expect(html).not.toContain('>Outfits</h3>')
       expect(html).not.toContain('aria-label="Clips"')
-      for (const item of Object.keys(INGREDIENTS) as Ingredient[]) {
-        const shelf = bakingOnly(item) ? 'baking' : 'ingredient'
-        expect(html.includes(`data-item="${shelf}-${item}"`)).toBe(room === 'kitchen')
-      }
-      for (const recipe of Object.values(BAKE_RECIPES)) expect(html.includes(`aria-label="${recipe.label}"`)).toBe(room === 'kitchen')
+      for (const item of ['banana', 'orange', 'pineapple', 'apple', 'oats']) expect(html.includes(`data-item="ingredient-${item}"`)).toBe(room === 'kitchen')
+      for (const item of ['flour', 'sugar', 'chocolate']) expect(html.includes(`data-item="baking-${item}"`)).toBe(room === 'kitchen')
+      for (const item of ['egg', 'butter', 'milk', 'strawberry', 'ice', 'frozen-mango']) expect(html).not.toContain(`data-item="ingredient-${item}"`)
+      expect(html.includes('aria-label="Open fridge"')).toBe(room === 'kitchen')
+      expect(html.includes('aria-label="Open freezer"')).toBe(room === 'kitchen')
+      for (const recipe of Object.values(BAKE_RECIPES)) expect(html.includes(`aria-label="${recipe.pan}"`)).toBe(room === 'kitchen')
+      expect(html.includes('aria-label="Open recipe book"')).toBe(room === 'kitchen')
+      expect(html.includes('aria-label="Kitchen faucet"')).toBe(room === 'kitchen')
+      expect(html.includes('aria-label="Dish soap bar"')).toBe(room === 'kitchen')
+      expect(html.includes('data-drop-zone="sink"')).toBe(room === 'kitchen')
+      expect(html).not.toContain('Find baking ingredients in the fridge')
+      expect(html).not.toContain('class="kitchen-hint"')
+      expect(html).not.toContain('Go to baking area')
       expect(html.includes('aria-label="Start oven"')).toBe(room === 'kitchen')
       for (const snack of [...FOODS, ...DRINKS]) expect(html).not.toContain(`data-item="${snack}"`)
       expect(html.includes('aria-label="Snack plate"')).toBe(room === 'kitchen')
@@ -1032,8 +1039,8 @@ describe('photo booth', () => {
     const html = controls('words', { ...base, frame: 'polaroid', caption: 'Hi there' })
     expect(html).toMatch(/<input[^>]*maxLength="24"|<input[^>]*maxlength="24"/)
     expect(html).toContain('value="Hi there"')
-    expect(html).toContain('placeholder="Write something sweet"')
-    expect(html).toContain('The snapshot frame writes the words in its own label.')
+    expect(html).not.toContain('placeholder=')
+    expect(html).toContain('aria-description="The snapshot frame writes the words in its own label."')
     expect(html).not.toMatch(/<button class="text-button" disabled="">.*Clear words<\/button>/)
     const plain = controls('words')
     expect(plain).not.toContain('snapshot frame')

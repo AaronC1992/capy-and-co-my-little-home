@@ -7,6 +7,8 @@ import { BACKYARD_MOCHI_START, homeReducer, ROOM_PLUSHIES, releasePlushies, resi
 import type { HomeState, PlushieId } from './game/home'
 import { backyardState, updateBackyard } from './game/backyard'
 import type { BackyardAction } from './game/backyard'
+import { changeOutside, firefliesOutside, newWeatherClock, outsideAt } from './game/weather'
+import type { WeatherControl } from './game/weather'
 import { BAKE_TIME, EMPTY_KITCHEN, isSmoothie, migrateKitchen } from './game/kitchen'
 import type { PrepAction } from './game/kitchen'
 import { danceAssignments, newDanceSeed } from './game/dances'
@@ -66,6 +68,10 @@ function returnYardJar(home: HomeState, friend: CharacterId): HomeState {
   return yard?.jar?.friend === friend ? { ...home, backyard: updateBackyard(yard, { type: 'set-down-jar' }) } : home
 }
 
+function clockFor(home: HomeState, now: number) {
+  return home.weatherClock ?? newWeatherClock(now, home.backyard?.night)
+}
+
 function roomSoundFailure(error: unknown) {
   console.warn('A household sound could not play:', error)
 }
@@ -86,7 +92,11 @@ export default function App() {
   const [state, dispatch] = useReducer(salonReducer, { active: initial.data.active, looks: initial.data.looks, history: [] })
   const [photos, setPhotos] = useState(initial.data.photos)
   const [locations, setLocations] = useState(initial.data.locations)
-  const [home, setHome] = useState(initial.data.home)
+  const [home, setHome] = useState<HomeState>(() => ({ ...initial.data.home, weatherClock: clockFor(initial.data.home, Date.now()) }))
+  const [outsideNow, setOutsideNow] = useState(Date.now)
+  const outside = outsideAt(clockFor(home, outsideNow), outsideNow)
+  const nextOutsideChange = outside.nextChangeAt
+  const firefliesOut = firefliesOutside(outside)
   const kitchen = useMemo(() => migrateKitchen(home.kitchen) ?? EMPTY_KITCHEN, [home.kitchen])
   const ovenEndsAt = kitchen.baking?.phase === 'baking' ? kitchen.baking.endsAt : null
   const fireplaceOn = home.fireplaceOn !== false
@@ -132,7 +142,7 @@ export default function App() {
   useRoomLoop(audio, 'oven', audibleRoom && home.room === 'kitchen' && ovenEndsAt !== null)
   useRoomLoop(audio, 'blender', audibleRoom && home.room === 'kitchen' && blenderRunning)
   useRoomLoop(audio, 'kitchen-sink', audibleRoom && home.room === 'kitchen' && sinkRunning)
-  useRoomLoop(audio, 'crickets', audibleRoom && home.room === 'backyard' && yard.night)
+  useRoomLoop(audio, 'crickets', audibleRoom && home.room === 'backyard' && firefliesOut)
   const hugTimers = useRef(new Map<CharacterId, ReturnType<typeof setTimeout>>())
   const hugCount = useRef(0)
   const feedingTimers = useRef(new Map<CharacterId, ReturnType<typeof setTimeout>>())
@@ -161,6 +171,13 @@ export default function App() {
     : tool === 'wash' || tool === 'grow' || tool === 'curl' || tool === 'crimp' || tool === 'blower' || tool === 'brush' || tool === 'comb' || tool === 'snip' ? tool : null
   const heldCan = toolInHand && tool === 'color' && cans.some(can => can.id === canInHand) ? canInHand : null
   const save = useRef(initial.data)
+
+  useEffect(() => {
+    if (!visible) return
+    const delay = Math.max(0, Math.min(60_000, nextOutsideChange - Date.now()))
+    const timer = window.setTimeout(() => setOutsideNow(Date.now()), delay + 8)
+    return () => window.clearTimeout(timer)
+  }, [outsideNow, nextOutsideChange, visible])
 
   useEffect(() => {
     if (!heldShelfTool && heldCan === null) return
@@ -608,14 +625,23 @@ export default function App() {
   }
 
   function yardAction(action: BackyardAction) {
-    setHome(previous => homeReducer(previous, { type: 'backyard', action }, null))
+    const now = Date.now()
+    setHome(previous => homeReducer(previous, { type: 'backyard', action,
+      firefliesOut: action.type === 'catch-firefly' && firefliesOutside(outsideAt(clockFor(previous, now), now)) }, null))
+  }
+
+  function tapOutside(control: WeatherControl) {
+    const now = Date.now()
+    setOutsideNow(now)
+    setHome(previous => ({ ...previous, weatherClock: changeOutside(clockFor(previous, now), control, now) }))
+    playSound('chime')
   }
 
   const roomItems = home.room === 'kitchen' ? <KitchenItems active={state.active} kitchen={kitchen} sinkRunning={sinkRunning} onToggleSink={() => setSinkRunning(running => !running)}
     onPrepare={prepareFood} onServe={serve} onBlendRunning={setBlenderRunning} />
-    : home.room === 'backyard' ? <BackyardItems yard={yard} active={state.active} rider={yardSwing.rider} swinging={yardSwing.moving}
+    : home.room === 'backyard' ? <BackyardItems yard={yard} outside={outside} active={state.active} rider={yardSwing.rider} swinging={yardSwing.moving}
       onSwing={() => { if (!yardSwing.moving) playSound('boing'); setYardSwing(swing => ({ ...swing, moving: !swing.moving })) }}
-      onAction={yardAction} onSound={playSound} />
+      onAction={yardAction} onOutside={tapOutside} onSound={playSound} />
     : home.room === 'bathroom' ? <><BathSupplies active={state.active} onWork={workOnHair} onFlutter={setShelfFlutter} looks={state.looks} graphics={graphics.quality} fps={graphics.fps}
       heldTool={heldShelfTool} onToggle={toggleShelfTool} onOpenSprays={() => setModal('spray')} onOpenUpdos={openUpdos}
       makeupJob={makeupJob} polish={polish} blush={blush} onOpenMakeup={() => setModal('makeup')}
@@ -665,8 +691,8 @@ export default function App() {
       </div>
       <div className="play-column" ref={playArea}>
         {!look ? <section className="studio-panel empty-room" aria-label={`Empty ${ROOM_LABELS[home.room].toLowerCase()}`}>
-          <RoomView room={home.room} fireplaceOn={fireplaceOn}>{furniture}{sprayCans}</RoomView><p>No one is here yet.</p>
-        </section> : <Studio key={home.room} look={look} tool={tool} color={color} clip={clip} dispatch={dispatch} onStyle={playSound} onPutDown={() => { if (home.room === 'bedroom') setClip(null); else setTool(null) }} canUndo={state.history.length > 0} graphics={graphics.quality} fps={graphics.fps} active={visible && modal === null} room={home.room} fireplaceOn={fireplaceOn} dance={dances[look.character]} holding={holdings[look.character]} hugBeat={hugs[look.character]} serving={serving} shampooBeat={shampooBeat} rinsing={activeRinse} shelfFlutter={shelfFlutter?.recipient === look.character ? shelfFlutter.offsets : undefined} renderResidents={renderResidents} />}
+          <RoomView room={home.room} outside={outside} fireplaceOn={fireplaceOn}>{furniture}{sprayCans}</RoomView><p>No one is here yet.</p>
+        </section> : <Studio key={home.room} look={look} tool={tool} color={color} clip={clip} dispatch={dispatch} onStyle={playSound} onPutDown={() => { if (home.room === 'bedroom') setClip(null); else setTool(null) }} canUndo={state.history.length > 0} graphics={graphics.quality} fps={graphics.fps} active={visible && modal === null} room={home.room} outside={outside} fireplaceOn={fireplaceOn} dance={dances[look.character]} holding={holdings[look.character]} hugBeat={hugs[look.character]} serving={serving} shampooBeat={shampooBeat} rinsing={activeRinse} shelfFlutter={shelfFlutter?.recipient === look.character ? shelfFlutter.offsets : undefined} renderResidents={renderResidents} />}
         {friend && look && <ActivityStatus home={home} resident={friend.id}
           rinseMessage={activeRinse ? `${friend.name} is rinsing under the shower!` : undefined} />}
       </div>

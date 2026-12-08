@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
+import type { OutsideConditions } from '../game/weather'
 import type { Furniture } from './DressUpPanel'
+import { WeatherWindow } from './OutsideArt'
 
 const QUILT_EDGE = 'M558 314q75 4 149 1t148 0'
 
@@ -115,12 +117,10 @@ function CanopyBed() {
   </>
 }
 
-function StoryNook() {
+function StoryNook({ outside }: { outside: OutsideConditions }) {
   return <>
-    <rect x="1057" y="96" width="242" height="151" rx="8" fill="#ba9e97" /><rect x="1065" y="104" width="226" height="135" rx="3" fill="url(#bed-sky)" />
-    <path d="M1065 214q32-32 64-12t76-4q46-29 86-5v46h-226Z" fill="#9b9fb3" /><path d="M1065 226q46-20 90-7t85-5q23-9 51-3v28h-226Z" fill="#858fa7" />
-    <path d="M1227 123a19 19 0 1 0 21 24q-25 2-21-24Z" fill="#ffebbc" />
-    <path d="m1116 142 2-5 2 5 5 2-5 2-2 5-2-5-4-2Zm83 17 2-5 2 5 4 2-4 2-2 4-2-4-4-2Z" fill="#f9e5d0" />
+    <rect x="1057" y="96" width="242" height="151" rx="8" fill="#ba9e97" />
+    <WeatherWindow x={1065} y={104} width={226} height={135} conditions={outside} />
     <path d="M1178 104v134m-112-62h224" stroke="#ebdbce" strokeWidth="5" /><rect x="1049" y="239" width="258" height="9" rx="3" fill="url(#bed-wood)" />
     <path d="M1047 91h51q0 52-28 73l11 59q-17 7-34 2Zm261 0h-51q0 52 28 73l-11 59q17 7 34 2Z" fill="#d8b5bc" />
     <path d="M1063 95q4 35-2 64m20-63q-1 31-15 60m226-61q-4 35 2 64m-20-63q1 31 15 60" fill="none" stroke="#c69eac" strokeWidth="2" />
@@ -150,13 +150,12 @@ function StoryNook() {
   </>
 }
 
-export function BedroomRoom() {
+export function BedroomRoom({ outside }: { outside: OutsideConditions }) {
   return <>
     <defs>
       <linearGradient id="bed-wall" x2="0" y2="1"><stop stopColor="#e4dbe6" /><stop offset="1" stopColor="#f4e8e3" /></linearGradient>
       <linearGradient id="bed-wood" x2="0" y2="1"><stop stopColor="#e2c4a8" /><stop offset=".52" stopColor="#d2ad92" /><stop offset="1" stopColor="#bb957e" /></linearGradient>
       <linearGradient id="bed-glass" x2="1" y2="1"><stop stopColor="#bfd0d4" /><stop offset=".6" stopColor="#e8e7e5" /><stop offset="1" stopColor="#d0c8d6" /></linearGradient>
-      <linearGradient id="bed-sky" x2="0" y2="1"><stop stopColor="#898fac" /><stop offset=".7" stopColor="#c8b9cf" /><stop offset="1" stopColor="#edcfc1" /></linearGradient>
       <clipPath id="bed-above-quilt"><path d={`${QUILT_EDGE}V0H558Z`} /></clipPath>
       <pattern id="bed-panel" width="75" height="110" patternUnits="userSpaceOnUse"><rect width="75" height="110" fill="#d6c9d2" /><path d="M4 0v110" stroke="#cbbdc8" strokeWidth="2" /><path d="M7 0v110" stroke="#e2d6dc" strokeWidth="2" /></pattern>
       <pattern id="bed-quilt" width="52" height="42" patternUnits="userSpaceOnUse">
@@ -168,6 +167,6 @@ export function BedroomRoom() {
     <rect y="294" width="1520" height="119" fill="url(#bed-panel)" /><path d="M0 293h1520" stroke="#e8dcdd" strokeWidth="7" />
     <rect y="413" width="1520" height="107" fill="#dbcab9" /><path d="M0 411h1520" stroke="#baaa9f" strokeWidth="7" />
     <path d="M0 440h1520M0 482h1520M88 415l-18 25m306-25-10 25m387-25v25m337-25 9 25m309-25 15 25M206 440l-21 42m425-42-5 42m355-42 7 42m307-42 16 42M43 482l-21 38m380-38-11 38m364-38v38m367-38 11 38m312-38 22 38" fill="none" stroke="#c7b6a7" strokeWidth="1.7" />
-    <DressingCorner /><CanopyBed /><StoryNook />
+    <DressingCorner /><CanopyBed /><StoryNook outside={outside} />
   </>
 }

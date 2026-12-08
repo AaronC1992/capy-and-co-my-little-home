@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import type { OutsideConditions } from '../game/weather'
+import { WeatherWindow } from './OutsideArt'
 
 // A five-pointed star 20 units across, centered on 0 0.
 const STAR = 'M0-10 2.9-4 9.5-3.1 4.7 1.5 5.9 8.1 0 5-5.9 8.1-4.7 1.5-9.5-3.1-2.9-4Z'
@@ -119,7 +121,7 @@ function Bookcase() {
   </>
 }
 
-function WindowNook() {
+function WindowNook({ outside }: { outside: OutsideConditions }) {
   const drape = <>
     <path d="M384 76H448Q442 140 432 196Q448 270 454 396H382Q392 270 400 196Q386 140 384 76Z" fill="#b6c5a4" stroke="#9fb08c" strokeWidth="2" />
     <path d="M396 80q-2 60 6 116m20-120q-4 56 6 116" fill="none" stroke="#a4b592" strokeWidth="2.5" strokeLinecap="round" />
@@ -130,11 +132,7 @@ function WindowNook() {
   </>
   return <>
     <rect x="414" y="84" width="232" height="188" rx="8" fill="#cfae86" stroke="#b6946d" strokeWidth="2.5" />
-    <rect x="426" y="96" width="208" height="164" rx="4" fill="url(#liv-sky)" />
-    <circle cx="594" cy="132" r="15" fill="#fff3c4" /><circle cx="594" cy="132" r="24" fill="#fff3c4" opacity=".3" />
-    <ellipse cx="478" cy="126" rx="24" ry="8" fill="#fff" opacity=".8" /><ellipse cx="496" cy="120" rx="16" ry="8" fill="#fff" opacity=".8" /><ellipse cx="566" cy="170" rx="20" ry="6" fill="#fff" opacity=".7" />
-    <path d="M426 226q54-38 104-16t104-14v64H426Z" fill="#b5cba3" /><path d="M426 244q66-26 120-8t88-8v32H426Z" fill="#9db98e" />
-    <rect x="466" y="204" width="5" height="40" fill="#8f735f" /><circle cx="468" cy="198" r="17" fill="#86a877" /><circle cx="458" cy="206" r="11" fill="#7ca06e" /><circle cx="480" cy="207" r="11" fill="#7ca06e" />
+    <WeatherWindow x={426} y={96} width={208} height={164} conditions={outside} />
     <path d="M530 97v163M427 178h207" stroke="#fffaf0" strokeWidth="7" />
     <path d="m446 258 52-156m-30 158 62-158" stroke="#fff" strokeWidth="6" opacity=".32" strokeLinecap="round" />
     <path d="M404 268h252" stroke="#b6946d" strokeWidth="2" opacity=".5" />
@@ -292,7 +290,7 @@ function ToyCorner() {
   </>
 }
 
-export function LivingRoom() {
+export function LivingRoom({ outside }: { outside: OutsideConditions }) {
   return <>
     <defs>
       <linearGradient id="liv-wall" x2="0" y2="1"><stop stopColor="#f8eee3" /><stop offset="1" stopColor="#f0e3d4" /></linearGradient>
@@ -301,12 +299,11 @@ export function LivingRoom() {
       <linearGradient id="liv-floor" x2="0" y2="1"><stop stopColor="#ead6bc" /><stop offset="1" stopColor="#ddc3a2" /></linearGradient>
       <linearGradient id="liv-edge" x2="0" y2="1"><stop stopColor="#8f735f" stopOpacity=".22" /><stop offset="1" stopColor="#8f735f" stopOpacity="0" /></linearGradient>
       <linearGradient id="liv-sofa" x2="0" y2="1"><stop stopColor="#d6ad9e" /><stop offset="1" stopColor="#bd8f82" /></linearGradient>
-      <linearGradient id="liv-sky" x2="0" y2="1"><stop stopColor="#cfe4ea" /><stop offset=".7" stopColor="#f3f1dc" /><stop offset="1" stopColor="#f7e7c9" /></linearGradient>
       <linearGradient id="liv-glass" x2="1" y2="1"><stop stopColor="#e8f0ec" /><stop offset=".6" stopColor="#f4efe6" /><stop offset="1" stopColor="#d9e4e4" /></linearGradient>
       <radialGradient id="liv-glow"><stop stopColor="#ffc873" stopOpacity=".85" /><stop offset="1" stopColor="#ffb86b" stopOpacity="0" /></radialGradient>
     </defs>
     <Backdrop /><Rug />
-    <Bookcase /><WindowNook /><WindowSeat /><Plant />
+    <Bookcase /><WindowNook outside={outside} /><WindowSeat /><Plant />
     <GalleryWall /><Sofa /><SideTable /><Fireplace /><ToyCorner />
     <FairyLights />
   </>

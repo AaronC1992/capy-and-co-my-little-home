@@ -1,3 +1,6 @@
+import type { OutsideConditions } from '../game/weather'
+import { WeatherWindow } from './OutsideArt'
+
 function Towel({ x, y, color }: { x: number; y: number; color: string }) {
   return <g transform={`translate(${x} ${y})`}>
     <rect x="0" y="-13" width="79" height="13" rx="6" fill={color} />
@@ -107,13 +110,11 @@ function LinenCorner() {
   </>
 }
 
-function GardenBath() {
+function GardenBath({ outside }: { outside: OutsideConditions }) {
   return <>
     <path d="M581 214v-76a94 94 0 0 1 188 0v76Z" fill="#fff6dc" stroke="#bdab88" strokeWidth="3" />
     <g clipPath="url(#bath-window)">
-      <rect x="589" y="52" width="172" height="154" fill="url(#bath-sky)" /><circle cx="716" cy="95" r="17" fill="#ffdf9a" />
-      <path d="M583 169q44-42 85-22t100-7v70H583Z" fill="#bed0ae" />
-      <path d="M585 188q39-27 75-15t108-21v58H585Z" fill="#a1bda2" />
+      <WeatherWindow x={589} y={52} width={172} height={154} conditions={outside} />
       <path d="M588 92q33 16 60 17m-36-8q3 13 16 22" fill="none" stroke="#97a486" strokeWidth="3" />
       <path d="M611 101q-2-14 11-17 2 11-11 17Zm19 6q9-14 21-10-5 11-21 10Zm-10 8q-13 1-17-8 11-3 17 8Z" fill="#90aa86" />
       <circle cx="629" cy="125" r="7" fill="#edbc72" /><circle cx="645" cy="116" r="5" fill="#e7ac64" />
@@ -293,11 +294,10 @@ function ShowerNook() {
   </>
 }
 
-export function BathroomRoom() {
+export function BathroomRoom({ outside }: { outside: OutsideConditions }) {
   return <>
     <defs>
       <linearGradient id="bath-wall" x2="0" y2="1"><stop stopColor="#f5e7d2" /><stop offset="1" stopColor="#faf0db" /></linearGradient>
-      <linearGradient id="bath-sky" x2=".35" y2="1"><stop stopColor="#b5d8d3" /><stop offset="1" stopColor="#f4e9bf" /></linearGradient>
       <linearGradient id="bath-enamel" x2=".2" y2="1"><stop stopColor="#aed2bf" /><stop offset=".55" stopColor="#94beac" /><stop offset="1" stopColor="#81aa9c" /></linearGradient>
       <linearGradient id="bath-glass" x2="1" y2="1"><stop stopColor="#e6edde" /><stop offset=".58" stopColor="#bdd9d2" /><stop offset="1" stopColor="#d7e4d1" /></linearGradient>
       <pattern id="bath-tiles" width="80" height="48" patternUnits="userSpaceOnUse"><path d="M0 0h80M0 24h80M0 48h80M40 0v24M0 24v24m80-24v24" fill="none" stroke="#f6f7e5" strokeWidth="2" opacity=".5" /></pattern>
@@ -311,6 +311,6 @@ export function BathroomRoom() {
     <rect y="400" width="1520" height="120" fill="#e2d8c6" /><rect y="400" width="1520" height="120" fill="url(#bath-terrazzo)" />
     <path d="M0 400h1520" stroke="#a8b8a7" strokeWidth="6" /><path d="M0 404h1520" stroke="#c9c5b2" strokeWidth="2" />
     <path d="m42 520 161-115m173 115 83-115m288 115 1-115m365 115-88-115m462 115-160-115M0 449h1520" fill="none" stroke="#c9beaa" strokeWidth="1.6" opacity=".65" />
-    <LinenCorner /><GardenBath /><StylingVanity /><BeautyCabinet /><ShowerNook />
+    <LinenCorner /><GardenBath outside={outside} /><StylingVanity /><BeautyCabinet /><ShowerNook />
   </>
 }

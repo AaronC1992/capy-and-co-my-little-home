@@ -1,3 +1,6 @@
+import type { OutsideConditions, Season } from '../game/weather'
+import { OutdoorSky, SEASON_SCENERY, WeatherParticles, WeatherWindow, YARD_CLOUDS, YARD_ORB } from './OutsideArt'
+
 export function GardenFlower({ petal, center = '#e8ad60' }: { petal: string; center?: string }) {
   return <g stroke="#987151" strokeWidth=".8">
     {Array.from({ length: 7 }, (_, i) => <ellipse key={i} cy="-7.4" rx="4.2" ry="6.3" transform={`rotate(${i * 360 / 7})`} fill={petal} />)}
@@ -17,24 +20,25 @@ export function BackyardDuck({ chick = false }: { chick?: boolean }) {
   </g>
 }
 
-function ShadeTree({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
+function ShadeTree({ x, y, scale, season }: { x: number; y: number; scale: number; season: Season }) {
+  const palette = SEASON_SCENERY[season]
   return <g transform={`translate(${x} ${y}) scale(${scale})`}>
     <ellipse cx="4" cy="3" rx="76" ry="10" fill="#67865b" opacity=".23" />
     <path d="M-24 5q24-15 20-53l-4-91h32l-5 90q-2 38 23 53-34 10-66 1Z" fill="#b98965" stroke="#8d6b52" strokeWidth="2.5" />
     <path d="M8-80q-7-38-42-56m50 39q11-22 44-37M6-46q0 27-11 43" fill="none" stroke="#8d6b52" strokeWidth="6" strokeLinecap="round" />
-    <g className="backyard-canopy" fill="#8cab72" stroke="#658a64" strokeWidth="2">
+    <g className="backyard-canopy" fill={palette.leaves} stroke={season === 'fall' ? '#9c785d' : season === 'winter' ? '#829b99' : '#658a64'} strokeWidth="2">
       <path d="M-101-123q-27-28-7-62 14-23 44-23 7-48 61-49 43-3 62 31 46-7 65 29 16 26 1 49-11 26-55 25-33 30-77 16-60 15-94-16Z" />
-      <path d="M-98-172q12-31 42-25 15-47 54-44 31-1 48 29 38-10 60 19 13 19 6 32-15-20-45-12-21-23-53-13-29-9-52 15-41-13-60-1Z" fill="#a8bf82" stroke="none" />
-      <path d="M-72-178q11-9 21-7m70-38q14 1 21 10m41 58q12-4 20 2m-142 17q13-8 25-4" fill="none" stroke="#c3d69a" strokeWidth="3" strokeLinecap="round" />
+      <path d="M-98-172q12-31 42-25 15-47 54-44 31-1 48 29 38-10 60 19 13 19 6 32-15-20-45-12-21-23-53-13-29-9-52 15-41-13-60-1Z" fill={palette.light} stroke="none" />
+      <path d="M-72-178q11-9 21-7m70-38q14 1 21 10m41 58q12-4 20 2m-142 17q13-8 25-4" fill="none" stroke={palette.veins} strokeWidth="3" strokeLinecap="round" />
     </g>
   </g>
 }
 
-function BackyardFence() {
+function BackyardFence({ season }: { season: Season }) {
   return <g stroke="#c9a686" strokeWidth="2">
     <path d="M0 225h1520v9H0Zm0 32h1520v8H0Z" fill="#e3bd96" />
     {Array.from({ length: 44 }, (_, i) => <path key={i} d={`M${i * 36 - 10} 277v-62l9-8 10 8v62Z`} fill={i % 5 === 1 ? '#efd4ae' : '#f5dfb9'} />)}
-    <path d="M0 278q108-11 203 0t196 0q99-9 202 0t220 0q180-8 300 0t399 0v18H0Z" fill="#a3bc7d" stroke="none" />
+    <path d="M0 278q108-11 203 0t196 0q99-9 202 0t220 0q180-8 300 0t399 0v18H0Z" fill={SEASON_SCENERY[season].hedge} stroke="none" />
   </g>
 }
 
@@ -91,15 +95,16 @@ function SwingFrame() {
   </>
 }
 
-function PottingShed() {
+function PottingShed({ outside, snowy }: { outside: OutsideConditions; snowy: boolean }) {
   return <>
     <ellipse cx="1397" cy="372" rx="115" ry="12" fill="#768b64" opacity=".27" />
     <path d="M1291 250l84-75 104 70v104q-76 22-188 0Z" fill="#e5ba91" stroke="#a88265" strokeWidth="3" />
     <path d="M1374 176l114 42 20 46-33-11Z" fill="#ab7768" stroke="#8c655c" strokeWidth="2.4" strokeLinejoin="round" />
     <path d="M1275 252l93-83q5-3 10 0l111 83-17 8-98-73-85 76Z" fill="#d69f89" stroke="#9e7162" strokeWidth="2.5" strokeLinejoin="round" />
+    {snowy && <path d="m1280 247 88-81q6-4 12 1l105 79q4 4 0 7-8-5-16-5l-94-70-87 76q-12 3-8-7Z" fill="#f4f6ec" stroke="#d0dfdf" strokeWidth="2" />}
     <path d="M1298 262h168m-168 16h169m-169 17h169m-169 17h169m-169 17h169m-169 17h169" stroke="#cb9f7c" strokeWidth="2" />
     <rect x="1313" y="267" width="60" height="59" rx="4" fill="#f9e6c1" stroke="#a98363" strokeWidth="2.5" />
-    <rect x="1320" y="274" width="46" height="43" rx="3" fill="#b7d0c3" /><path d="M1343 274v43m-23-22h46" stroke="#f8e8c9" strokeWidth="3" />
+    <WeatherWindow x={1320} y={274} width={46} height={43} conditions={outside} /><path d="M1343 274v43m-23-22h46" stroke="#f8e8c9" strokeWidth="3" />
     <path d="M1309 319h69l-4 14h-61Z" fill="#b78970" stroke="#936e5a" strokeWidth="2" />
     {[1320, 1333, 1347, 1361, 1370].map((x, i) => <g key={x} transform={`translate(${x} ${316 - (i % 2) * 4}) scale(.41)`}><GardenFlower petal={i % 2 ? '#f4d597' : '#e9b0ac'} /></g>)}
     <path d="M1391 349v-68q0-9 8-9h47q8 0 8 9v68Z" fill="#9fba9a" stroke="#77927e" strokeWidth="2.5" />
@@ -112,49 +117,38 @@ function PottingShed() {
 const MEADOW_FLOWERS = [[20, 479], [86, 487], [155, 479], [284, 491], [400, 471], [433, 404], [751, 482],
   [851, 487], [930, 463], [1023, 480], [1122, 464], [1238, 444], [1337, 439], [1435, 426], [1490, 478]] as const
 
-export function BackyardRoom() {
+export function BackyardRoom({ outside }: { outside: OutsideConditions }) {
+  const { season, weather } = outside
+  const palette = SEASON_SCENERY[season]
+  const snowy = season === 'winter' || weather === 'snow'
+  const rainy = weather === 'rain' || weather === 'storm'
   return <>
     <defs>
-      <linearGradient id="yard-sky" x2="0" y2="1"><stop stopColor="#b9dedc" /><stop offset="1" stopColor="#f5edd2" /></linearGradient>
-      <linearGradient id="yard-night-sky" x2="0" y2="1"><stop stopColor="#2f416c" /><stop offset=".55" stopColor="#65748c" /><stop offset="1" stopColor="#9f9eaa" /></linearGradient>
-      <linearGradient id="yard-grass" x2="0" y2="1"><stop stopColor="#aec58b" /><stop offset="1" stopColor="#d6d59b" /></linearGradient>
+      <linearGradient id="yard-grass" x2="0" y2="1"><stop stopColor={snowy ? '#d9e8e8' : palette.grass} /><stop offset="1" stopColor={snowy ? '#f1f1e6' : palette.ground} /></linearGradient>
       <linearGradient id="yard-water" x2="0" y2="1"><stop stopColor="#9bc9c5" /><stop offset="1" stopColor="#82b3af" /></linearGradient>
-      <clipPath id="yard-skyline"><rect width="1520" height="237" /></clipPath>
       <pattern id="yard-meadow-pattern" width="76" height="55" patternUnits="userSpaceOnUse">
         <path d="M12 32q-1-5-4-6m4 6 4-5m40-14q-1-5-4-7m4 7 4-5m3 41-3-4m3 4 4-4" fill="none" stroke="#729778" strokeOpacity=".22" strokeWidth="1.6" strokeLinecap="round" />
         <circle cx="24" cy="10" r="1.3" fill="#fff1c8" opacity=".6" /><circle cx="36" cy="44" r="1.5" fill="#fff1c8" opacity=".55" />
       </pattern>
     </defs>
-    <rect width="1520" height="520" fill="url(#yard-sky)" />
-    <rect className="yard-night-sky" width="1520" height="520" fill="url(#yard-night-sky)" />
-    <g clipPath="url(#yard-skyline)">
-      <g className="yard-sun"><circle cx="797" cy="86" r="51" fill="#fff1bc" opacity=".35" /><circle cx="797" cy="86" r="37" fill="#ffe6a3" /></g>
-      <g className="yard-moon">
-        <circle cx="797" cy="86" r="48" fill="#f5edae" opacity=".19" />
-        <path d="M808 52q-24 9-23 34 3 28 34 29-28 17-49-3-20-21-4-44 15-23 42-16Z" fill="#fff0c1" />
-      </g>
-      <g className="yard-stars" fill="#f7edc7">
-        {Array.from({ length: 24 }, (_, index) => <circle key={index} cx={28 + index * 62} cy={25 + (index * 37) % 84} r={index % 4 === 0 ? 2.3 : 1.45} />)}
-        <path d="M709 37q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8Zm172 51q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7Z" />
-      </g>
-    </g>
-    <g className="yard-clouds" fill="#fcf6df" opacity=".79">
-      <path className="backyard-cloud" d="M239 106q1-13 19-16 2-21 28-22 17-1 27 15 23-6 33 12 16 0 22 11-8 10-40 10h-59q-28 0-30-10Z" />
-      <path className="backyard-cloud backyard-cloud-slow" d="M1044 116q3-14 24-14 4-16 21-15 15-19 40-12 19 3 25 20 25-2 37 18-11 11-50 11h-63q-29 0-34-8Z" />
-      <path d="M507 93q6-11 27-12 15-19 45-11 22 1 31 22 20 0 30 12-14 8-74 7-57-2-59-18Z" opacity=".67" />
-    </g>
+    <OutdoorSky conditions={outside} width={1520} height={520} horizon={237} orb={YARD_ORB} clouds={YARD_CLOUDS} />
     <g className="yard-land">
-    <path d="M0 204q87-87 218-76 113 5 223 85 98-121 257-100 112 7 229 99 112-111 266-82 151 9 327 93v103H0Z" fill="#b3cbb2" />
-    <path d="M0 236q95-57 198-36 62 12 153 3 109-69 254-27 42 18 146 21 144-61 297-21 124 48 244 25 132-26 228 3v116H0Z" fill="#99b99a" />
+    <path d="M0 204q87-87 218-76 113 5 223 85 98-121 257-100 112 7 229 99 112-111 266-82 151 9 327 93v103H0Z" fill={palette.far} />
+    <path d="M0 236q95-57 198-36 62 12 153 3 109-69 254-27 42 18 146 21 144-61 297-21 124 48 244 25 132-26 228 3v116H0Z" fill={palette.hills} />
     <path d="M0 245q108-32 255-5 110-42 229-6 110-24 244 7 107-24 207-4 133-41 241-6 149-21 344-1v289H0Z" fill="url(#yard-grass)" />
-    <BackyardFence />
-    <rect y="294" width="1520" height="226" fill="url(#yard-meadow-pattern)" />
-    <path d="M1519 385q-117-11-192-1-83 11-168 11-145 3-249 31-96 25-60 94h-212q42-73 188-105 154-35 284-37 177 0 223-15 49-12 187-2Z" fill="#ead5a4" stroke="#c9bd8b" strokeWidth="2" />
+    <BackyardFence season={season} />
+    <rect y="294" width="1520" height="226" fill="url(#yard-meadow-pattern)" opacity={snowy ? '.28' : '1'} />
+    <path d="M1519 385q-117-11-192-1-83 11-168 11-145 3-249 31-96 25-60 94h-212q42-73 188-105 154-35 284-37 177 0 223-15 49-12 187-2Z" fill={snowy ? '#d7dfd9' : '#ead5a4'} stroke={snowy ? '#c0d0cd' : '#c9bd8b'} strokeWidth="2" />
     <path d="M856 435q138-46 360-47m50-7q87-16 172-8" fill="none" stroke="#f3e1b6" strokeWidth="3" strokeLinecap="round" strokeDasharray="24 16 8 20" />
-    <ShadeTree x={105} y={328} scale={.92} />
-    <ShadeTree x={441} y={340} scale={1.07} />
-    <ShadeTree x={1507} y={362} scale={1.2} />
-    <PottingShed />
+    {snowy && <path d="M455 461q32-20 75-7t71 9q18 15-63 15-95 1-83-17Zm317-94q31-13 68-4t44 3q24 13-35 16-91-1-77-15Zm509 93q30-12 45-4t37 1q27 10-22 15-64 5-60-12Z" fill="#f8f8ef" stroke="#deebea" strokeWidth="2" />}
+    {rainy && <g fill="#98bdc0" stroke="#83a9a4" strokeWidth="2">
+      <path d="M467 465q24-18 65-13 48 5 48 15 0 10-55 10-56 2-58-12Zm334-86q21-12 62-7 43 7 30 16-19 12-67 6-31-3-25-15Z" />
+      <path className="weather-puddle-ring" d="M489 465q12-4 34 0 19 6-2 7-24 2-32-7Zm340-81q12-4 28-1 25 7 0 8-25 1-28-7Z" fill="none" stroke="#e1eeee" strokeWidth="2" />
+    </g>}
+    <ShadeTree x={105} y={328} scale={.92} season={snowy ? 'winter' : season} />
+    <ShadeTree x={441} y={340} scale={1.07} season={snowy ? 'winter' : season} />
+    <ShadeTree x={1507} y={362} scale={1.2} season={snowy ? 'winter' : season} />
+    <PottingShed outside={outside} snowy={snowy} />
     <Pond />
     <SwingFrame />
     <ellipse cx="1359" cy="429" rx="78" ry="8" fill="#799265" opacity=".25" />
@@ -162,10 +156,11 @@ export function BackyardRoom() {
     <rect x="1276" y="389" width="166" height="11" rx="4" fill="#e6c69a" stroke="#a47e5b" strokeWidth="2" />
     <path d="M896 505l6-61h333l7 61Z" fill="#d1ac7b" stroke="#a98762" strokeWidth="2" strokeLinejoin="round" />
     <path d="M907 498l6-47h312l6 47Z" fill="#e9ce9d" /><path d="M910 475h320" stroke="#c5a77b" opacity=".8" strokeWidth="1.5" />
-    {MEADOW_FLOWERS.map(([x, y], i) => <g key={x} transform={`translate(${x} ${y}) scale(${i % 2 ? .48 : .64})`}>
+    {!snowy && MEADOW_FLOWERS.map(([x, y], i) => <g key={x} transform={`translate(${x} ${y}) scale(${i % 2 ? .48 : .64})`}>
       <path d="M0 9v19m0-8q-12-12-16-5 6 9 16 7m0 0q8-12 14-7-7 8-14 8" fill="#98ad70" stroke="#7a985e" strokeWidth="2" strokeLinecap="round" />
       <GardenFlower petal={['#f5e8c5', '#eab7ac', '#eaca81'][i % 3]} />
     </g>)}
     </g>
+    <WeatherParticles conditions={outside} width={1520} height={520} />
   </>
 }

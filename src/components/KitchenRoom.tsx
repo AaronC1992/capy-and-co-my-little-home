@@ -1,4 +1,6 @@
+import type { OutsideConditions } from '../game/weather'
 import { ColdStorageArt } from './ColdStorage'
+import { WeatherWindow } from './OutsideArt'
 import { useTouchTap } from './useTouchTap'
 
 function HerbPot({ x, y, color = '#c78165' }: { x: number; y: number; color?: string }) {
@@ -74,13 +76,11 @@ function StoveCorner() {
   </>
 }
 
-function BreakfastIsland() {
+function BreakfastIsland({ outside }: { outside: OutsideConditions }) {
   return <>
     <path d="M673 237V151a68 68 0 0 1 136 0v86Z" fill="#fff4dd" stroke="#bb9773" strokeWidth="4" />
     <g clipPath="url(#k-window)">
-      <rect x="680" y="90" width="122" height="142" fill="url(#k-sky)" /><circle cx="773" cy="131" r="15" fill="#ffe5aa" />
-      <path d="M675 191q38-43 80-19t55-3v66H675Z" fill="#b5cda9" /><path d="M675 207q30 10 64-12t71 0v40H675Z" fill="#93b299" />
-      <path d="M676 213q53-9 79 4t56-5v25H676Z" fill="#c8d1a2" />
+      <WeatherWindow x={680} y={90} width={122} height={142} conditions={outside} />
       <path d="M741 87v145m-62-71h124" stroke="#fff4dd" strokeWidth="5" />
     </g>
     <rect x="665" y="232" width="152" height="9" rx="3" fill="url(#k-oak)" />
@@ -159,11 +159,10 @@ export function KitchenSink({ running, panPositions, onToggle }: { running: bool
 }
 
 // Drawn in the stock overlay's 1520 x 520 coordinates; shelf and island tops meet the bases in KitchenItems.
-export function KitchenRoom() {
+export function KitchenRoom({ outside }: { outside: OutsideConditions }) {
   return <>
     <defs>
       <linearGradient id="k-wall" x2="0" y2="1"><stop stopColor="#f4e4cb" /><stop offset="1" stopColor="#fff3db" /></linearGradient>
-      <linearGradient id="k-sky" x2="0" y2="1"><stop stopColor="#bedddc" /><stop offset="1" stopColor="#fff1c9" /></linearGradient>
       <linearGradient id="k-oak" x2="0" y2="1"><stop stopColor="#d8b287" /><stop offset=".45" stopColor="#cba078" /><stop offset="1" stopColor="#b28b68" /></linearGradient>
       <pattern id="k-tiles" width="68" height="40" patternUnits="userSpaceOnUse"><rect width="68" height="40" fill="#eee7d7" />
         <path d="M0 0h68M0 20h68M34 0v20M0 20v20" fill="none" stroke="#fff8e9" strokeWidth="2" /></pattern>
@@ -176,6 +175,6 @@ export function KitchenRoom() {
     <rect y="411" width="1520" height="109" fill="url(#k-floor)" /><path d="M0 407h1520" stroke="#c0ab91" strokeWidth="8" />
     <ellipse cx="1268" cy="461" rx="184" ry="17" fill="#c99f85" /><ellipse cx="1268" cy="461" rx="167" ry="12" fill="none" stroke="#ead2b1" strokeWidth="2" />
     <path d="M1128 461h280" stroke="#b78e75" strokeWidth="2" strokeDasharray="4 4" />
-    <StoveCorner /><ColdStorageArt /><WashStation /><BreakfastIsland />
+    <StoveCorner /><ColdStorageArt /><WashStation /><BreakfastIsland outside={outside} />
   </>
 }

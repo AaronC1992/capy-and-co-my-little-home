@@ -5,8 +5,11 @@ import { BACKYARD_BEDS, YARD_LIMIT } from '../game/backyard'
 import type { BackyardAction, BackyardBed, BackyardState, YardPaw } from '../game/backyard'
 import type { CharacterId, Spot } from '../game/model'
 import { CHARACTERS } from '../game/model'
+import { fairOutside, firefliesOutside } from '../game/weather'
+import type { OutsideConditions, WeatherControl } from '../game/weather'
 import { BackyardSquirrel, FireflyJar, FlowerBundle, FLOWER_COLORS, FlowerHead } from './BackyardArt'
 import { BackyardDuck } from './BackyardRoom'
+import { YARD_CLOUDS, YARD_ORB } from './OutsideArt'
 import { revealInRoom, roomViewOf } from './RoomView'
 import { ShelfItem } from './ShelfItems'
 import { SoapBubble } from './SoapBubble'
@@ -46,6 +49,13 @@ type SquirrelTree = keyof typeof SQUIRREL_RUNS
 
 function area(x: number, y: number, width: number, height: number): CSSProperties {
   return { left: `${x / 15.2}%`, top: `${y / 5.2}%`, width: `${width / 15.2}%`, height: `${height / 5.2}%` }
+}
+
+function WeatherCloud({ box, primary, onTap }: { box: typeof YARD_CLOUDS[number]; primary: boolean; onTap: () => void }) {
+  const tap = useTouchTap(onTap)
+  const [x, y, width, height] = box
+  return <button className="backyard-control yard-weather-cloud" type="button" tabIndex={primary ? 0 : -1}
+    style={area(x, y - 4, width, height + 8)} aria-label="Tap a cloud to change the weather" {...tap} />
 }
 
 function SquirrelTreeButton({ tree, onTap }: { tree: SquirrelTree; onTap: (tree: SquirrelTree) => void }) {
@@ -221,9 +231,9 @@ function Firefly({ id, onCatch }: { id: number; onCatch: () => void }) {
   </button>
 }
 
-export function BackyardItems({ yard, active, rider, swinging, onSwing, onAction, onSound }: {
-  yard: BackyardState; active: CharacterId | null; rider: CharacterId | null; swinging: boolean
-  onSwing: () => void; onAction: (action: BackyardAction) => void; onSound: (sound: Sound) => void
+export function BackyardItems({ yard, outside, active, rider, swinging, onSwing, onAction, onOutside, onSound }: {
+  yard: BackyardState; outside: OutsideConditions; active: CharacterId | null; rider: CharacterId | null; swinging: boolean
+  onSwing: () => void; onAction: (action: BackyardAction) => void; onOutside: (control: WeatherControl) => void; onSound: (sound: Sound) => void
 }) {
   const items = useRef<HTMLDivElement>(null)
   const waterBeat = useRef(0)
@@ -252,7 +262,9 @@ export function BackyardItems({ yard, active, rider, swinging, onSwing, onAction
   }
 
   const swingTap = useTouchTap(onSwing)
-  const skyTap = useTouchTap(() => { onAction({ type: 'toggle-night' }); onSound('chime') })
+  const skyTap = useTouchTap(() => onOutside('day-night'))
+  const night = outside.phase === 'night'
+  const [sunX, sunY] = YARD_ORB
   const vaseTap = useTouchTap(() => {
     if (canPicked) water('vase')
     else if (selectedFlower !== null) placeFlower(selectedFlower, 'vase')
@@ -312,12 +324,13 @@ export function BackyardItems({ yard, active, rider, swinging, onSwing, onAction
   }
 
   return <>
-    <div ref={items} className="shelf-stock backyard-items" role="group" aria-label="Backyard play" data-night={yard.night}>
+    <div ref={items} className="shelf-stock backyard-items" role="group" aria-label="Backyard play" data-night={night}>
       <div className="backyard-entry" aria-hidden="true" />
       {squirrel && <SquirrelDash {...squirrel} onFinish={finishSquirrel} />}
       {(['pond', 'swing', 'shed'] as const).map(tree => <SquirrelTreeButton key={tree} tree={tree} onTap={tapTree} />)}
-      <button type="button" className="backyard-control yard-sky-switch" style={area(748, 37, 98, 98)}
-        aria-label={yard.night ? 'Moon, bring back daytime' : 'Sun, make it nighttime'} {...skyTap} />
+      <button type="button" className="backyard-control yard-sky-switch" style={area(sunX - 49, sunY - 49, 98, 98)}
+        aria-label={night ? 'Moon, bring back daytime' : 'Sun, make it nighttime'} {...skyTap} />
+      {YARD_CLOUDS.map((box, index) => <WeatherCloud key={box[0]} box={box} primary={index === 1} onTap={() => onOutside('weather')} />)}
       <button type="button" className="backyard-control backyard-ducks" style={area(63, 318, 286, 98)}
         aria-label="Play with the ducks" {...duckTap}><DuckFamily east={ducksEast} /></button>
       <button type="button" className="backyard-control backyard-swing" style={area(512, 169, 170, 218)}
@@ -376,9 +389,9 @@ export function BackyardItems({ yard, active, rider, swinging, onSwing, onAction
       {!yard.jar && yard.fireflies.length > 0 && <div className="yard-jar-lid" style={{ left: `${JAR_X / 15.2}%`, top: `${JAR_BASE / 5.2}%` }}>
         <button type="button" className="backyard-control yard-release" aria-label="Release fireflies" {...lidTap} />
       </div>}
-      {!yard.night && <GardenButterflies />}
+      {!night && fairOutside(outside) && <GardenButterflies />}
     </div>
-    <div className="backyard-bubbles">{yard.night && FIREFLY_SPOTS.map((_, id) => yard.fireflies.includes(id) ? null
+    <div className="backyard-bubbles">{firefliesOutside(outside) && FIREFLY_SPOTS.map((_, id) => yard.fireflies.includes(id) ? null
       : <Firefly key={id} id={id} onCatch={() => { onAction({ type: 'catch-firefly', id }); onSound('chime') }} />)}
       {bubbles.map(bubble => <SoapBubble key={bubble.id} bubble={bubble}
       onGone={removeBubble} onPop={() => onSound('pop')} />)}</div>

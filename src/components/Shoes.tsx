@@ -7,6 +7,8 @@ export const SHOE_LABELS: Record<Pair, string> = {
   runners: 'Mint runners', 'high-tops': 'Starlight high-tops', 'rain-boots': 'Puddle boots',
   'trail-boots': 'Trail boots', flats: 'Ribbon flats', slippers: 'Bunny slippers', clogs: 'Garden clogs',
   'daisy-sandals': 'Daisy sandals', 'sea-sandals': 'Sea glass sandals', 'flip-flops': 'Sunset flip-flops',
+  'splash-boots': 'Blue splash rain boots', 'snow-boots': 'Fleece snow boots', 'maple-boots': 'Maple lace-up boots',
+  'petal-sneakers': 'Petal sneakers', 'palm-sandals': 'Palm sandals',
 }
 
 // One left shoe, toe pointing outwards. Its reflection fits the right foot.
@@ -67,6 +69,36 @@ const ART: Record<Pair, { sole: string; upper: ReactNode; footbed?: string }> = 
   'flip-flops': { sole: '#e79592', footbed: '#f8c4a7', upper: <>
     <path d="M-27 1q3-12 14-15 16-2 36 11l-1 6Q4-9-12-8-19-8-22 3Z" fill="#f28c9b" />
     <circle cx="-12" cy="-12" r="4" fill="#ffdf83" strokeWidth="1.4" />
+  </> },
+  'splash-boots': { sole: '#526d81', upper: <>
+    <path d="M-29 2q0-10 14-13l5-19 32 1 4 31q-31 8-55 0Z" fill="#87bccd" />
+    <path d="M-11-32h34v7h-35Z" fill="#6e9bad" />
+    <path d="M-27-2q13 1 17-4t14 0 20-3" fill="none" stroke="#fff2d5" strokeWidth="3.5" />
+    <circle cx="8" cy="-18" r="3" fill="#fde095" strokeWidth="1.1" />
+  </> },
+  'snow-boots': { sole: '#6d7093', upper: <>
+    <path d="M-30 2q-1-12 14-15l5-18 33-2 4 35q-31 7-56 0Z" fill="#9e9ac9" />
+    <path d="M-12-31q-1-5 4-5 5-3 11-1 5-2 12-1 8-2 9 4l-1 7q-4 4-9 2-7 3-13 1-8 3-14 0Z" fill="#fff3da" />
+    <path d="M8-22v14m-6-11 12 8m0-8L2-11" stroke="#f7ede7" strokeWidth="2" />
+    <path d="m-20 0 1 3m8-3 1 3m8-3 1 3" stroke="#867eab" strokeWidth="2" />
+  </> },
+  'maple-boots': { sole: '#755d58', upper: <>
+    <path d="M-30 2q0-11 14-14l6-15 30-3 6 32q-29 9-56 0Z" fill="#b8785e" />
+    <path d="M-9-27l29-3 2 7-32 3Z" fill="#d4a36c" />
+    <path d="M-8-18l11 1-12 4 12 1-12 5" fill="none" stroke="#f6d69a" strokeWidth="2.5" />
+    <path d="M11-16q10-3 9 7-7 3-9-7Z" fill="#ebbd80" strokeWidth="1.35" />
+  </> },
+  'petal-sneakers': { sole: '#fff0da', upper: <>
+    <path d="M-29 2q-1-10 13-14l9-9 12 5q11 2 18-1l4 19q-25 7-56 0Z" fill="#baaad5" />
+    <path d="M-29 0q3-8 12-10l5 13Z" fill="#f1e6d9" />
+    <path d="m-9-14 7 2m-11 2 7 2" stroke="#fff0db" />
+    <path d="M11-9q-5-7-8-3t4 4q-3 5 1 6t3-4q5 5 7 1t-4-4q2-5-1-6t-2 6Z" fill="#f8d6bb" strokeWidth="1.15" />
+    <circle cx="11" cy="-9" r="2" fill="#e7b667" stroke="none" />
+  </> },
+  'palm-sandals': { sole: '#a68363', footbed: '#efcf9d', upper: <>
+    <path d="M-26 3q4-13 16-20l5 5Q-18-1-20 4ZM-13-16q20 3 34-6l3 5Q8-5-11-10Z" fill="#799f80" />
+    <path d="M0-16q7-3 13-1l1 5q-8 1-15 2Z" fill="#efc885" strokeWidth="1.4" />
+    <path d="M-16-5q5-2 10 1" fill="none" stroke="#e0ddb4" strokeWidth="2" />
   </> },
 }
 

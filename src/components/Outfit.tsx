@@ -34,6 +34,11 @@ export const OUTFIT_LABELS: Record<Outfit, string> = {
   'coral-swimsuit': 'Coral ruffle swimsuit',
   'wave-swim-set': 'Ocean wave swim set',
   'sunshine-swimsuit': 'Sunshine one-piece',
+  'blossom-windbreaker': 'Blossom windbreaker',
+  'beach-set': 'Beach day set',
+  'maple-jacket': 'Maple scarf jacket',
+  'splash-slicker': 'Splash slicker',
+  'snow-puffer': 'Snowflake puffer coat',
 }
 
 interface ArtProps {
@@ -671,6 +676,63 @@ const ART: Record<Outfit, { back: Layer; front: Layer }> = {
       <path d="M250 359v-5m16 11 4-4m2 20h6m-12 16 4 4m-20 2v5m-16-11-4 4m-2-20h-6m12-16-4-4" fill="none" stroke="#b17b49" strokeWidth="3" strokeLinecap="round" />
     </>,
     front: ({ fur }) => <Arms fur={fur} />,
+  },
+  'blossom-windbreaker': {
+    back: () => <Torso fill="#b5a8d7" stroke="#8274a5" />,
+    front: ({ fur }) => <>
+      <path d="M158 377Q203 389 250 385q47 4 92-8l6 47q-4 21-30 22H182q-26-1-30-22Z" fill="#afcab6" stroke="#8274a5" strokeWidth="3" />
+      <path d="M250 355v90m-55-41-14 17m124-17 14 17" fill="none" stroke="#8274a5" strokeWidth="3" strokeLinecap="round" />
+      <path d="M245 379h10v11h-10Z" fill="#fff4d9" stroke="#8274a5" strokeWidth="2.5" strokeLinejoin="round" />
+      {flowers([[292, 397, 6], [208, 390, 5]], '#fff1e4', '#a98bb0', '#ebbc74')}
+      <Arms fur={fur} tone="#b5a8d7" line="#8274a5" cuff="#d9e0c7" />
+    </>,
+  },
+  'beach-set': {
+    back: () => <>
+      <Torso fill="#f3c998" stroke="#bc886e" />
+      <path d="M161 372q47 24 89 11 44-13 89 9m-179 5q47 24 90 11 44-13 89 9" fill="none" stroke="#fff1cf" strokeWidth="8" />
+      <path d="M205 354q45 26 90 0" fill="none" stroke="#e7a083" strokeWidth="7" strokeLinecap="round" />
+    </>,
+    front: ({ fur }) => <>
+      <path d="M151 414q99 13 198 0l4 29q-31 14-88 6l-15-10-15 10q-57 8-88-6Z" fill="#8db6a2" stroke="#628777" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M160 419q90 13 180 0m-125 10-14 13m84-13 14 13" fill="none" stroke="#d7e2b6" strokeWidth="4" strokeLinecap="round" />
+      <Arms fur={fur} tone="#f3c998" line="#bc886e" reach={386} cuff="#fff1cf" />
+    </>,
+  },
+  'maple-jacket': {
+    back: () => <Torso fill="#c78861" stroke="#966756" />,
+    front: ({ fur }) => <>
+      <path d="M155 423h190q-3 22-26 24H181q-23-2-26-24Z" fill="#a97159" stroke="#966756" strokeWidth="3" />
+      <path d="M250 372v75m-60-48 20 10m100-10-20 10" fill="none" stroke="#92624d" strokeWidth="3.5" strokeLinecap="round" />
+      <Arms fur={fur} tone="#c78861" line="#966756" cuff="#a97159" />
+      <path d="M278 366h28l-2 66-7-4-6 5-5-5-7 4Z" fill="#efc46f" stroke="#ad8052" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M187 355q62 25 126 0" stroke="#ad8052" strokeWidth="22" fill="none" strokeLinecap="round" />
+      <path d="M187 355q62 25 126 0" stroke="#efc46f" strokeWidth="16" fill="none" strokeLinecap="round" />
+      <path d="M283 405h18m-18 7h18m-18 7h18" stroke="#da935e" strokeWidth="3" />
+    </>,
+  },
+  'splash-slicker': {
+    back: () => <Torso fill="#80b8bb" stroke="#467b83" />,
+    front: ({ fur }) => <>
+      <path d="M164 364H336L362 438q-112 25-224 0Z" fill="#80b8bb" stroke="#467b83" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M154 426q96 16 192 0" fill="none" stroke="#e5ead0" strokeWidth="7" />
+      <path d="M244 365h12v81h-12Z" fill="#9dced0" stroke="#467b83" strokeWidth="2.5" />
+      <path d="M250 383h.1m-.1 16h.1m-.1 16h.1m-.1 16h.1" stroke="#fbdf8f" strokeWidth="6" strokeLinecap="round" />
+      <path d="M296 379q-14 16-8 22 9 7 17-2 4-5-9-20Z" fill="#e3f4eb" stroke="#467b83" strokeWidth="2.5" />
+      <Arms fur={fur} tone="#80b8bb" line="#467b83" cuff="#e5ead0" />
+    </>,
+  },
+  'snow-puffer': {
+    back: () => <Torso fill="#9b9ec9" stroke="#6d729f" />,
+    front: ({ fur }) => <>
+      <path d="M159 377q-18 13-8 29-9 17 4 28 9 15 30 15h130q21 0 30-15 13-11 4-28 10-16-8-29Z" fill="#a9afd6" stroke="#6d729f" strokeWidth="3" />
+      <path d="M155 393q95 14 190 0m-192 22q97 15 194 0m-181 21q84 10 168 0" fill="none" stroke="#858db7" strokeWidth="3" />
+      <Arms fur={fur} tone="#a9afd6" line="#6d729f" cuff="#f7efdd" />
+      <path d="M250 376v73" fill="none" stroke="#6d729f" strokeWidth="5" />
+      <path d="M247 382h6v12h-6Z" fill="#eed293" stroke="#6d729f" strokeWidth="2" strokeLinejoin="round" />
+      {furTrim('M187 356Q250 386 313 356')}
+      <path d={snowflakes([[296, 409, 12]])} stroke="#f7f4eb" strokeWidth="3" strokeLinecap="round" />
+    </>,
   },
 }
 

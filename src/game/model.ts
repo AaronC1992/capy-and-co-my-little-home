@@ -38,7 +38,10 @@ export type Necklace = typeof NECKLACES[number]
 export type ClipKind = typeof CLIP_KINDS[number]
 export const WEARABLES = { hat: HATS, glasses: GLASSES, headband: HEADBANDS, bracelet: BRACELETS, necklace: NECKLACES } as const
 export type WearSlot = keyof typeof WEARABLES
-export const SHOES = ['none', 'runners', 'high-tops', 'rain-boots', 'trail-boots', 'flats', 'slippers', 'clogs', 'daisy-sandals', 'sea-sandals', 'flip-flops'] as const
+export const SHOES = [
+  'none', 'runners', 'high-tops', 'rain-boots', 'trail-boots', 'flats', 'slippers', 'clogs', 'daisy-sandals', 'sea-sandals', 'flip-flops',
+  'splash-boots', 'snow-boots', 'maple-boots', 'petal-sneakers', 'palm-sandals',
+] as const
 export type Shoes = typeof SHOES[number]
 export const LASHES = ['none', 'natural', 'long', 'curly', 'doll', 'sparkle', 'rainbow'] as const
 export const EYESHADOWS = ['none', 'pink', 'lilac', 'sky', 'peach', 'gold', 'rainbow'] as const
@@ -60,6 +63,7 @@ export const OUTFITS = [
   'tee', 'garland', 'wizard', 'sailor', 'apron', 'pajamas', 'poncho', 'tuxedo', 'fairy',
   'sundress', 'mermaid', 'kimono', 'strawberry', 'unicorn', 'frost', 'butterfly', 'cupcake', 'heart',
   'coral-swimsuit', 'wave-swim-set', 'sunshine-swimsuit', 'daisy',
+  'blossom-windbreaker', 'beach-set', 'maple-jacket', 'splash-slicker', 'snow-puffer',
 ] as const
 export type Outfit = typeof OUTFITS[number]
 export const DEFAULT_OUTFIT: Outfit = 'cozy'

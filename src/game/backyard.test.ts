@@ -38,11 +38,10 @@ describe('backyard play', () => {
     let yard = backyardState()
     const first = { type: 'catch-firefly', id: 0 } as const
     expect(updateBackyard(yard, first)).toBe(yard)
-    yard = updateBackyard(yard, { type: 'toggle-night' })
-    for (let id = 0; id < YARD_LIMIT; id++) yard = updateBackyard(yard, { type: 'catch-firefly', id })
+    for (let id = 0; id < YARD_LIMIT; id++) yard = updateBackyard(yard, { type: 'catch-firefly', id }, true)
     expect(yard.fireflies).toHaveLength(10)
-    expect(updateBackyard(yard, first)).toBe(yard)
-    expect(updateBackyard(yard, { type: 'catch-firefly', id: 10 })).toBe(yard)
+    expect(updateBackyard(yard, first, true)).toBe(yard)
+    expect(updateBackyard(yard, { type: 'catch-firefly', id: 10 }, true)).toBe(yard)
     const target = { friend: 'mochi', side: 'right' } as const
     yard = updateBackyard(yard, { type: 'hold-jar', target })
     expect(yard.jar).toEqual(target)

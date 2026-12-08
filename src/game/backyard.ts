@@ -21,7 +21,8 @@ export function pondLanding(point: Spot): Spot {
 }
 
 export interface BackyardState {
-  night: boolean
+  // Legacy saves kept their own day and night just for the backyard.
+  night?: boolean
   beds: Partial<Record<BackyardBed, number>>
   loose: readonly FlowerTray[]
   nextFlower: number
@@ -33,7 +34,6 @@ export interface BackyardState {
 }
 
 export type BackyardAction =
-  | { type: 'toggle-night' }
   | { type: 'water-bed'; bed: BackyardBed }
   | { type: 'pick-flower'; bed: BackyardBed }
   | { type: 'place-flower'; id: number; target: YardPaw | 'vase' }
@@ -45,7 +45,7 @@ export type BackyardAction =
   | { type: 'set-down-jar' }
 
 const EMPTY_BACKYARD: BackyardState = {
-  night: false, beds: {}, loose: [], nextFlower: 1, bouquets: {}, vase: [], vaseWater: false, fireflies: [],
+  beds: {}, loose: [], nextFlower: 1, bouquets: {}, vase: [], vaseWater: false, fireflies: [],
 }
 
 export function backyardState(state?: BackyardState, grown: readonly BackyardBed[] = []): BackyardState {
@@ -74,9 +74,8 @@ function flowersAt(state: BackyardState, target: YardPaw | 'vase') {
   return target === 'vase' ? state.vase : state.bouquets[target.friend]?.[target.side] ?? []
 }
 
-export function updateBackyard(state: BackyardState, action: BackyardAction): BackyardState {
+export function updateBackyard(state: BackyardState, action: BackyardAction, firefliesOut = false): BackyardState {
   switch (action.type) {
-    case 'toggle-night': return { ...state, night: !state.night }
     case 'water-bed':
       return state.beds[action.bed] === FLOWERS_PER_BED ? state : { ...state, beds: { ...state.beds, [action.bed]: FLOWERS_PER_BED } }
     case 'pick-flower': {
@@ -97,7 +96,7 @@ export function updateBackyard(state: BackyardState, action: BackyardAction): Ba
     }
     case 'water-vase': return state.vaseWater ? state : { ...state, vaseWater: true }
     case 'catch-firefly':
-      return state.night && boundedCount(action.id, YARD_LIMIT - 1) && !state.fireflies.includes(action.id)
+      return firefliesOut && boundedCount(action.id, YARD_LIMIT - 1) && !state.fireflies.includes(action.id)
         ? { ...state, fireflies: [...state.fireflies, action.id] } : state
     case 'release-fireflies': return state.fireflies.length ? { ...state, fireflies: [] } : state
     case 'hold-jar':
@@ -120,7 +119,7 @@ const flowerList = (value: unknown): value is BackyardBed[] => Array.isArray(val
 export function isBackyardState(value: unknown): value is BackyardState {
   if (!record(value)) return false
   const { night, beds, loose, nextFlower, bouquets, vase, vaseWater, fireflies, jar } = value
-  if (typeof night !== 'boolean' || typeof vaseWater !== 'boolean' || !flowerList(vase)) return false
+  if ((night !== undefined && typeof night !== 'boolean') || typeof vaseWater !== 'boolean' || !flowerList(vase)) return false
   if (!record(beds) || !Object.entries(beds).every(([bed, count]) => isBed(bed) && boundedCount(count, FLOWERS_PER_BED))) return false
   if (!boundedCount(nextFlower, Number.MAX_SAFE_INTEGER) || nextFlower < 1 || !Array.isArray(loose) || loose.length > YARD_LIMIT
     || !loose.every(item => record(item) && boundedCount(item.id, nextFlower - 1) && item.id > 0 && isBed(item.bed))

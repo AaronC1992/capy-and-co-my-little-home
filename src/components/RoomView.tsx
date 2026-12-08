@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent, ReactNode, Ref } from 'react'
 import type { RoomId } from '../game/home'
 import type { Spot } from '../game/model'
+import type { OutsideConditions } from '../game/weather'
 import { SalonRoom } from './SalonRoom'
 
 // A mouse has to slide this far on the room before it pans, so a click stays a click.
@@ -11,6 +12,8 @@ const PAN_SLOP = 6
 const GLIDE_FRICTION = 0.94
 const GLIDE_STOP = 0.02
 const GLIDE_MAX = 4
+const PHASE_LABELS = { morning: 'Morning', day: 'Daytime', dusk: 'Dusk', night: 'Night' } as const
+const WEATHER_LABELS = { clear: 'clear skies', cloudy: 'cloudy', rain: 'rain', storm: 'a storm', snow: 'snow' } as const
 
 function reducedMotion() {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -61,7 +64,7 @@ interface Pan { id: number; from: number; scroll: number; moved: boolean; speed:
 
 // When the panorama is wider than its window, a finger swipes it natively; a mouse or pen drags the walls or
 // floor here. Only the room picture pans it, so pressing a friend, a name tag or a soap bubble never does.
-export function RoomView({ room, fireplaceOn = true, stageRef, children }: { room: RoomId; fireplaceOn?: boolean; stageRef?: Ref<HTMLDivElement>; children?: ReactNode }) {
+export function RoomView({ room, outside, fireplaceOn = true, stageRef, children }: { room: RoomId; outside?: OutsideConditions; fireplaceOn?: boolean; stageRef?: Ref<HTMLDivElement>; children?: ReactNode }) {
   const view = useRef<HTMLDivElement>(null)
   const pan = useRef<Pan | null>(null)
   const suppressDoorClick = useRef(false)
@@ -165,8 +168,9 @@ export function RoomView({ room, fireplaceOn = true, stageRef, children }: { roo
     onClickCapture={event => {
       if (suppressDoorClick.current && event.detail && event.target instanceof Element && event.target.closest('.wardrobe-door')) event.stopPropagation()
     }}>
+    {outside && <span className="sr-only" role="status">{PHASE_LABELS[outside.phase]} in {outside.season}, with {WEATHER_LABELS[outside.weather]}.</span>}
     <div ref={stageRef} className="room-stage">
-      <SalonRoom room={room} />
+      <SalonRoom room={room} outside={outside} />
       {children}
     </div>
   </div>

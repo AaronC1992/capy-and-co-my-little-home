@@ -13,6 +13,7 @@ import { CLIP_LABELS } from './Accessories'
 import type { Lifted } from './Accessories'
 import { RoomView } from './RoomView'
 import type { RoomId, PlushieId } from '../game/home'
+import type { OutsideConditions } from '../game/weather'
 import type { ResidentPicture, Serving } from './RoomResidents'
 import type { DanceId } from '../game/dances'
 import { SoapBubble } from './SoapBubble'
@@ -50,6 +51,7 @@ interface Props {
   fps?: number
   active?: boolean
   room: RoomId
+  outside?: OutsideConditions
   fireplaceOn?: boolean
   dance?: DanceId
   holding?: PlushieId
@@ -131,7 +133,7 @@ interface Feeling {
   busy: boolean
 }
 
-export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, canUndo, graphics = 'high', fps = 60, active = true, room, fireplaceOn, dance, holding, hugBeat, serving, shampooBeat = 0, rinsing, shelfFlutter, renderResidents }: Props) {
+export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, canUndo, graphics = 'high', fps = 60, active = true, room, outside, fireplaceOn, dance, holding, hugBeat, serving, shampooBeat = 0, rinsing, shelfFlutter, renderResidents }: Props) {
   const decorating = room === 'bedroom'
   const stylingHair = room === 'bathroom'
   const panelRef = useRef<HTMLElement>(null)
@@ -705,7 +707,7 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
       <button className="round-button" aria-label="Undo last change" disabled={!canUndo} onClick={() => restore({ type: 'undo' })}><Icon name="undo" /></button>
       <button className="round-button" aria-label={decorating ? 'Reset clothes and accessories' : 'Reset hair, makeup and nails'} onClick={() => restore({ type: 'reset', room })}><Icon name="reset" /></button>
     </div>}
-    <RoomView room={room} fireplaceOn={fireplaceOn} stageRef={stageRef}>
+    <RoomView room={room} outside={outside} fireplaceOn={fireplaceOn} stageRef={stageRef}>
       {renderResidents((pickedUp, bubbleSide, sleeping, backyard) => <Capybara
         look={look}
         graphics={graphics}

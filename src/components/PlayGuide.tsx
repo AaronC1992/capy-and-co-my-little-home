@@ -16,6 +16,7 @@ import { BakedArt, BlenderArt, CuttingBoardArt, DrinkArt, EmptyCupArt, Ingredien
 import { CameraArt } from './LivingItems'
 import { NailPlate, PawPad, PolishBrush } from './NailArt'
 import { OutfitIcon } from './Outfit'
+import { OutdoorSky, WeatherParticles } from './OutsideArt'
 import { PlushIcon } from './Plushies'
 
 const MOCHI = createLook('mochi')
@@ -37,7 +38,9 @@ const LESSONS = [
   { id: 'bake', label: 'Bake a treat', icon: <BakedArt recipe="cookies" ingredients={['chocolate']} />, caption: 'Find the base ingredients in the recipe book, add a flavor, pour the bowl into a pan, then bake it in the oven.' },
   { id: 'backyard', label: 'Backyard play', icon: <span>{ROOM_ICONS.backyard}</span>, caption: 'Water the planters with the can, then tap a flower to pick it. Drag flowers to a friend or the vase. Drag a friend onto the swing and tap the swing to start or stop it.' },
   { id: 'fireflies', label: 'Fireflies', icon: <svg viewBox="0 0 62 64"><FireflyJar flies={[0, 1, 2]} /></svg>,
-    caption: 'Tap the sun, then tap a firefly to catch it in the jar. Drag the jar to a friend so they can hold it. Tap the moon to bring back the day.' },
+    caption: 'On a dry day, tap the sun. Tap a firefly to catch it in the jar. Drag the jar to a friend so they can hold it. Tap the moon to bring back the day.' },
+  { id: 'weather', label: 'Weather', icon: <svg viewBox="0 0 48 48"><path d="M9 29q-5 0-5-5 0-7 8-7 2-11 13-11 8 1 11 10 8 0 8 7t-7 6Z" fill="#d5e5ea" stroke="#698596" strokeWidth="2" /><path d="m12 34-3 6m14-6-3 6m14-6-3 6" stroke="#698596" strokeWidth="2.5" strokeLinecap="round" /></svg>,
+    caption: 'Tap a cloud in the backyard to change the weather outside every window.' },
   { id: 'cuddle', label: 'Toys', icon: <PlushIcon plush="bear" />, caption: 'Drag a teddy to a friend for a cuddle.' },
   { id: 'photo', label: 'Pictures', icon: <Icon name="camera" size={24} />, caption: 'Tap the camera. Tap Snap! to save your picture.' },
 ] as const
@@ -288,6 +291,17 @@ function Illustration({ lesson }: { lesson: Lesson }) {
           <Gesture from={[112, 54]} delay={.55} />
         </GuideFrame>
       </>
+    case 'weather':
+      return (['cloudy', 'rain'] as const).map((weather, index) => {
+        const conditions = { season: 'spring', phase: 'day', weather } as const
+        return <GuideFrame key={weather}>
+          <OutdoorSky conditions={conditions} width={220} height={196} horizon={147} orb={[164, 63, 22]} clouds={[[26, 43, 110, 50]]} />
+          <path d="M0 132q52-18 112-5t108-3v72H0Z" fill="#9fbd86" />
+          <path d="M0 163q53-22 105-7t115-3v43H0Z" fill="#c5d599" />
+          <WeatherParticles conditions={conditions} width={220} height={196} />
+          {index === 0 ? <Gesture from={[84, 71]} /> : <Friend look={{ ...MOCHI, outfit: 'splash-slicker', shoes: 'splash-boots' }} x={53} y={50} />}
+        </GuideFrame>
+      })
     case 'cuddle':
       return <>
         <GuideFrame>

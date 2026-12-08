@@ -54,19 +54,27 @@ nav { display: flex; align-items: center; gap: 22px; }
 .backyard-control > svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .backyard-control:focus-visible, .backyard-watering-can:focus-visible { outline-offset: 1px; }
 .backyard-tree:focus-visible { background: #fff2c555; }
-.yard-sky-switch { border-radius: 50%; }
-.yard-swing-zone { position: absolute; pointer-events: none; }
-.yard-swing-zone, .yard-night-sky, .yard-stars { opacity: 0; }
-.yard-night-sky, .yard-stars, .yard-clouds { transition: opacity 1.25s ease; }
-.yard-sun, .yard-moon { transition: transform 1.25s ease-in-out, opacity .75s ease; }
-.yard-moon { transform: translateY(184px); opacity: 0; }
-.yard-land { transition: filter 1.25s ease; }
-.room-stage:has(.backyard-items[data-night="true"]) .yard-night-sky,
-.room-stage:has(.backyard-items[data-night="true"]) .yard-stars { opacity: 1; }
-.room-stage:has(.backyard-items[data-night="true"]) .yard-clouds { opacity: .15; }
-.room-stage:has(.backyard-items[data-night="true"]) .yard-land { filter: saturate(.69) brightness(.61) hue-rotate(9deg); }
-.room-stage:has(.backyard-items[data-night="true"]) .yard-sun { transform: translateY(184px); opacity: 0; }
-.room-stage:has(.backyard-items[data-night="true"]) .yard-moon { transform: translateY(0); opacity: 1; }
+.yard-sky-switch, .yard-weather-cloud { border-radius: 50%; }
+.yard-sky-switch:focus-visible, .yard-weather-cloud:focus-visible { outline-color: #506974; background: #fff6e14d; }
+.yard-swing-zone { position: absolute; pointer-events: none; opacity: 0; }
+.weather-sky-tone { transition: stop-color 1.2s ease; }
+.weather-stars, .weather-clouds { transition: opacity 1.2s ease, fill .8s ease; }
+.weather-orb { transition: transform 1.15s ease-in-out, opacity .8s ease; }
+.yard-land, .outdoor-land { transition: filter 1.2s ease; }
+.room-stage:has(> .salon-room[data-phase="night"]) .yard-land, .salon-room[data-phase="night"] .outdoor-land { filter: saturate(.69) brightness(.61) hue-rotate(9deg); }
+.room-stage:has(> .salon-room[data-phase="dusk"]) .yard-land, .salon-room[data-phase="dusk"] .outdoor-land { filter: saturate(.83) brightness(.87); }
+.weather-particles { pointer-events: none; }
+.weather-fall { animation: weather-fall 6.2s linear infinite; }
+.weather-fall[data-fall="rain"] { animation-duration: .88s; }
+.weather-fall[data-fall="storm"] { animation-duration: .56s; }
+.weather-fall[data-fall="leaves"] { animation-duration: 8.6s; }
+.weather-lightning { opacity: .12; animation: weather-lightning 9s linear infinite; }
+.weather-puddle-ring { animation: backyard-shimmer 1.6s ease-in-out infinite alternate; }
+@keyframes weather-fall { to { transform: translate(var(--fall-x), var(--fall-y)); } }
+@keyframes weather-lightning {
+  0%, 39%, 46%, 100% { opacity: .12; }
+  41% { opacity: .88; }
+}
 .yard-firefly { border-radius: 50%; z-index: 1; }
 .yard-firefly-glow { animation: yard-firefly 2.4s ease-in-out infinite; }
 .yard-jar-firefly { animation: yard-firefly 2s ease-in-out infinite; }
@@ -90,8 +98,6 @@ nav { display: flex; align-items: center; gap: 22px; }
 .backyard-swing-seat { transform-origin: 85px 7px; }
 .backyard-swing-seat.swinging { animation: backyard-swing 2.3s ease-in-out infinite; }
 .backyard-swing-shadow.swinging { transform-box: fill-box; transform-origin: center; animation: backyard-swing-shadow 2.3s ease-in-out infinite; }
-.backyard-cloud { animation: backyard-cloud 24s ease-in-out infinite alternate; }
-.backyard-cloud-slow { animation-duration: 33s; animation-delay: -12s; }
 .backyard-canopy { transform-box: fill-box; transform-origin: center bottom; animation: backyard-breeze 5.8s ease-in-out infinite alternate; }
 .backyard-squirrel { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .backyard-squirrel-dash { animation: backyard-squirrel-appear linear both; }
@@ -119,7 +125,6 @@ nav { display: flex; align-items: center; gap: 22px; }
 @keyframes backyard-shimmer { from { opacity: .42; } to { opacity: .9; } }
 @keyframes backyard-swing { 25% { rotate: -15deg; } 75% { rotate: 15deg; } }
 @keyframes backyard-swing-shadow { 25% { transform: translateX(26px) scale(.9); } 75% { transform: translateX(-26px) scale(.9); } }
-@keyframes backyard-cloud { to { translate: 34px 2px; } }
 @keyframes backyard-breeze { from { rotate: -1deg; } to { rotate: 1deg; } }
 @keyframes backyard-squirrel-appear { 0%, 100% { opacity: 0; } 7%, 94% { opacity: 1; } }
 @keyframes backyard-squirrel-tail { from { rotate: -8deg; } to { rotate: 9deg; } }
@@ -200,6 +205,10 @@ nav { display: flex; align-items: center; gap: 22px; }
 .baking-pan.pan-pouring { z-index: 5; }
 .pan-pouring > svg { overflow: visible; }
 @media (prefers-reduced-motion: no-preference) {
+  [data-low-power="true"] .weather-fall { animation: weather-fall 6.2s steps(62) infinite !important; }
+  [data-low-power="true"] .weather-fall[data-fall="rain"] { animation: weather-fall .88s steps(22) infinite !important; }
+  [data-low-power="true"] .weather-fall[data-fall="storm"] { animation: weather-fall .56s steps(14) infinite !important; }
+  [data-low-power="true"] .weather-fall[data-fall="leaves"] { animation: weather-fall 8.6s steps(86) infinite !important; }
   [data-low-power="false"] .baking-station:has(.pan-pouring) .baking-bowl > svg { visibility: hidden; }
 }
 .batter-bowl-tilt { opacity: 0; animation: batter-tip .62s ease-in-out both; }

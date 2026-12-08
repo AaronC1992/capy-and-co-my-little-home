@@ -4,6 +4,8 @@ import { EMPTY_KITCHEN, isKitchenState, isPreparedServing, migrateKitchen, prepa
 import type { KitchenState, PrepAction, PreparedServing } from './kitchen'
 import { BACKYARD_BEDS, backyardState, isBackyardState, updateBackyard } from './backyard'
 import type { BackyardAction, BackyardBed, BackyardState } from './backyard'
+import { isWeatherClock } from './weather'
+import type { WeatherClock } from './weather'
 
 export const ROOMS = ['living-room', 'bathroom', 'bedroom', 'kitchen', 'backyard'] as const
 export type RoomId = typeof ROOMS[number]
@@ -59,6 +61,7 @@ export interface HomeState {
   fireplaceOn?: boolean
   backyardFlowers?: BackyardBed[]
   backyard?: BackyardState
+  weatherClock?: WeatherClock
   musicPlaying: boolean
   snack: Snack | null
   activity: { kind: HomeActivity; resident: CharacterId; snack?: ServedSnack } | null
@@ -105,7 +108,7 @@ export type HomeAction =
   | { type: 'feed'; snack: Snack }
   | { type: 'prepare'; action: PrepAction }
   | { type: 'serve'; id: number }
-  | { type: 'backyard'; action: BackyardAction }
+  | { type: 'backyard'; action: BackyardAction; firefliesOut?: boolean }
 
 const MAX_NEED = 5
 
@@ -136,9 +139,10 @@ function isPositionMap(value: unknown, isKey: (key: string) => boolean) {
 export function isHomeState(value: unknown): value is HomeState {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const home = value as Record<string, unknown>
-  if (Object.keys(home).some((key) => !['room', 'musicPlaying', 'snack', 'activity', 'positions', 'mochiPositions', 'sleepers', 'plushies', 'lampsOff', 'kitchen', 'fireplaceOn', 'backyardFlowers', 'backyard'].includes(key))) return false
+  if (Object.keys(home).some((key) => !['room', 'musicPlaying', 'snack', 'activity', 'positions', 'mochiPositions', 'sleepers', 'plushies', 'lampsOff', 'kitchen', 'fireplaceOn', 'backyardFlowers', 'backyard', 'weatherClock'].includes(key))) return false
   if (home.fireplaceOn !== undefined && typeof home.fireplaceOn !== 'boolean') return false
   if (home.backyard !== undefined && !isBackyardState(home.backyard)) return false
+  if (home.weatherClock !== undefined && !isWeatherClock(home.weatherClock)) return false
   if (home.backyardFlowers !== undefined && (!Array.isArray(home.backyardFlowers)
     || !home.backyardFlowers.every(bed => BACKYARD_BEDS.some(valid => valid === bed))
     || new Set(home.backyardFlowers).size !== home.backyardFlowers.length)) return false
@@ -219,7 +223,7 @@ export function homeReducer(home: HomeState, action: HomeAction, resident: Chara
   if (action.type === 'backyard') {
     if (home.room !== 'backyard') return home
     const previous = backyardState(home.backyard, home.backyardFlowers)
-    const backyard = updateBackyard(previous, action.action)
+    const backyard = updateBackyard(previous, action.action, action.firefliesOut)
     return backyard === previous ? home : { ...home, backyard }
   }
   if (action.type === 'prepare') {

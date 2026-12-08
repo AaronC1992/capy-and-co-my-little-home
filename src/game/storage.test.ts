@@ -9,6 +9,8 @@ import { freshHome, homeReducer, residentsInRoom, ROOMS } from './home'
 import type { RoomId } from './home'
 import { BAKE_RECIPES, EMPTY_KITCHEN, INGREDIENTS, bakingOnly, frozenFruit } from './kitchen'
 import type { Ingredient } from './kitchen'
+import { backyardState } from './backyard'
+import { changeOutside, newWeatherClock, outsideAt } from './weather'
 
 function memoryStorage(): StoragePort {
   const entries = new Map<string, string>()
@@ -23,6 +25,19 @@ function threeFriendSave() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('local persistence', () => {
+  it('saves the shared forecast and still loads an older backyard with its own night flag', () => {
+    const storage = memoryStorage()
+    const data = freshSave()
+    data.home.backyard = { ...backyardState(), night: true, fireflies: [2] }
+    expect(saveGame(storage, data)).toBeNull()
+    expect(loadGame(storage)).toEqual({ data, error: null })
+    const now = 1_790_000_000_000
+    data.home.weatherClock = changeOutside(newWeatherClock(now, true), 'weather', now)
+    expect(saveGame(storage, data)).toBeNull()
+    const loaded = loadGame(storage)
+    expect(loaded).toEqual({ data, error: null })
+    expect(outsideAt(loaded.data.home.weatherClock!, now + 1_000)).toMatchObject({ phase: 'night', weather: 'cloudy' })
+  })
   it('keeps unfinished plates and blended drinks across reload with their original ingredients', () => {
     const storage = memoryStorage()
     const data = freshSave()

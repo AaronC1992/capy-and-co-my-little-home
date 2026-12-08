@@ -60,7 +60,7 @@ interface Carry {
 export function ShelfItem({ id, label, base: [x, y], active, enabled = active !== null, onUse, onToggle, onDrop, onDropTarget, onLetGo, onSettle, onDragChange, pressed, className, motion, dropZone, dropUses = true, children, renderCarry }: {
   id: string; label: string; base: [number, number]; active: CharacterId | null
   children: ReactNode; enabled?: boolean; pressed?: boolean; renderCarry?: (carry: Carry) => ReactNode
-  className?: string; motion?: CSSProperties; onDrop?: (base: Spot, recipient: CharacterId | null) => void; onLetGo?: (recipient: CharacterId | null) => void; onSettle?: () => void
+  className?: string; motion?: CSSProperties; onDrop?: (base: Spot, recipient: CharacterId | null, target: Element | null) => void; onLetGo?: (recipient: CharacterId | null) => void; onSettle?: () => void
   onDropTarget?: (target: Element | null, point: Spot) => void
   onDragChange?: (dragging: boolean) => void
   dropZone?: string
@@ -122,7 +122,8 @@ export function ShelfItem({ id, label, base: [x, y], active, enabled = active !=
       // The carried can's base, in the picture's own 1520-wide units; letting go outside the room puts it back.
       if (shelf && inside) {
         const unit = shelf.width / 1520
-        onDrop({ x: (event.clientX - carry.offset.x + carry.width / 2 - shelf.left) / unit, y: (event.clientY - carry.offset.y + carry.height - shelf.top) / unit }, recipient?.id ?? null)
+        onDrop({ x: (event.clientX - carry.offset.x + carry.width / 2 - shelf.left) / unit, y: (event.clientY - carry.offset.y + carry.height - shelf.top) / unit },
+          recipient?.id ?? null, roomViewOf(hit) === carry.room ? hit : null)
       }
     } else if (recipient) { if (dropUses) onUse?.(recipient.id) }
     else if (onToggle && !carry.moved && hit === event.currentTarget && Math.hypot(event.clientX - carry.start.x, event.clientY - carry.start.y) < 6) onToggle()

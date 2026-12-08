@@ -1,6 +1,7 @@
 import { CHARACTERS } from './model'
 import type { CharacterId } from './model'
 import type { Point } from './hair'
+import { DISCOVERY_STICKERS } from './discoveries'
 
 export const BACKGROUNDS = [
   'studio', 'beach', 'stars', 'garden', 'rainbow', 'party', 'sunset', 'forest', 'snow',
@@ -9,11 +10,12 @@ export const BACKGROUNDS = [
 export const FRAMES = ['none', 'polaroid', 'hearts', 'flowers', 'gold', 'film', 'stars', 'scallop', 'paws'] as const
 // The faces a capybara can pull for the camera.
 export const FACES = ['calm', 'happy', 'giggle', 'surprised'] as const
-export const STICKER_KINDS = [
+export const DEFAULT_STICKERS = [
   'heart', 'star', 'sparkle', 'flower', 'rainbow', 'cloud', 'balloon', 'paw',
   'crown', 'partyhat', 'sunglasses', 'bow', 'butterfly', 'moon', 'sun', 'note',
   'icecream', 'cupcake', 'yuzu', 'leaf', 'bubbles', 'burst',
 ] as const
+export const STICKER_KINDS = [...DEFAULT_STICKERS, ...Object.values(DISCOVERY_STICKERS)] as const
 // Looks laid over the whole picture, and sparkly things drifting across it.
 export const FILTERS = ['none', 'warm', 'cool', 'vintage', 'mono', 'sepia', 'vivid', 'dreamy', 'rose'] as const
 export const EFFECTS = ['none', 'vignette', 'sunbeams', 'bokeh', 'snowfall', 'petals', 'glitter'] as const

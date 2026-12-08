@@ -7,6 +7,7 @@ export interface OutsideConditions {
   season: Season
   weather: Weather
   phase: DayPhase
+  rainbow?: boolean
 }
 
 export const SPRING_MORNING: OutsideConditions = { season: 'spring', weather: 'clear', phase: 'morning' }

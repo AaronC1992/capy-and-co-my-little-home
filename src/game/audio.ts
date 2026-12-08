@@ -116,6 +116,17 @@ export class SalonAudio {
   }
 
   // Starts sound inside a tap or key press, since phones only let the radio be heard after one.
+  async playNotes(pitches: readonly number[], soft = false) {
+    await this.wake()
+    const context = this.context
+    if (context?.state !== 'running') return
+    const now = context.currentTime
+    pitches.forEach((pitch, index) => this.note(context, now, {
+      at: index * .13, type: soft ? 'sine' : 'triangle', pitch: [pitch],
+      length: soft ? .1 : .2, volume: .075,
+    }))
+  }
+
   async wake(): Promise<void> {
     if (typeof AudioContext === 'undefined') throw new Error('This browser does not support Web Audio.')
     this.context ??= new AudioContext()

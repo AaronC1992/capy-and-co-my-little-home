@@ -23,6 +23,8 @@ export const STICKER_LABELS: Record<StickerKind, string> = {
   heart: 'Heart', star: 'Star', sparkle: 'Sparkle', flower: 'Flower', rainbow: 'Rainbow', cloud: 'Cloud', balloon: 'Balloon', paw: 'Paw print',
   crown: 'Crown', partyhat: 'Party hat', sunglasses: 'Sunglasses', bow: 'Bow', butterfly: 'Butterfly', moon: 'Moon', sun: 'Sunshine', note: 'Music note',
   icecream: 'Ice cream', cupcake: 'Cupcake', yuzu: 'Yuzu', leaf: 'Leaf', bubbles: 'Bubbles', burst: 'Starburst',
+  'secret-frog': 'Lily-pad frog', 'secret-penguin': 'Freezer penguin', 'secret-owl': 'Nighttime owl', 'secret-mouse': 'Tiny mouse',
+  'secret-snail': 'Garden snail', 'secret-fish': 'Pond fish', 'secret-hedgehog': 'Shed hedgehog',
 }
 export const FILTER_LABELS: Record<Filter, string> = {
   none: 'Original', warm: 'Sunny', cool: 'Chilly', vintage: 'Vintage', mono: 'Black & white', sepia: 'Old photo', vivid: 'Vivid', dreamy: 'Dreamy', rose: 'Rosy',

@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { SECRET_RECIPES } from '../game/discoveries'
+import type { SecretRecipe } from '../game/discoveries'
 import { BAKE_RECIPES, INGREDIENTS, RECIPES, bakingFlavors, canAddToBowl, hasBatter, servingName } from '../game/kitchen'
 import type { Baking, BakingAddition, Ingredient, KitchenState, PanSoil, PrepAction, Recipe } from '../game/kitchen'
 import { SoapBar } from './BathroomRoom'
@@ -132,15 +134,21 @@ function BookCover() {
   </svg>
 }
 
-function RecipeBook({ baking, onClose }: { baking: Baking; onClose: () => void }) {
+function RecipeBook({ baking, secrets, onClose }: { baking: Baking; secrets: readonly SecretRecipe[]; onClose: () => void }) {
   const [page, setPage] = useState(0)
-  const recipe = RECIPES[page], { label, base, ideas } = BAKE_RECIPES[recipe]
+  const extra = secrets[page - RECIPES.length]
+  const secret = extra && SECRET_RECIPES[extra]
+  const recipe = secret ? secret.pan : RECIPES[page]
+  const { base } = BAKE_RECIPES[recipe]
+  const label = secret ? secret.label : BAKE_RECIPES[recipe].label
+  const ideas = secret ? secret.flavors : BAKE_RECIPES[recipe].ideas
+  const titles = [...RECIPES.map(item => BAKE_RECIPES[item].label), ...secrets.map(item => SECRET_RECIPES[item].label)]
   return <Modal title="Recipe book" onClose={onClose}>
     <div className="recipe-book">
       <div key={recipe} className="recipe-spread" role="group" aria-label={'Recipe for ' + label}>
         <div className="recipe-page recipe-left">
           <h3>{label}</h3>
-          <div className="recipe-result"><BakedArt recipe={recipe} ingredients={[ideas[0]]} /></div>
+          <div className="recipe-result"><BakedArt recipe={recipe} ingredients={secret ? ideas : [ideas[0]]} /></div>
           <div className="recipe-flavors" aria-label="Ideas for optional flavors">
             {ideas.map(ingredient => <span key={ingredient} role="img" aria-label={INGREDIENTS[ingredient].label}><IngredientArt ingredient={ingredient} /></span>)}
           </div>
@@ -158,20 +166,21 @@ function RecipeBook({ baking, onClose }: { baking: Baking; onClose: () => void }
       <div className="recipe-book-nav">
         <button className="round-button recipe-previous" type="button" aria-label="Previous recipe" disabled={page === 0} onClick={() => setPage(page - 1)}><Icon name="arrow" /></button>
         <div className="recipe-pages" role="group" aria-label="Recipe pages">
-          {RECIPES.map((item, index) => <button type="button" key={item} aria-label={BAKE_RECIPES[item].label + ' page'}
+          {titles.map((item, index) => <button type="button" key={item} aria-label={item + ' page'}
             aria-pressed={index === page} onClick={() => setPage(index)}><span /></button>)}
         </div>
-        <button className="round-button" type="button" aria-label="Next recipe" disabled={page === RECIPES.length - 1} onClick={() => setPage(page + 1)}><Icon name="arrow" /></button>
+        <button className="round-button" type="button" aria-label="Next recipe" disabled={page === titles.length - 1} onClick={() => setPage(page + 1)}><Icon name="arrow" /></button>
       </div>
     </div>
   </Modal>
 }
 
-export function BakingStation({ baking, panSoil, sinkRunning, selected, onPick, onAdd, onPour, onClear, onOven, onGoBake, onToggleSink, onWash }: {
+export function BakingStation({ baking, panSoil, sinkRunning, selected, secrets = [], onPick, onAdd, onPour, onClear, onOven, onGoBake, onToggleSink, onWash }: {
   baking: Baking
   panSoil: KitchenState['panSoil']
   sinkRunning: boolean
   selected: BakingAddition | null
+  secrets?: readonly SecretRecipe[]
   onPick: (ingredient: Ingredient) => void
   onAdd: (addition: BakingAddition) => void
   onPour: (recipe: Recipe) => void
@@ -265,7 +274,7 @@ export function BakingStation({ baking, panSoil, sinkRunning, selected, onPick, 
   return <div ref={station} className="baking-station" role="group" aria-label="Baking station">
     <div className="baking-work-area" aria-hidden="true" />
     <button type="button" className="recipe-book-cover" aria-label="Open recipe book" aria-haspopup="dialog" onClick={() => setBookOpen(true)}><BookCover /></button>
-    {bookOpen && <RecipeBook baking={baking} onClose={closeBook} />}
+    {bookOpen && <RecipeBook baking={baking} secrets={secrets} onClose={closeBook} />}
     {SHELF.map(([ingredient, x, y]) => <ShelfItem key={ingredient} id={'baking-' + ingredient} label={INGREDIENTS[ingredient].label}
       base={[x, y]} active={null} enabled className="baking-ingredient" pressed={selected?.ingredient === ingredient && !selected.fromBoard}
       onToggle={() => onPick(ingredient)} onDropTarget={target => { if (target?.closest('[data-drop-zone="baking"]')) onAdd({ ingredient }) }}>

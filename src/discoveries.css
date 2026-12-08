@@ -1,0 +1,172 @@
+.discovery-stock { z-index: 0; }
+.discovery-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.discovery-absolute { position: absolute; pointer-events: none; }
+.discovery-target {
+  position: absolute; display: grid; place-items: center; pointer-events: auto; min-width: 36px; min-height: 36px;
+  padding: 0; border-radius: 12px; background: transparent; touch-action: manipulation;
+}
+.discovery-target:focus-visible { background: #fff1cc4d; outline-offset: 0; }
+.discovery-target > svg, .discovery-shelf > svg, .play-moment > svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.discovery-shelf { max-width: 52px; width: max(38px, 3.25%); }
+.discovery-target .discovery-clue { position: absolute; right: 0; top: 1px; width: min(24px, 34%); height: min(24px, 44%); animation: discovery-clue 3.2s ease-in-out infinite; }
+.play-moment { position: absolute; pointer-events: none; z-index: 1; transform-origin: center bottom; }
+.play-peek { animation: discovery-peek 2.6s ease-in-out both; }
+.play-hop { animation: discovery-hop 2.4s ease-in-out both; }
+.play-float { animation: discovery-float 2.5s ease-in-out both; }
+.play-dash { animation: discovery-dash 2.4s ease-in-out both; }
+.play-crawl { animation: discovery-crawl 4s ease-in-out both; }
+.play-twirl { animation: discovery-twirl 2.6s ease-in-out both; }
+.play-bounce { animation: discovery-bounce .78s cubic-bezier(.25,.74,.4,1.1) both; }
+.play-flash { animation: discovery-flash 1.14s ease-out both; }
+.play-loop { animation: discovery-loop 3.7s ease-in-out both; }
+.play-fall { animation: discovery-fall 2.6s ease-in both; }
+.play-crawl::before { content: ''; position: absolute; width: 80%; height: 11%; left: -53%; bottom: 23%; border-bottom: 2px dotted #fff5ba; border-radius: 50%; animation: discovery-clue .7s ease-in-out infinite; }
+@keyframes discovery-clue { 0%, 60%, 100% { opacity: .36; transform: scale(.85); } 78% { opacity: 1; transform: scale(1); } }
+@keyframes discovery-peek { 0%, 100% { opacity: 0; translate: 0 30%; } 20%, 76% { opacity: 1; translate: 0 0; } 47% { rotate: -6deg; } }
+@keyframes discovery-hop { 0%, 100% { opacity: 0; } 13%, 79% { opacity: 1; } 26% { translate: calc(var(--play-travel, 172%) * .23) -64%; rotate: 9deg; } 47% { translate: calc(var(--play-travel, 172%) * .52) -3%; } 64% { translate: calc(var(--play-travel, 172%) * .76) -41%; } 90%, 100% { translate: var(--play-travel, 172%) 0; } }
+@keyframes discovery-float { 0%, 100% { opacity: 0; } 28%, 73% { opacity: 1; } 55% { rotate: 8deg; } 100% { translate: 20% -75%; } }
+@keyframes discovery-dash { 0%, 100% { opacity: 0; } 18%, 80% { opacity: 1; } 38% { rotate: 5deg; } 70% { rotate: -5deg; } 100% { translate: var(--play-travel, 115%) 0; } }
+@keyframes discovery-crawl { 0%, 100% { opacity: 0; } 13%, 80% { opacity: 1; } 100% { translate: 80% 0; } }
+@keyframes discovery-twirl { 0%, 100% { opacity: 0; } 22%, 83% { opacity: 1; } 100% { rotate: 360deg; } }
+@keyframes discovery-bounce { 25% { translate: 0 -18%; scale: .9 1.12; } 58% { scale: 1.1 .87; } }
+@keyframes discovery-flash { 0% { scale: .45; opacity: .5; } 35% { scale: 1.17; opacity: 1; } 100% { scale: 1.5; opacity: 0; } }
+@keyframes discovery-loop { 0%, 100% { opacity: 0; } 20%, 82% { opacity: 1; } 45% { translate: var(--play-travel, -280%) 68%; scale: -1 1; } 50% { scale: 1 1; } 57% { translate: var(--play-travel, -280%) 84%; } 94% { translate: 0 8%; } }
+@keyframes discovery-fall { 0% { opacity: 0; } 18%, 78% { opacity: 1; } 100% { translate: 20% 115%; rotate: 73deg; opacity: 0; } }
+.jack-in-box { animation: discovery-peek 3.6s ease-in-out both; }
+.jack-in-box svg { width: 100%; height: 100%; overflow: visible; }
+.jack-spring { animation: jack-spring .85s cubic-bezier(.2,.9,.4,1) both; }
+@keyframes jack-spring { from { transform: translateY(29px) scaleY(.3); } 56% { transform: translateY(-8px) scaleY(1.16); } }
+
+.discovery-book-button > svg { width: 33px; }
+.discovery-book { display: grid; gap: 14px; }
+.discovery-replay { max-height: 142px; background: #e2ece0; border-radius: 16px; overflow: hidden; }
+.discovery-replay > svg { display: block; width: 100%; height: auto; max-height: 142px; }
+.album-picture { --play-travel: 24%; transform-origin: center; animation-fill-mode: none; }
+.discovery-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(42px, 1fr)); gap: 6px; max-height: 43dvh; overflow: auto; padding: 4px; }
+.discovery-tile { min-height: 44px; background: #f2e9da; border-radius: 12px; padding: 4px; }
+.discovery-tile:disabled { filter: grayscale(.7); }
+.discovery-tile > svg { width: 100%; max-width: 40px; }
+.cushion-flip { animation: cushion-flip .7s ease-in-out both; }
+.cushion-twitch { animation: cushion-twitch 4.6s ease-in-out infinite; }
+.living-curtains-closed { opacity: 0; transition: opacity .45s ease-in-out; }
+.room-stage:has(.curtain-control[aria-pressed="true"]) .living-curtains-closed { opacity: 1; }
+.salon-room:is([data-weather="rain"],[data-weather="storm"]) .living-window-curtain, .room-stage:has(.canopy-playing) .bed-canopy-drapes {
+  transform-origin: top center; transform-box: fill-box; animation: play-drape-sway 2.5s ease-in-out infinite alternate;
+}
+.room-stage:has(.resident-slot[data-tucked="true"]) .breathing-quilt { transform-origin: bottom center; transform-box: fill-box; animation: quilt-breathe 3s ease-in-out infinite; }
+@keyframes cushion-flip { 25% { transform: translateY(8%) scale(1.12,.8); } 55% { transform: translateY(-36%) rotate(-27deg) scale(1,.9); } }
+@keyframes cushion-twitch { 74%, 100% { rotate: 0deg; } 80% { rotate: 7deg; } 86% { rotate: -7deg; } 92% { rotate: 5deg; } }
+@keyframes play-drape-sway { from { transform: skewX(-2deg); } to { transform: skewX(2deg); } }
+@keyframes quilt-breathe { 50% { transform: scaleY(1.038); } }
+
+.fog-mirror { position: absolute; overflow: hidden; touch-action: none; pointer-events: auto; z-index: 6; border-radius: 38%; cursor: crosshair; }
+.fog-clear { z-index: 7; background: #fff3d5e5; border-radius: 50%; }
+.mirror-winks { animation: mirror-wink 2.3s ease-in-out infinite; }
+.bath-ripples { animation: backyard-shimmer 1.6s ease-in-out infinite alternate; }
+.tub-duck, .tub-boat { animation: tub-sail 3.2s ease-in-out infinite alternate; }
+.tub-duck { animation: tub-paddle 5.4s ease-in-out infinite; }
+.tub-boat { animation-duration: 4.6s; animation-direction: alternate-reverse; }
+.animal-bubble-target > svg { animation: discovery-bounce 1s ease-out both; }
+.story-pop-up { overflow: visible; }
+.projected-stars { filter: drop-shadow(0 0 5px #fff0b3); }
+@keyframes mirror-wink { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+@keyframes tub-sail { 50% { transform: translateX(36px) rotate(7deg); } to { transform: translateX(74px) rotate(-5deg); } }
+@keyframes tub-paddle { 43% { transform: translateX(65px); } 47% { transform: translateX(73px) rotate(-6deg); } 49%, 52% { transform: translateX(72px) scaleX(-1); } 97% { transform: scaleX(-1); } }
+.laundry-ears { position: absolute; left: 38%; top: 15%; width: 25%; height: 22%; animation: cushion-twitch 3.8s ease-in-out infinite; }
+.laundry-ears::before, .laundry-ears::after { content: ''; position: absolute; width: 40%; height: 105%; background: #e5b7bf; border: 1px solid #b98d91; border-radius: 45%; transform: rotate(-9deg); }
+.laundry-ears::after { left: 48%; transform: rotate(12deg); }
+
+.fridge-magnet { z-index: 2; }
+.basket-food, .basket-drink { position: absolute; bottom: 48%; width: 31%; pointer-events: none; }
+.basket-food { left: 26%; }
+.basket-drink { right: 23%; }
+.cup-rainbow-steam { animation: rising-steam 1.65s ease-in-out infinite; }
+.steam-shape { opacity: 0; animation: steam-shape 6s ease-in-out infinite; }
+.steam-cloud { animation-delay: -2s; }
+.steam-bunny { animation-delay: -4s; }
+@keyframes steam-shape { 7%, 23% { opacity: .87; } 33%, 100% { opacity: 0; } }
+.jelly-jiggle { transform-origin: center bottom; transform-box: fill-box; animation: jelly-jiggle .73s ease-in-out; }
+@keyframes rising-steam { 0% { opacity: .34; translate: 0 3px; } 59% { opacity: 1; } 100% { opacity: .32; translate: 0 -5px; } }
+@keyframes jelly-jiggle { 22% { scale: 1.16 .81; } 46% { scale: .89 1.14; rotate: 5deg; } 67% { scale: 1.07 .93; rotate: -2deg; } }
+.discovery-lily, .fish-shadow, .discovery-stone, .acorn-spot { display: block; pointer-events: none; }
+.discovery-lily { width: 55%; height: 27%; background: #92ab71; border: 1px solid #779866; border-radius: 48%; animation: cushion-twitch 4s ease infinite; }
+.fish-shadow { width: 43%; height: 21%; border-radius: 50%; background: #6e9d99; opacity: .43; animation: fish-shadow 3.2s ease-in-out infinite alternate; }
+.discovery-stone { width: 67%; height: 38%; border-radius: 63% 48% 43% 52%; background: #c4baa1; border: 1px solid #a59f83; }
+.acorn-spot { width: 46%; height: 32%; border-bottom: 2px dashed #ac9569; border-radius: 50%; }
+.squirrel-nibble { animation: squirrel-nibble 1.35s ease-in-out both; }
+.squirrel-snack-nut { animation: snack-nut-fade 1.4s linear both; }
+@keyframes squirrel-nibble { 12%, 28%, 49%, 75% { opacity: 1; rotate: -3deg; } 20%, 39%, 61% { rotate: 5deg; } 0%, 100% { opacity: 0; } }
+@keyframes snack-nut-fade { 68% { opacity: 1; } 80%, 100% { opacity: 0; } }
+.shed-visitor-door { position: absolute; z-index: 1; pointer-events: none; background: #836e5e; box-shadow: inset -10px 0 #a78f71; border-radius: 9% 9% 0 0; animation: discovery-peek 3.4s linear both; }
+.sprinkler-water { animation: sprinkler-spray .34s linear infinite; }
+.outdoor-rainbow { animation: rainbow-arrival 1.35s ease-out; }
+.petal-shower { animation: petal-tumble 3s ease-in-out both; }
+.snowball-roll { position: absolute; pointer-events: none; animation: snowball-roll .85s ease-out both; }
+.snowball-roll svg { width: 100%; height: 100%; }
+.snow-capy-wave { transform-box: fill-box; transform-origin: left bottom; animation: snow-wave .4s ease-in-out 4 alternate; }
+.owl-eyes { animation: owl-blink 4s ease-in-out infinite; }
+.owl-hollow { opacity: .64; }
+.firefly-parade-light { animation: firefly-parade 3.5s cubic-bezier(.33,.12,.46,.9) both; }
+@keyframes fish-shadow { to { translate: 35% 0; } }
+@keyframes sprinkler-spray { to { stroke-dashoffset: -10; } }
+@keyframes rainbow-arrival { from { opacity: 0; } }
+@keyframes petal-tumble { from { opacity: 0; } 15%, 74% { opacity: .9; } to { translate: 62px 250px; rotate: 140deg; opacity: 0; } }
+@keyframes snowball-roll { 100% { translate: 132% -20%; rotate: 380deg; scale: 1.28; opacity: 0; } }
+@keyframes snow-wave { 100% { rotate: 24deg; } }
+@keyframes owl-blink { 48%, 54% { opacity: 1; } 51% { opacity: .11; } }
+@keyframes firefly-parade {
+  0% { opacity: .1; transform: translate(0,0); }
+  29%, 58% { opacity: 1; transform: translate(var(--fly-x),var(--fly-y)); }
+  100% { opacity: 0; transform: translate(var(--fly-out-x),var(--fly-out-y)); }
+}
+
+.window-visitor-clue { width: min(36%, 34px); opacity: .62; animation: window-visitor-glimpse 6s ease-in-out infinite; pointer-events: none; }
+.window-visitor-clue svg { width: 100%; }
+.room-trail-token { display: grid; place-items: center; width: 38px; aspect-ratio: 1; border: 2px solid #ba9f88; border-radius: 50%; background: #fff2d6; font-size: 18px; animation: discovery-bounce .7s ease-out; }
+.mouse-prints { opacity: .76; }
+.toy-landing { pointer-events: none; }
+.toy-landing:has(.toy-spot-mark, .seat-plush, .swing-plush), .toy-parade, .toy-adventures:has(.travel-toy[data-held="true"]) .toy-landing { pointer-events: auto; }
+.toy-landing:focus-visible { pointer-events: auto; }
+.toy-line { display: flex; width: 100%; justify-content: center; min-width: 40px; }
+.toy-line:empty::after { content: ''; width: 72%; height: 11px; border: 2px dotted #bba88e; border-radius: 50%; }
+.toy-line > span { width: 28%; }
+.toy-line svg { width: 100%; }
+.swing-plush { transform-origin: center top; animation: backyard-swing 2.3s ease-in-out infinite; }
+.seat-plush { animation: discovery-bounce .8s ease-out; }
+.toy-marching { animation: toy-march 2.8s ease-in-out both; }
+@keyframes window-visitor-glimpse { 25% { translate: 24% -6%; opacity: .7; } 65% { translate: -20% 4%; opacity: .4; } }
+@keyframes toy-march { 15%, 45% { translate: 64% -14%; rotate: 12deg; } 30%, 59% { translate: 104% 3%; rotate: -4deg; } 74% { translate: -18% -15%; rotate: -12deg; } }
+.friend-discovery-reaction { position: absolute; z-index: 5; top: 23%; right: 18%; width: 26%; pointer-events: none; animation: discovery-bounce .8s ease-out; }
+.friend-discovery-reaction svg { display: block; width: 100%; overflow: visible; }
+.friendly-second-heart { position: absolute; top: -40%; left: 71%; scale: .44; }
+.favorite-weather-heart { position: absolute; bottom: 148%; left: 37%; width: 58% !important; }
+.friend-discovery-reaction .friend-waving-paw { position: absolute; top: 127%; left: 50%; width: 75%; transform-origin: center bottom; animation: snow-wave .32s ease-in-out 5 alternate; }
+.friend-discovery-reaction[data-greeting="1"] .friend-waving-paw { animation: greeting-five .46s ease-in-out 3 alternate; }
+.resident-art:has(.friend-discovery-reaction[data-greeting="2"]) .resident-swing { animation: greeting-dance .6s ease-in-out 3; }
+.friend-discovery-reaction[data-reaction="towel-off"] { inset: 17% auto auto 29%; width: 38%; animation: discovery-flash 1s ease-out both; }
+.resident-art:has(.friend-discovery-reaction[data-reaction="towel-off"]) .resident-swing { animation: greeting-dance .225s ease-in-out 3; }
+.remove-dress-up-towel { position: absolute; z-index: 6; pointer-events: auto; top: 22%; left: 34%; width: 32%; height: 15%; min-height: 36px; background: transparent; border-radius: 45%; }
+.friend-discovery-reaction[data-reaction="towel"] { top: 15%; left: 24%; width: 52%; }
+.friend-discovery-reaction[data-reaction="flowers"] { top: 65%; right: 11%; width: 24%; animation: dream-drift .62s ease-in-out 4 alternate; }
+.friend-discovery-reaction[data-reaction="leaves"], .friend-discovery-reaction[data-reaction="petals"] { top: 23%; right: 27%; width: 24%; rotate: 14deg; }
+.friend-discovery-reaction:is([data-reaction="puddles"],[data-reaction="big-splash"],[data-reaction="sprinkler"]) { top: 69%; left: 25%; right: auto; width: 50%; }
+.friend-discovery-reaction[data-reaction="big-splash"] { width: 67%; left: 16%; }
+.resident-art:has(.friend-discovery-reaction:is([data-reaction="puddles"],[data-reaction="big-splash"],[data-reaction="sprinkler"],[data-reaction="leaves"])) .resident-swing {
+  animation: friend-discovery-jump .6s ease-in-out 2;
+}
+.friend-wet-prints { display: flex; gap: 9%; justify-content: center; margin-left: 86%; margin-top: -16%; rotate: -17deg; }
+.friend-wet-prints i { background: #88b7bd; border-radius: 48%; width: 8px; height: 5px; flex: none; }
+.friend-dream { position: absolute; z-index: 3; top: 10%; right: 0; width: 34%; aspect-ratio: 1; padding: 6%; border-radius: 49%; background: #fff5df; border: 1px solid #caafc0; pointer-events: none; animation: dream-drift 4s ease-in-out infinite alternate; }
+.friend-dream::after { content: ''; position: absolute; width: 11%; height: 11%; background: #fff5df; border: 1px solid #caafc0; border-radius: 50%; left: 6%; bottom: -7%; }
+.friend-dream svg { width: 100%; }
+@keyframes friend-discovery-jump { 40% { translate: 0 -11%; rotate: -3deg; } 85% { scale: 1.06 .95; } }
+@keyframes greeting-five { to { translate: 35% -25%; rotate: 24deg; } }
+@keyframes greeting-dance { 30% { rotate: -7deg; } 65% { rotate: 7deg; } }
+@keyframes dream-drift { to { translate: 5% -11%; } }
+@media (max-width: 460px) {
+  .discovery-book-button { min-width: 34px; }
+  .discovery-book-button > svg { width: 29px; }
+}
+@media (max-width: 370px) {
+  .site-header .brand > span:last-child { display: none; }
+}

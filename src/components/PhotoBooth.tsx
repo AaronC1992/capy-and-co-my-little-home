@@ -6,7 +6,7 @@ import type { Sound } from '../game/audio'
 import type { Point } from '../game/hair'
 import {
   BACKGROUNDS, CAPTION_STYLES, castOf, dropSticker, EFFECTS, FACES, FILTERS, flipSticker, FRAMES, groupName, isOnPicture, MAX_CAPTION, MAX_CAST, MAX_STICKERS,
-  nextStickerSpot, placeSticker, raiseSticker, removeSticker, resizeSticker, rotateCast, setCaption, setFace, STICKER_KINDS, stickerAt, toggleCast, turnSticker,
+  nextStickerSpot, placeSticker, raiseSticker, removeSticker, resizeSticker, rotateCast, setCaption, setFace, DEFAULT_STICKERS, stickerAt, toggleCast, turnSticker,
 } from '../game/photoBooth'
 import type { Scene, StickerKind } from '../game/photoBooth'
 import { Capybara } from './Capybara'
@@ -43,6 +43,7 @@ function tiles<T extends string>(items: readonly T[], chosen: (item: T) => boole
 }
 
 interface ControlsProps {
+  unlockedStickers?: readonly StickerKind[]
   looks: Looks
   // The friend whose picture it is, who stays in it if the scene does not name anybody.
   active: CharacterId
@@ -116,7 +117,7 @@ export function StickerEditor({ scene, index, onScene, onSelect, onSound }: Pick
   </section>
 }
 
-export function BoothControls({ looks, active, scene, tab, sticker, selected, onTab, onScene, onSticker, onSelect, onSound }: ControlsProps) {
+export function BoothControls({ looks, active, scene, tab, sticker, selected, onTab, onScene, onSticker, onSelect, onSound, unlockedStickers = [] }: ControlsProps) {
   const tint = tintOf(castOf(scene, active)[0].id)
   const editing = selected !== null && scene.stickers[selected] ? selected : null
   function choose(next: Partial<Scene>) {
@@ -152,7 +153,7 @@ export function BoothControls({ looks, active, scene, tab, sticker, selected, on
       </div></section>}
       {tab === 'stickers' && <>
         <section aria-label="Stickers"><h3>Stickers ({scene.stickers.length} of {MAX_STICKERS})</h3><div className="booth-grid">
-          {tiles(STICKER_KINDS, (item) => sticker === item, STICKER_LABELS, (item) => <StickerIcon kind={item} />, addSticker)}
+          {tiles([...DEFAULT_STICKERS, ...unlockedStickers], (item) => sticker === item, STICKER_LABELS, (item) => <StickerIcon kind={item} />, addSticker)}
         </div>
         <button className="text-button" disabled={scene.stickers.length === 0} onClick={() => { choose({ stickers: [] }); onSelect(null) }}><Icon name="trash" size={17} /> Clear stickers</button></section>
         {editing !== null && <StickerEditor scene={scene} index={editing} onScene={onScene} onSelect={onSelect} onSound={onSound} />}
@@ -184,6 +185,7 @@ export function BoothControls({ looks, active, scene, tab, sticker, selected, on
 }
 
 interface BoothProps {
+  unlockedStickers?: readonly StickerKind[]
   looks: Looks
   active: CharacterId
   scene: Scene
@@ -194,7 +196,7 @@ interface BoothProps {
 
 interface Grab extends LiftedSticker { pointer: number; dx: number; dy: number }
 
-export function PhotoBooth({ looks, active, scene, onScene, onSound, onSnap }: BoothProps) {
+export function PhotoBooth({ looks, active, scene, onScene, onSound, onSnap, unlockedStickers }: BoothProps) {
   const [tab, setTab] = useState<BoothTab>('friends')
   const [sticker, setSticker] = useState<StickerKind>('heart')
   const [selected, setSelected] = useState<number | null>(null)
@@ -266,6 +268,6 @@ export function PhotoBooth({ looks, active, scene, onScene, onSound, onSnap }: B
       <button className="primary-button snap-button" disabled={snapping} onClick={snap}><Icon name="camera" size={21} /> Snap! <Icon name="arrow" size={19} /></button>
       {full && <p className="booth-status" role="status">Sticker limit reached ({MAX_STICKERS}).</p>}
     </div>
-    <BoothControls looks={looks} active={active} scene={scene} tab={tab} sticker={sticker} selected={selected} onTab={setTab} onScene={onScene} onSticker={setSticker} onSelect={setSelected} onSound={onSound} />
+    <BoothControls looks={looks} active={active} scene={scene} tab={tab} sticker={sticker} selected={selected} onTab={setTab} onScene={onScene} onSticker={setSticker} onSelect={setSelected} onSound={onSound} unlockedStickers={unlockedStickers} />
   </div>
 }

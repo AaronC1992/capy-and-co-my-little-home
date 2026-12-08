@@ -105,6 +105,8 @@ function WashStation() {
       <circle cx={x} cy="148" r="17" fill="none" stroke={i === 1 ? '#c99376' : '#93aa94'} strokeWidth="2" />
       <path d={`M${x - 6} 155q-2-14 12-18 2 14-12 18Z`} fill={i === 1 ? '#d9ac8c' : '#b2c1a0'} /></g>)}
     <path d="M1128 165h190" stroke="#bda27e" strokeWidth="4" /><rect x="1117" y="180" width="213" height="8" rx="3" fill="url(#k-oak)" />
+    <path d="M1125 231v15l15-15m184 0v15l15-15" fill="#b99777" />
+    <rect x="1106" y="228" width="254" height="8" rx="4" fill="url(#k-oak)" stroke="#bc9a78" strokeWidth="1.5" />
 
     <rect x="1101" y="299" width="363" height="110" rx="5" fill="#839c8b" /><path d="M1109 409h347v5h-347Z" fill="#777667" />
     <CabinetDoor x={1110} width={78} /><CabinetDoor x={1195} width={87} /><CabinetDoor x={1289} width={78} /><CabinetDoor x={1374} width={81} />

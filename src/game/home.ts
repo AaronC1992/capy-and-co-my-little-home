@@ -6,6 +6,8 @@ import { BACKYARD_BEDS, backyardState, isBackyardState, updateBackyard } from '.
 import type { BackyardAction, BackyardBed, BackyardState } from './backyard'
 import { isWeatherClock } from './weather'
 import type { WeatherClock } from './weather'
+import { DISCOVERY_IDS, MOUSE_TRAIL, SECRET_RECIPE_IDS } from './discoveries'
+import type { DiscoveryId, Picnic, SecretRecipe } from './discoveries'
 
 export const ROOMS = ['living-room', 'bathroom', 'bedroom', 'kitchen', 'backyard'] as const
 export type RoomId = typeof ROOMS[number]
@@ -62,6 +64,10 @@ export interface HomeState {
   backyardFlowers?: BackyardBed[]
   backyard?: BackyardState
   weatherClock?: WeatherClock
+  discoveries?: readonly DiscoveryId[]
+  secretRecipes?: readonly SecretRecipe[]
+  picnic?: Picnic
+  mouseTrail?: number
   musicPlaying: boolean
   snack: Snack | null
   activity: { kind: HomeActivity; resident: CharacterId; snack?: ServedSnack } | null
@@ -139,10 +145,20 @@ function isPositionMap(value: unknown, isKey: (key: string) => boolean) {
 export function isHomeState(value: unknown): value is HomeState {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const home = value as Record<string, unknown>
-  if (Object.keys(home).some((key) => !['room', 'musicPlaying', 'snack', 'activity', 'positions', 'mochiPositions', 'sleepers', 'plushies', 'lampsOff', 'kitchen', 'fireplaceOn', 'backyardFlowers', 'backyard', 'weatherClock'].includes(key))) return false
+  if (Object.keys(home).some((key) => !['room', 'musicPlaying', 'snack', 'activity', 'positions', 'mochiPositions', 'sleepers', 'plushies', 'lampsOff', 'kitchen', 'fireplaceOn', 'backyardFlowers', 'backyard', 'weatherClock', 'discoveries', 'secretRecipes', 'picnic', 'mouseTrail'].includes(key))) return false
   if (home.fireplaceOn !== undefined && typeof home.fireplaceOn !== 'boolean') return false
   if (home.backyard !== undefined && !isBackyardState(home.backyard)) return false
   if (home.weatherClock !== undefined && !isWeatherClock(home.weatherClock)) return false
+  if (home.discoveries !== undefined && !uniqueMembers(home.discoveries, DISCOVERY_IDS)) return false
+  if (home.secretRecipes !== undefined && !uniqueMembers(home.secretRecipes, SECRET_RECIPE_IDS)) return false
+  if (home.mouseTrail !== undefined && (typeof home.mouseTrail !== 'number' || !Number.isInteger(home.mouseTrail) || home.mouseTrail < 0 || home.mouseTrail > MOUSE_TRAIL.length)) return false
+  if (home.picnic !== undefined) {
+    if (!home.picnic || typeof home.picnic !== 'object' || Array.isArray(home.picnic)) return false
+    const picnic = home.picnic as Record<string, unknown>
+    if (Object.keys(picnic).some(key => key !== 'food' && key !== 'drink')) return false
+    if (picnic.food !== undefined && (!isPreparedServing(picnic.food) || picnic.food.kind === 'drink')) return false
+    if (picnic.drink !== undefined && (!isPreparedServing(picnic.drink) || picnic.drink.kind !== 'drink')) return false
+  }
   if (home.backyardFlowers !== undefined && (!Array.isArray(home.backyardFlowers)
     || !home.backyardFlowers.every(bed => BACKYARD_BEDS.some(valid => valid === bed))
     || new Set(home.backyardFlowers).size !== home.backyardFlowers.length)) return false
@@ -170,6 +186,11 @@ export function isHomeState(value: unknown): value is HomeState {
     || (home.snack !== null && !isSnack(home.snack))
     || (home.activity !== null && !isHomeActivity(home.activity))) return false
   return true
+}
+
+function uniqueMembers(value: unknown, items: readonly string[]) {
+  return Array.isArray(value) && value.length <= items.length && new Set(value).size === value.length
+    && value.every(item => typeof item === 'string' && items.includes(item))
 }
 
 function isHomeActivity(value: unknown): value is HomeState['activity'] {

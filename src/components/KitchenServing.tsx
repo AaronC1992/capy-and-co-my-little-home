@@ -1,8 +1,10 @@
 import { useId } from 'react'
 import { isDrink } from '../game/home'
+import { secretRecipe } from '../game/discoveries'
 import type { Drink, ServedSnack, Snack } from '../game/home'
 import { bakingFlavors, blenderOnly, drinkBandColors, drinkColor } from '../game/kitchen'
-import type { DrinkServing, Ingredient, Recipe } from '../game/kitchen'
+import type { DrinkServing, Ingredient, PreparedServing, Recipe } from '../game/kitchen'
+import { PlayDrawing } from './DiscoveryArt'
 
 function Bite({ food }: { food: Exclude<Snack, Drink> }) {
   switch (food) {
@@ -251,9 +253,16 @@ const TOPPINGS: Record<Recipe, readonly (readonly [number, number])[]> = {
 
 export function BakedShape({ recipe, ingredients = [] }: { recipe: Recipe; ingredients?: readonly Ingredient[] }) {
   const flavors = bakingFlavors(ingredients)
+  const secret = secretRecipe(recipe, ingredients)
   const toppingScale = flavors.length >= 7 ? .16 : flavors.length >= 4 ? .22 : .32
   return <>
-    <BakedBase recipe={recipe} chocolate={flavors.includes('chocolate')} />
+    <g data-secret-recipe={secret}>
+      {secret === 'bunny' ? <g transform="translate(0 -3) scale(.88)" stroke="#a6724f" strokeWidth="2"><PlayDrawing kind="bunny" tone="#efb975" /></g>
+        : secret === 'heart' ? <g stroke="#95684e" strokeWidth="2">
+          <g transform="translate(-11 -6) scale(.66)"><PlayDrawing kind="heart" tone="#b98571" /></g>
+          <g transform="translate(11 -3) scale(.56)"><PlayDrawing kind="heart" tone="#d29b87" /></g>
+        </g> : <BakedBase recipe={recipe} chocolate={flavors.includes('chocolate')} />}
+    </g>
     <g strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
       {flavors.slice(0, TOPPINGS[recipe].length).map((flavor, index) => {
         const [x, y] = TOPPINGS[recipe][index]
@@ -300,7 +309,30 @@ export function DrinkArt({ drink }: { drink: DrinkServing }) {
   return <svg viewBox="-35 -49 70 83" aria-hidden="true" data-drink-color={drinkColor(drink.ingredients)} data-mix={drink.mix ?? 1}>
     <ellipse cy="31" rx="22" ry="3" fill="#7e664a" opacity=".16" />
     <Cup drink={drink} garnish={drink.ingredients.includes('strawberry') ? 'strawberry-smoothie' : undefined} />
+    {drink.warm && <g className="cup-rainbow-steam" fill="none" strokeWidth="2.2" strokeLinecap="round">
+      <path d="M-10-24q-8-11 0-17 5-5 0-8" stroke="#e6aabc" /><path d="M1-24q10-10 1-17-5-4 0-8" stroke="#a7c2d0" /><path d="M9-24q-4-7 4-13" stroke="#d1b8dc" />
+      <path className="steam-shape steam-heart" d="M1-30q-13-8-9-13 4-4 9 2 5-6 9-2 4 5-9 13Z" stroke="#da9cae" />
+      <path className="steam-shape steam-cloud" d="M-10-33q-6-3 0-8 4-1 5-6 9-4 12 4 10-1 11 5t-13 5Z" stroke="#a0b4cd" />
+      <path className="steam-shape steam-bunny" d="M-9-34q-3-6 3-8-4-11 1-10 3 1 5 9 1-11 5-9 3 2 1 10 6 2 4 7-9 8-19 1Z" stroke="#bba4cb" />
+    </g>}
   </svg>
+}
+
+function JellyShape({ ingredients }: { ingredients: readonly Ingredient[] }) {
+  const fruit = ingredients[0]
+  return <g stroke="#936d70" strokeWidth="1.7" strokeLinejoin="round">
+    <PlayDrawing kind="jelly" tone={fruit ? drinkColor(ingredients) : undefined} />
+    {fruit && [-10, 3, 12].map((x, index) => <g key={x} transform={`translate(${x} ${index === 1 ? 3 : 8}) scale(.27)`}>
+      <SliceShape ingredient={fruit} />
+    </g>)}
+  </g>
+}
+
+export function PreparedArt({ snack, jiggle = 0 }: { snack: PreparedServing; jiggle?: number }) {
+  if (snack.kind === 'drink') return <DrinkArt drink={snack} />
+  if (snack.kind === 'baked') return <BakedArt recipe={snack.recipe} ingredients={snack.ingredients} />
+  if (snack.kind === 'plate') return <PlateArt ingredients={snack.ingredients} whole={snack.whole} />
+  return <svg viewBox="-32 -30 64 60" aria-hidden="true"><g key={jiggle} className={jiggle ? 'jelly-jiggle' : undefined}><JellyShape ingredients={snack.ingredients} /></g></svg>
 }
 
 export function EmptyCupArt() {
@@ -354,7 +386,9 @@ export function KitchenServing({ snack }: { snack: ServedSnack }) {
         <ellipse cy="5" rx="20" ry="7" fill="#d9e8e1" stroke="#789794" strokeWidth="2" />
         <g className="mouthful" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           {typeof snack === 'string' ? <Bite food={snack} /> : snack.kind === 'baked'
-            ? <g transform="scale(.65)"><BakedShape recipe={snack.recipe} ingredients={snack.ingredients} /></g> : <PlateContents ingredients={snack.ingredients} whole={snack.whole} />}
+            ? <g transform="scale(.65)"><BakedShape recipe={snack.recipe} ingredients={snack.ingredients} /></g>
+            : snack.kind === 'jelly' ? <g transform="scale(.62)"><JellyShape ingredients={snack.ingredients} /></g>
+              : <PlateContents ingredients={snack.ingredients} whole={snack.whole} />}
         </g>
       </g>
     </g>

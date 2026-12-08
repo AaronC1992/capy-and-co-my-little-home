@@ -26,7 +26,7 @@ import { BACKGROUND_LABELS, CAPTION_LABELS, EFFECT_LABELS, FACE_LABELS, FILTER_L
 import { Gallery } from './Gallery'
 import {
   BACKGROUNDS, CAPTION_STYLES, EFFECTS, FACES, FILTERS, flipSticker, FRAMES, freshScene, MAX_STICKERS, nextStickerSpot, placeSticker, raiseSticker, removeSticker, resizeSticker,
-  setCaption, STICKER_KINDS, turnSticker,
+  setCaption, DEFAULT_STICKERS, turnSticker,
 } from '../game/photoBooth'
 import type { Member, Scene, Sticker } from '../game/photoBooth'
 import { addPhoto, freshSave } from '../game/storage'
@@ -894,9 +894,9 @@ describe('photo booth', () => {
     .map(([, classes, rest, label]) => ({ label: label.replace(/&amp;/g, '&'), chosen: classes.includes('selected'), disabled: rest.includes('disabled') }))
   const labelsIn = (html: string) => tilesIn(html).map(({ label }) => label)
   const chosenIn = (html: string) => tilesIn(html).filter(({ chosen }) => chosen).map(({ label }) => label)
-  const controls = (tab: BoothTab, scene: Scene = base, extra: { selected?: number | null } = {}) => renderToStaticMarkup(
+  const controls = (tab: BoothTab, scene: Scene = base, extra: { selected?: number | null; unlockedStickers?: readonly ('secret-frog' | 'secret-mouse')[] } = {}) => renderToStaticMarkup(
     <BoothControls looks={createLooks()} active="mochi" scene={scene} tab={tab} sticker="paw" selected={extra.selected ?? null}
-      onTab={() => {}} onScene={() => {}} onSticker={() => {}} onSelect={() => {}} onSound={() => {}} />)
+      unlockedStickers={extra.unlockedStickers} onTab={() => {}} onScene={() => {}} onSticker={() => {}} onSelect={() => {}} onSound={() => {}} />)
   const tapped = (tab: BoothTab, scene: Scene, selected: number | null = null) => {
     const calls = { onTab: vi.fn(), onScene: vi.fn(), onSticker: vi.fn(), onSelect: vi.fn(), onSound: vi.fn() }
     const buttons = buttonsIn(BoothControls({ looks: createLooks(), active: 'mochi', scene, tab, sticker: 'paw', selected, ...calls }))
@@ -985,7 +985,8 @@ describe('photo booth', () => {
     expect(chosenIn(controls('friends', scene))).toEqual(['Mochi', 'Biscuit', FACE_LABELS.giggle])
     expect(labelsIn(controls('backdrops', scene))).toEqual(BACKGROUNDS.map((item) => BACKGROUND_LABELS[item]))
     expect(chosenIn(controls('backdrops', scene))).toEqual([BACKGROUND_LABELS.beach])
-    expect(labelsIn(controls('stickers', scene))).toEqual(STICKER_KINDS.map((item) => STICKER_LABELS[item]))
+    expect(labelsIn(controls('stickers', scene))).toEqual(DEFAULT_STICKERS.map((item) => STICKER_LABELS[item]))
+    expect(labelsIn(controls('stickers', scene, { unlockedStickers: ['secret-frog'] })).at(-1)).toBe('Lily-pad frog')
     expect(chosenIn(controls('stickers', scene))).toEqual([STICKER_LABELS.paw])
     expect(labelsIn(controls('frames', scene))).toEqual(FRAMES.map((item) => FRAME_LABELS[item]))
     expect(chosenIn(controls('frames', scene))).toEqual([FRAME_LABELS.gold])
@@ -1022,11 +1023,11 @@ describe('photo booth', () => {
     const scene: Scene = { ...freshScene(), stickers: [{ kind: 'heart', x: 62, y: 62 }] }
     const { calls, panel } = tapped('stickers', scene)
     panel.forEach((button) => button.props.onClick())
-    expect(calls.onSticker.mock.calls.map(([kind]) => kind)).toEqual([...STICKER_KINDS])
-    expect(calls.onScene.mock.calls.map(([next]) => next)).toEqual([...STICKER_KINDS.map((kind) => placeSticker(scene, kind, nextStickerSpot(scene.stickers))), { ...scene, stickers: [] }])
+    expect(calls.onSticker.mock.calls.map(([kind]) => kind)).toEqual([...DEFAULT_STICKERS])
+    expect(calls.onScene.mock.calls.map(([next]) => next)).toEqual([...DEFAULT_STICKERS.map((kind) => placeSticker(scene, kind, nextStickerSpot(scene.stickers))), { ...scene, stickers: [] }])
     expect(calls.onScene.mock.calls[0][0].stickers[1]).toEqual({ kind: 'heart', x: 338, y: 62 })
-    expect(calls.onSelect.mock.calls.map(([index]) => index)).toEqual([...STICKER_KINDS.map(() => 1), null])
-    expect(calls.onSound.mock.calls.map(([sound]) => sound)).toEqual([...STICKER_KINDS.map(() => 'pop'), 'chime'])
+    expect(calls.onSelect.mock.calls.map(([index]) => index)).toEqual([...DEFAULT_STICKERS.map(() => 1), null])
+    expect(calls.onSound.mock.calls.map(([sound]) => sound)).toEqual([...DEFAULT_STICKERS.map(() => 'pop'), 'chime'])
     const full: Scene = { ...scene, stickers: Array.from({ length: MAX_STICKERS }, (): Sticker => ({ kind: 'star', x: 200, y: 200 })) }
     const crowded = tapped('stickers', full)
     crowded.panel[2].props.onClick()

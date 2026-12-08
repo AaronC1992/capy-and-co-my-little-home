@@ -140,8 +140,12 @@ function WindowNook({ outside }: { outside: OutsideConditions }) {
     <path d="M440 268v-14h22v14Z" fill="#d9b8a4" /><path d="M451 254c-10-2-12-16 0-22 12 6 10 20 0 22Z" fill="#86a877" /><path d="M438 252h26" stroke="#e8cdbc" strokeWidth="3" strokeLinecap="round" />
     <path d="M604 268v-12h24v12Z" fill="#ca967c" /><path d="M616 256v-14m-2 6q-8-2-8-9m10 3q8-2 8-10" fill="none" stroke="#7f9d7a" strokeWidth="4" strokeLinecap="round" />
     <rect x="380" y="67" width="300" height="7" rx="3.5" fill="#a98262" /><circle cx="380" cy="70" r="7" fill="#d2a870" /><circle cx="680" cy="70" r="7" fill="#d2a870" />
-    {drape}
-    <g transform="translate(1060 0) scale(-1 1)">{drape}</g>
+    <g className="living-window-curtain">{drape}</g>
+    <g transform="translate(1060 0) scale(-1 1)"><g className="living-window-curtain">{drape}</g></g>
+    <g className="living-curtains-closed" stroke="#9fb08c" strokeWidth="2">
+      <path d="M403 72H658v201q-32 13-64 0-32 13-64 0-32 13-63 0-32 13-64 0Z" fill="#b6c5a4" />
+      <path d="M432 77v193m33-193v193m33-193v193m32-193v193m33-193v193m32-193v193m33-193v193" fill="none" opacity=".7" />
+    </g>
   </>
 }
 

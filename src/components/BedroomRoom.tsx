@@ -15,7 +15,7 @@ export function WardrobeDoors({ onOpen }: { onOpen: (furniture: Furniture) => vo
 }
 
 function BedQuilt() {
-  return <g pointerEvents="none">
+  return <g className="breathing-quilt" pointerEvents="none">
     <path d="M558 318q72 4 150 1t146 0l13 17v50q0 7-8 7H555q-8 0-8-8v-49Z" fill="url(#bed-quilt)" />
     <path d={`${QUILT_EDGE}l5 11q-73-4-153 0t-155-1Z`} fill="#e2d6e0" />
     <path d="M550 385q150 4 314 0" fill="none" stroke="#e7dbe3" strokeWidth="2" strokeDasharray="4 4" />
@@ -90,9 +90,11 @@ function CanopyBed() {
     <path d="M535 115q84-28 165-71h14q85 51 170 71-171 31-349 0Z" fill="#c8b7ce" />
     <path d="M573 114q71-30 130-65m51 68q-19-40-43-68m129 66q-77-35-126-66" fill="none" stroke="#dfcfdf" strokeWidth="3" />
     <rect x="696" y="40" width="22" height="7" rx="3" fill="#b18c70" /><path d="M707 40V24" stroke="#ae957b" strokeWidth="3" /><circle cx="707" cy="23" r="5" fill="#d9b786" />
+    <g className="bed-canopy-drapes">
     <path d="M536 111h60q-7 79-42 130l10 78q-17 13-38 4l16-82q-14-67-6-130Zm347 0h-60q7 79 42 130l-10 78q17 13 38 4l-16-82q14-67 6-130Z" fill="#d9c6d6" />
     <path d="M551 118q2 67-4 119m26-117q-2 60-22 118m316-120q-2 67 4 119m-26-117q2 60 22 118" fill="none" stroke="#bdabc3" strokeWidth="2.5" />
     <path d="m538 238 17 4m308 0 17-4" stroke="#d2ab76" strokeWidth="5" strokeLinecap="round" />
+    </g>
     <g className="fairy-lights">
       <path d="M535 111q88 50 174 0 88 50 175 0" fill="none" stroke="#9e8a94" strokeWidth="2.5" />
       {[[555, 121], [590, 133], [630, 136], [671, 128], [746, 128], [788, 136], [829, 133], [864, 121]].map(([x, y]) =>

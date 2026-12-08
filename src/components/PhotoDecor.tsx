@@ -1,5 +1,7 @@
 import { useId } from 'react'
 import type { CaptionStyle, Effect, Filter, Frame, StickerKind } from '../game/photoBooth'
+import { PlayDrawing } from './DiscoveryArt'
+import type { PlayArt } from './DiscoveryArt'
 import { across, borderPoints, CLOUD, H, HEART, PAW, PETALS, TWINKLE, W } from './photoArt'
 
 const SCRIPT_FONT = "'Comic Sans MS','Chalkboard SE','Segoe Print',cursive"
@@ -94,7 +96,14 @@ export function FrameArt({ kind, caption }: { kind: Frame; caption?: string }) {
 }
 
 // Stickers are drawn around 0,0, about as big as a fingertip.
+const SECRET_STICKER_ART: Partial<Record<StickerKind, PlayArt>> = {
+  'secret-frog': 'frog', 'secret-penguin': 'penguin', 'secret-owl': 'owl', 'secret-mouse': 'mouse-animal',
+  'secret-snail': 'snail', 'secret-fish': 'fish', 'secret-hedgehog': 'hedgehog',
+}
+
 export function StickerArt({ kind }: { kind: StickerKind }) {
+  const discovery = SECRET_STICKER_ART[kind]
+  if (discovery) return <g stroke="#846957" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><PlayDrawing kind={discovery} /></g>
   switch (kind) {
     case 'heart': return <g stroke="#c4627f" strokeWidth="3" strokeLinejoin="round"><path d={HEART} fill="#f39bb4" /><path d="M-11-12q-6 2-6 8" fill="none" stroke="#fff" strokeLinecap="round" opacity=".8" /></g>
     case 'star': return <path d="M0-23 7-7 24-6 11 5 15 22 0 13-15 22-11 5-24-6-7-7Z" fill="#f8d66d" stroke="#c99a3e" strokeWidth="3" strokeLinejoin="round" />

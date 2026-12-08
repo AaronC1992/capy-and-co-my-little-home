@@ -42,10 +42,11 @@ export type Baking = { ingredients: readonly Ingredient[] } & (
 export type Station = 'plate' | 'blender'
 type ColorBand = readonly number[]
 type Blend = { mix: number; bands?: readonly ColorBand[] }
-export type DrinkServing = { kind: 'drink'; ingredients: readonly Ingredient[]; mix?: number; bands?: readonly ColorBand[] }
+export type DrinkServing = { kind: 'drink'; ingredients: readonly Ingredient[]; mix?: number; bands?: readonly ColorBand[]; warm?: boolean }
 export type BakedServing = { kind: 'baked'; recipe: Recipe; ingredients: readonly Ingredient[] }
 export type PlateServing = { kind: 'plate'; ingredients: readonly Ingredient[]; whole?: readonly number[] }
-export type PreparedServing = PlateServing | DrinkServing | BakedServing
+export type JellyServing = { kind: 'jelly'; ingredients: readonly Ingredient[] }
+export type PreparedServing = PlateServing | DrinkServing | BakedServing | JellyServing
 export type ReadyServing = { id: number; snack: PreparedServing; position: Spot }
 type CuttingBoard = { ingredient: Ingredient; slices: readonly number[] | null }
 export type BakingAddition = { ingredient: Ingredient; fromBoard?: { slice: number | null } }
@@ -79,6 +80,7 @@ export type PrepAction = { type: 'add'; station: 'blender'; ingredient: Ingredie
   | { type: 'start-baking'; now: number }
   | { type: 'finish-baking'; now: number }
   | { type: 'collect-baking' }
+  | { type: 'make-jelly' | 'warm-drink'; ingredient?: Ingredient }
   | { type: 'scrub-pan' | 'rinse-pan'; recipe: Recipe }
 
 export const MAX_INGREDIENTS = 10
@@ -108,6 +110,9 @@ export function bakingOnly(ingredient: Ingredient): boolean {
 export function frozenFruit(ingredient: Ingredient): boolean {
   return ingredient === 'frozen-blueberries' || ingredient === 'frozen-strawberries' || ingredient === 'frozen-mango'
 }
+
+const JELLY_FRUIT: readonly Ingredient[] = ['apple', 'blueberries', 'strawberry', 'watermelon', 'banana', 'orange', 'grapes', 'pineapple']
+export const jellyFruit = (ingredient: Ingredient) => JELLY_FRUIT.includes(ingredient)
 
 export function canPlate(ingredient: Ingredient): boolean {
   return !blenderOnly(ingredient) && !bakingOnly(ingredient)
@@ -236,6 +241,17 @@ export function prepareKitchen(kitchen: KitchenState, action: PrepAction): Kitch
       return setOutServing({ ...kitchen, baking: undefined, panSoil: { ...kitchen.panSoil, [baking.recipe]: 'dirty' } },
         { kind: 'baked', recipe: baking.recipe, ingredients: baking.ingredients }, position)
     }
+    case 'make-jelly':
+    case 'warm-drink': {
+      const retained = retainedServings(kitchen)
+      const position = SERVING_SPOTS.find(spot => !spotTaken(retained, spot)) ?? SERVING_SPOTS[0]
+      const ingredient = action.ingredient
+      if (action.type === 'make-jelly') {
+        return setOutServing(kitchen, { kind: 'jelly', ingredients: ingredient && jellyFruit(ingredient) ? [ingredient] : [] }, position)
+      }
+      const flavor: Ingredient = ingredient && (jellyFruit(ingredient) || ingredient === 'chocolate') ? ingredient : 'chocolate'
+      return setOutServing(kitchen, { kind: 'drink', ingredients: ['milk', flavor], mix: 1, warm: true }, position)
+    }
     case 'scrub-pan':
     case 'rinse-pan': {
       const { recipe } = action
@@ -268,6 +284,7 @@ export function isSmoothie(snack: PreparedServing): boolean {
 
 export function servingName(snack: PreparedServing): string {
   if (snack.kind === 'plate') return 'Snack plate'
+  if (snack.kind === 'jelly') return 'Wobbly jelly'
   if (snack.kind === 'baked') {
     const name = BAKE_RECIPES[snack.recipe].label
     const flavors = [...new Set(bakingFlavors(snack.ingredients))]
@@ -276,6 +293,7 @@ export function servingName(snack: PreparedServing): string {
     const flavored = `${new Intl.ListFormat('en', { type: 'conjunction' }).format(names)} ${name.toLowerCase()}`
     return flavored.charAt(0).toUpperCase() + flavored.slice(1)
   }
+  if (snack.warm) return snack.ingredients.includes('chocolate') ? 'Hot cocoa' : 'Warm fruit milk'
   if (snack.ingredients.every(ingredient => ingredient === 'water' || ingredient === 'ice')) return 'Ice water'
   if (isSmoothie(snack)) return 'Smoothie'
   return snack.ingredients.includes('milk') ? 'Milkshake' : 'Juice'
@@ -413,9 +431,16 @@ export function isPreparedServing(value: unknown): value is PreparedServing {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const dish = value as Record<string, unknown>
   if (dish.kind === 'baked') return isRecipe(dish.recipe) && validBatter(dish.ingredients) && dish.ingredients.length > 0
+  if (dish.kind === 'jelly') return Array.isArray(dish.ingredients) && dish.ingredients.length <= 1 && dish.ingredients.every(ingredient => JELLY_FRUIT.includes(ingredient))
+  if (dish.kind === 'drink' && dish.warm === true) {
+    return Array.isArray(dish.ingredients) && dish.ingredients.length === 2 && dish.ingredients[0] === 'milk'
+      && (dish.ingredients[1] === 'chocolate' || JELLY_FRUIT.includes(dish.ingredients[1]))
+      && (dish.mix === undefined ? dish.bands === undefined : validBlend(dish, dish.ingredients))
+  }
   return (dish.kind === 'drink' || dish.kind === 'plate')
     && ingredientList(dish.ingredients, dish.kind === 'drink' ? 'blender' : 'plate') && dish.ingredients.length > 0
     && (dish.kind !== 'plate' || validWhole(dish.whole, dish.ingredients.length))
+    && (dish.kind !== 'drink' || dish.warm === undefined || dish.warm === false)
     && (dish.kind !== 'drink' || (dish.mix === undefined && dish.bands === undefined) || validBlend(dish, dish.ingredients))
 }
 

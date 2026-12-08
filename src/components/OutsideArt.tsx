@@ -44,6 +44,12 @@ export function OutdoorSky({ conditions, width, height, horizon, orb, clouds }: 
     </defs>
     <rect width={width} height={height} fill={`url(#${id}-sky)`} />
     <svg width={width} height={horizon} viewBox={`0 0 ${width} ${horizon}`} overflow="hidden" aria-hidden="true">
+      {conditions.rainbow && <g className="outdoor-rainbow" fill="none" opacity=".69" transform={`translate(${width * .68} ${horizon * 1.1}) scale(${width > 300 ? 3.2 : .95})`}>
+        {['#e39498', '#f1be82', '#f1da8e', '#a1c499', '#a3c6dd', '#b9add3'].map((paint, i) => {
+          const radius = 56 - i * 5
+          return <path key={paint} d={`M${-radius} 0a${radius} ${radius} 0 0 1 ${2 * radius} 0`} stroke={paint} strokeWidth="5.5" />
+        })}
+      </g>}
       <g className="weather-stars" fill="#fff0c7" opacity={phase === 'night' && !wet ? '1' : '0'}>
         {Array.from({ length: width > 300 ? 24 : 9 }, (_, i) => <circle key={i} cx={12 + (i * 61) % (width - 16)}
           cy={11 + (i * 31) % (horizon * .51)} r={(i % 3 === 0 ? 2.1 : 1.3) * (width > 300 ? 1 : .81)} />)}

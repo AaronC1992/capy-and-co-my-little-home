@@ -129,16 +129,18 @@ describe('application initialization and artwork', () => {
     expect(html).not.toContain('data-item="plush-bear"')
     expect(html).toContain('data-item="plush-bunny"')
   })
-  it('lets a plushie go back to rest when its holder is not in the living room, and quiets the dancing with the radio off', () => {
+  it('keeps a plushie with its holder in another room and quiets the dancing with the radio off', () => {
     const saved = freshSave()
     saved.locations.cocoa = ['kitchen']
     saved.home.plushies = { bunny: 'cocoa' }
     vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(saved) })
     const html = renderToStaticMarkup(<App />)
-    expect(html).toContain('data-item="plush-bunny"')
+    expect(html).not.toContain('data-item="plush-bunny"')
     expect(html).not.toContain('held-plush-art')
     expect(html).not.toContain('dance dance-')
     expect(html).toContain('aria-pressed="false"')
+    saved.home.room = 'kitchen'
+    expect(renderToStaticMarkup(<App />)).toContain('aria-label="Bunny plushie, held by Cocoa"')
   })
   it('opens only the controls and canvas mode for the saved room', () => {
     const saved = freshSave()
@@ -146,6 +148,8 @@ describe('application initialization and artwork', () => {
     for (const room of ['bathroom', 'bedroom', 'kitchen', 'backyard'] as const) {
       saved.home.room = room
       const html = renderToStaticMarkup(<App />)
+      expect(html).not.toContain('aria-label="Plushie adventures"')
+      expect(html).not.toContain('data-item="travel-bear"')
       expect(html).not.toContain('Pick a tool to style hair. Drag friends to move them.')
       expect(html).not.toContain('Take a bubble bath')
       expect(html).not.toMatch(/ title=|role="tooltip"/)

@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import type { CharacterId, Look } from '../game/model'
 import type { Picnic } from '../game/discoveries'
+import { isPortionedBake } from '../game/kitchen'
 import type { OutsideConditions } from '../game/weather'
 import { fairOutside } from '../game/weather'
+import { BakedPlatter } from './BakedPlatter'
 import { PlayDrawing, PlayIcon } from './DiscoveryArt'
 import type { PlayArt } from './DiscoveryArt'
 import { playArea, PlayMoment, PlayTarget, SingleSurprise, useMoment } from './DiscoveryPlay'
 import type { Discover } from './DiscoveryPlay'
 import { PreparedArt } from './KitchenServing'
-import type { PlayNotes } from './IndoorDiscoveries'
+import { PondPlay } from './PondPlay'
 import { ShelfItem } from './ShelfItems'
 
 export type YardActivity = 'puddles' | 'leaves' | 'sprinkler' | 'petals'
@@ -104,7 +106,7 @@ function SnowCapy({ discover }: { discover: Discover }) {
 }
 
 function PicnicPlay({ basket, friend, serve, discover }: {
-  basket: Picnic | undefined; friend: CharacterId | null; serve: (course: keyof Picnic, friend: CharacterId) => void; discover: Discover
+  basket: Picnic | undefined; friend: CharacterId | null; serve: (course: keyof Picnic, friend: CharacterId, piece?: number) => void; discover: Discover
 }) {
   const [open, setOpen] = useState(false)
   const ready = Boolean(basket?.food || basket?.drink)
@@ -113,12 +115,14 @@ function PicnicPlay({ basket, friend, serve, discover }: {
       <path d="M24 4h107l20 55H4Z" fill="#e5b3ab" stroke="#bd8d85" strokeWidth="2.4" />
       <path d="M19 16h116m-120 13h126m-131 16h136M42 4 30 59M68 4l-4 55M88 4l4 55m23-55 10 55" fill="none" stroke="#f6dccc" strokeWidth="6" />
     </svg>}
-    <PlayTarget box={[1193, 378, 63, 52]} label={open ? 'Close picnic basket' : 'Open picnic basket'} pressed={open} dropZone="toy-picnic"
+    <PlayTarget box={[1193, 378, 63, 52]} label={open ? 'Close picnic basket' : 'Open picnic basket'} pressed={open}
       onTap={() => { setOpen(!open); if (!open && ready) discover('picnic', 'pop') }}>
       <PlayIcon kind="picnic" />
     </PlayTarget>
     {open && (['food', 'drink'] as const).map((course, index) => {
       const snack = basket?.[course]
+      if (snack && isPortionedBake(snack)) return <BakedPlatter key={course} id={'picnic-' + course} snack={snack} base={[1158, 437]}
+        active={friend} onServe={(recipient, piece) => serve(course, recipient, piece)} />
       return snack && <ShelfItem key={course} id={'picnic-' + course} label={course === 'food' ? 'Share picnic food' : 'Share picnic drink'}
         base={[1158 + index * 107, 435]} active={friend} enabled={friend !== null} className="discovery-shelf picnic-serving"
         onToggle={() => { if (friend) serve(course, friend) }} onUse={recipient => serve(course, recipient)}><PreparedArt snack={snack} /></ShelfItem>
@@ -126,10 +130,9 @@ function PicnicPlay({ basket, friend, serve, discover }: {
   </>
 }
 
-export function YardDiscoveries({ outside, discover, active, look, picnic, onPicnic, onPlay, notes }: {
+export function YardDiscoveries({ outside, discover, active, look, picnic, onPicnic, onPlay }: {
   outside: OutsideConditions; discover: Discover; active: CharacterId | null; look: Look | null; picnic?: Picnic
-  onPicnic: (course: keyof Picnic, id: CharacterId) => void; onPlay: YardPlay
-  notes: PlayNotes
+  onPicnic: (course: keyof Picnic, id: CharacterId, piece?: number) => void; onPlay: YardPlay
 }) {
   const [shedVisitor, setShedVisitor] = useState(0)
   const [sprinkle, setSprinkle] = useState(false)
@@ -157,10 +160,7 @@ export function YardDiscoveries({ outside, discover, active, look, picnic, onPic
     hat.play(1850)
   }
   return <div className="shelf-stock discovery-stock yard-discoveries" role="group" aria-label="Backyard discoveries">
-    <SingleSurprise id="frog" label="Tap the twitching lily pad" box={[43, 357, 56, 45]} effectBox={[72, 348, 49, 45]}
-      motion="hop" travel={450} discover={discover} sound="boing"><span className="discovery-lily" /></SingleSurprise>
-    <SingleSurprise id="fish" label="Tap the shadow in the pond" box={[309, 373, 56, 46]} effectBox={[308, 355, 66, 64]}
-      motion="hop" discover={discover} sound="wash"><span className="fish-shadow" /></SingleSurprise>
+    <PondPlay discover={discover} />
     <SingleSurprise id="snail" label="Turn over the round stone" box={[317, 442, 49, 43]} effectBox={[322, 428, 48, 54]}
       motion="crawl" discover={discover}><span className="discovery-stone" /></SingleSurprise>
     {fairOutside(outside) && <PlayTarget box={[1086, 195, 64, 67]} label="Fill the bird feeder" onTap={() => {
@@ -228,7 +228,7 @@ export function YardDiscoveries({ outside, discover, active, look, picnic, onPic
       </svg></PlayTarget>}
     {outside.phase === 'night' && outside.weather === 'clear' &&
       <SingleSurprise id="owl" label="Tap the blinking eyes in the tree" box={[462, 185, 48, 52]} effectBox={[449, 181, 68, 84]}
-      motion="peek" discover={discover} onPlay={() => notes([320, 275, 320], true)}><svg viewBox="0 0 50 50" aria-hidden="true">
+      motion="peek" discover={discover} sound="owl"><svg viewBox="0 0 50 50" aria-hidden="true">
           <ellipse cx="25" cy="25" rx="14" ry="17" fill="#65665b" className="owl-hollow" />
           <path className="owl-eyes" d="M20 23h.1m10 0h.1" fill="none" stroke="#ffdf97" strokeWidth="5" strokeLinecap="round" />
         </svg></SingleSurprise>}

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { DiscoveryId } from '../game/discoveries'
 import { BackyardDuck, GardenFlower } from './BackyardRoom'
 
-export type PlayArt = DiscoveryId | 'bird' | 'mouse-animal' | 'hedgehog' | 'butterfly' | 'bunny' | 'bear' | 'train' | 'top' | 'carrot' | 'hat' | 'scarf' | 'star' | 'leaf' | 'heart' | 'note' | 'acorn-nut' | 'chicks'
+export type PlayArt = DiscoveryId | 'bird' | 'mouse-animal' | 'hedgehog' | 'butterfly' | 'bunny' | 'bear' | 'sleepy-capy' | 'train' | 'top' | 'carrot' | 'hat' | 'scarf' | 'star' | 'leaf' | 'heart' | 'note' | 'acorn-nut' | 'chicks'
 
 export function PlayDrawing({ kind, tone }: { kind: PlayArt; tone?: string }): ReactNode {
   switch (kind) {
@@ -19,9 +19,8 @@ export function PlayDrawing({ kind, tone }: { kind: PlayArt; tone?: string }): R
     case 'shadows':
     case 'puppets': return <><ellipse cx="-8" cy="-14" rx="6" ry="15" transform="rotate(-12 -8 -14)" fill={tone ?? '#ecd7cd'} /><ellipse cx="8" cy="-14" rx="6" ry="15" transform="rotate(12 8 -14)" fill={tone ?? '#ecd7cd'} /><ellipse cy="5" rx="19" ry="16" fill={tone ?? '#ecd7cd'} /><path d="M-8 3h.1m16 0h.1" strokeWidth="3" /><path d="M-3 9h6l-3 3Z" fill="#d493a0" /><path d="M-11 11h-3m25 0h3" stroke="#e69d9f" strokeWidth="2" /></>
     case 'bear':
-    case 'laundry':
-    case 'parade': return <><circle cx="-12" cy="-9" r="8" fill="#c89b72" /><circle cx="12" cy="-9" r="8" fill="#c89b72" /><ellipse cy="5" rx="18" ry="16" fill="#ca9f79" /><ellipse cy="11" rx="9" ry="6" fill="#edcea8" /><path d="M-7 2h.1m14 0h.1M-1 9h2" strokeWidth="3" /></>
-    case 'toy-play': return <><circle cx="-14" cy="-9" r="6" fill="#c89b72" /><circle cx="14" cy="-9" r="6" fill="#c89b72" /><rect x="-21" y="-10" width="42" height="32" rx="12" fill={tone ?? '#ca9f79'} /><ellipse cy="11" rx="14" ry="7" fill="#edcea8" /><path d="M-12 1q3 3 6 0m12 0q3 3 6 0m-16 7h.1m8 0h.1" fill="none" strokeWidth="2.5" /><path d="M-4 13q4 4 8 0" fill="none" /></>
+    case 'laundry': return <><circle cx="-12" cy="-9" r="8" fill="#c89b72" /><circle cx="12" cy="-9" r="8" fill="#c89b72" /><ellipse cy="5" rx="18" ry="16" fill="#ca9f79" /><ellipse cy="11" rx="9" ry="6" fill="#edcea8" /><path d="M-7 2h.1m14 0h.1M-1 9h2" strokeWidth="3" /></>
+    case 'sleepy-capy': return <><circle cx="-14" cy="-9" r="6" fill="#c89b72" /><circle cx="14" cy="-9" r="6" fill="#c89b72" /><rect x="-21" y="-10" width="42" height="32" rx="12" fill={tone ?? '#ca9f79'} /><ellipse cy="11" rx="14" ry="7" fill="#edcea8" /><path d="M-12 1q3 3 6 0m12 0q3 3 6 0m-16 7h.1m8 0h.1" fill="none" strokeWidth="2.5" /><path d="M-4 13q4 4 8 0" fill="none" /></>
     case 'penguin': return <><path d="M-12 3q-14 10-10 15 2 2 10-5m24-10q14 10 10 15-2 2-10-5" fill="#6f879b" /><ellipse cy="21" rx="16" ry="4.5" fill="#eeb779" /><ellipse rx="15" ry="22" fill="#6f879b" /><path d="M0-8q-12-9-12 8 0 15 12 17Q12 16 12 0 12-17 0-8Z" fill="#f6f0da" /><path d="M-7-4h.1m14 0h.1" strokeWidth="2.6" /><path d="M-4 0h8L0 5Z" fill="#edab68" /></>
     case 'owl': return <><path d="M-18-1-21-21-7-15Q0-18 7-15L21-21 18-1q4 24-18 25Q-22 23-18-1Z" fill="#ac8c8f" /><path d="M-13 9q13-8 26 0-2 13-13 14-11-1-13-14Z" fill="#ddc2ae" /><circle cx="-8" cy="-4" r="7" fill="#f5e6c6" /><circle cx="8" cy="-4" r="7" fill="#f5e6c6" /><path d="M-8-4h.1m16 0h.1" strokeWidth="3.1" /><path d="M-3 2h6l-3 5Z" fill="#dda46e" /></>
     case 'frog': return <><path d="M-23 13q2-12 9-7m37 7q-2-12-9-7" stroke="#83a174" strokeWidth="6" /><circle cx="-10" cy="-7" r="8" fill="#abc98e" /><circle cx="10" cy="-7" r="8" fill="#abc98e" /><ellipse cy="5" rx="20" ry="13" fill="#9dbc80" /><path d="M-10-9h.1m20 0h.1" strokeWidth="3" /><path d="M-8 6q8 8 16 0" fill="none" /></>

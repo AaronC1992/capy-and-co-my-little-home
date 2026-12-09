@@ -288,7 +288,6 @@ function ToyCorner() {
       <path d="M1483 170v-44m0 20q-14-4-14-18 12 2 14 18Zm0 6q12-5 12-18-12 2-12 18Z" fill="#95b585" stroke="#7f9d7a" strokeWidth="1.2" strokeLinejoin="round" />
     </Frame>
     <ellipse cx="1482" cy="414" rx="40" ry="5" fill="#8f735f" opacity=".24" />
-    <circle cx="1466" cy="360" r="14" fill="#e2bb79" stroke="#c99f55" strokeWidth="1.5" /><path d="M1454 354q12 8 24 0" fill="none" stroke="#dc9b9d" strokeWidth="4" />
     <path d="M1450 370h64l-7 43h-50Z" fill="#cfac7e" stroke="#b08f5b" strokeWidth="1.5" /><rect x="1446" y="364" width="72" height="10" rx="5" fill="#dbbb8e" stroke="#b08f5b" strokeWidth="1.5" />
     <path d="M1454 384h56m-54 11h52m-14-21v39m-16-39v39m-16-39v39" stroke="#b99565" strokeWidth="2" />
   </>

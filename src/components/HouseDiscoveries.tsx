@@ -5,13 +5,12 @@ import type { OutsideConditions } from '../game/weather'
 import { PlayIcon } from './DiscoveryArt'
 import type { PlayArt } from './DiscoveryArt'
 import { playArea, PlayMoment, PlayTarget, useMoment } from './DiscoveryPlay'
-import type { Discover, PlayBox } from './DiscoveryPlay'
+import type { PlayBox } from './DiscoveryPlay'
 import { ROOM_ICONS, ROOM_LABELS } from './HouseholdHome'
-import { ShelfItem } from './ShelfItems'
 
 export type FriendPlayKind = 'towel' | 'towel-off' | 'favorites' | 'greetings' | 'puddles' | 'big-splash' | 'leaves' | 'petals' | 'flowers' | 'sprinkler'
 export type FriendPlays = Partial<Record<CharacterId, { kind: FriendPlayKind; beat: number; favorite?: boolean }>>
-export type DreamKind = 'puddles' | 'recipes' | 'toy-play' | 'bath-duck' | 'dream' | 'flowers'
+export type DreamKind = 'puddles' | 'recipes' | 'sleepy-capy' | 'bath-duck' | 'dream' | 'flowers'
 
 export function FriendDiscovery({ moment, dream, onTowelOff }: { moment?: FriendPlays[CharacterId]; dream?: DreamKind; onTowelOff?: () => void }) {
   const symbol = moment?.kind === 'big-splash' ? 'puddles' : moment?.kind === 'towel-off' ? 'star' : moment?.kind
@@ -96,65 +95,5 @@ export function TravelingVisitors({ room, outside, mouseHere, mouseNext, visitor
     {mouseClue && <PlayTarget box={[mx + 22, my - 33, 47, 42]} label={'Follow the mouse to the ' + ROOM_LABELS[mouseClue]} onTap={() => onRoom(mouseClue)}>
       <span className="room-trail-token">{ROOM_ICONS[mouseClue]}</span>
     </PlayTarget>}
-  </div>
-}
-
-const TOYS = ['bear', 'bunny', 'toy-play'] as const
-const TOY_NAMES = { bear: 'Teddy bear', bunny: 'Bunny', 'toy-play': 'Sleepy capybara' } as const
-type Toy = typeof TOYS[number]
-type ToySpot = 'toy-bed' | 'toy-swing' | 'toy-picnic' | 'toy-parade'
-const STATIONS = {
-  'toy-bed': { box: [799, 271, 63, 58], label: 'Tuck a toy under the quilt', art: 'dream' },
-  'toy-swing': { box: [531, 277, 64, 52], label: 'Give a toy a swing', art: 'star' },
-  'toy-picnic': { box: [1237, 426, 59, 46], label: 'Sit a toy at the picnic', art: 'picnic' },
-  'toy-parade': { box: [871, 433, 185, 59], label: 'Line the toys up for a parade', art: 'parade' },
-} as const satisfies Record<ToySpot, { box: PlayBox; label: string; art: PlayArt }>
-
-export function ToyAdventures({ room, discover }: { room: 'bedroom' | 'backyard'; discover: Discover }) {
-  const [toy, setToy] = useState<Toy | null>(null)
-  const [seated, setSeated] = useState<Partial<Record<ToySpot, Toy>>>({})
-  const [parade, setParade] = useState<Toy[]>([])
-  const march = useMoment()
-  const stations: ToySpot[] = room === 'bedroom' ? ['toy-bed', 'toy-parade'] : ['toy-swing', 'toy-picnic']
-  const base = room === 'bedroom' ? [518, 473] : [127, 472]
-
-  function place(spot: ToySpot, chosen: Toy | null) {
-    if (spot === 'toy-parade') {
-      const nextToy = chosen ?? TOYS.find(item => !parade.includes(item))
-      if (!nextToy || parade.includes(nextToy)) return
-      const line = [...parade, nextToy]
-      setParade(line)
-      if (line.length === TOYS.length) { march.play(3300); discover('parade', 'chime') }
-      else discover('toy-play', 'pop')
-    } else {
-      setSeated(previous => ({ ...previous, [spot]: chosen ?? (previous[spot] ? undefined : 'bear') }))
-      discover('toy-play', 'boing')
-    }
-    setToy(null)
-  }
-
-  return <div className="shelf-stock discovery-stock toy-adventures" role="group" aria-label="Plushie adventures">
-    {TOYS.map((item, index) => <ShelfItem key={item} id={'travel-' + item} label={TOY_NAMES[item] + ' adventure toy'} active={null}
-      base={[base[0] + index * 40, base[1]]} className="discovery-shelf travel-toy" enabled pressed={toy === item}
-      onToggle={() => setToy(toy === item ? null : item)}
-      onDropTarget={target => {
-        const zone = target?.closest<HTMLElement>('[data-discovery-zone]')?.dataset.discoveryZone
-        const spot = stations.find(candidate => candidate === zone)
-        if (spot) place(spot, item)
-      }}><PlayIcon kind={item} /></ShelfItem>)}
-    {stations.map(spot => {
-      const { box, label, art } = STATIONS[spot]
-      return <PlayTarget key={spot} box={box} label={label} dropZone={spot} clue={toy !== null}
-        className={'toy-landing ' + spot} onTap={() => {
-          if (spot === 'toy-parade' && parade.length === TOYS.length) { march.play(3300); discover('parade', 'chime') }
-          else place(spot, toy)
-        }}>
-        {spot === 'toy-parade' ? <span className="toy-line">
-          {parade.map((item, index) => <span className={march.beat === null ? undefined : 'toy-marching'} key={item + march.beat}
-            style={{ animationDelay: (index * .16) + 's' }}><PlayIcon kind={item} /></span>)}
-        </span> : seated[spot] ? <PlayIcon kind={seated[spot]} className={spot === 'toy-swing' ? 'swing-plush' : 'seat-plush'} />
-          : toy && <PlayIcon className="toy-spot-mark" kind={art} />}
-      </PlayTarget>
-    })}
   </div>
 }

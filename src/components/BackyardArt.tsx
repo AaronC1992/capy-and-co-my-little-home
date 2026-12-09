@@ -60,13 +60,13 @@ export function FireflyJar({ flies }: { flies: readonly number[] }) {
   </g>
 }
 
-export function BackyardPawArt({ holding, fur, light }: { holding: BackyardHolding; fur: string; light: string }) {
+export function BackyardPawArt({ holding, fur, light, holdingPlush = false }: { holding: BackyardHolding; fur: string; light: string; holdingPlush?: boolean }) {
   return <g>
     {(['left', 'right'] as const).map((side, index) => {
       const flowers = holding.bouquets?.[side]
       const jar = holding.jarSide === side
       if (!jar && !flowers?.length) return null
-      return <g key={side} transform={`translate(${index === 0 ? 155 : 345} 407)`} data-yard-paw={side}
+      return <g key={side} transform={`translate(${index === 0 ? 155 : holdingPlush ? 277 : 345} 407)`} data-yard-paw={side}
         data-yard-held={jar ? 'jar' : flowers?.length}>
         {jar ? <g transform="translate(-36 -55) scale(1.18)"><FireflyJar flies={holding.fireflies} /></g>
           : <g transform={`rotate(${index === 0 ? -20 : 20}) scale(1.55)`}><FlowerBundle flowers={flowers ?? []} /></g>}

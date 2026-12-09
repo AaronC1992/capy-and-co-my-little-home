@@ -2,8 +2,9 @@ import { useId } from 'react'
 import { isDrink } from '../game/home'
 import { secretRecipe } from '../game/discoveries'
 import type { Drink, ServedSnack, Snack } from '../game/home'
-import { bakingFlavors, blenderOnly, drinkBandColors, drinkColor } from '../game/kitchen'
-import type { DrinkServing, Ingredient, PreparedServing, Recipe } from '../game/kitchen'
+import { bakedPieces, bakingFlavors, blenderOnly, drinkBandColors, drinkColor, isPortionedBake } from '../game/kitchen'
+import type { BakeStyle, BakedServing, DrinkServing, Ingredient, PortionedBake, PreparedServing, Recipe } from '../game/kitchen'
+import { CookieOutline, SunStamp } from './BakingToolArt'
 import { PlayDrawing } from './DiscoveryArt'
 
 function Bite({ food }: { food: Exclude<Snack, Drink> }) {
@@ -220,21 +221,13 @@ export function KnifeArt({ resting = false }: { resting?: boolean }) {
   </svg>
 }
 
-function BakedBase({ recipe, chocolate }: { recipe: Recipe; chocolate: boolean }) {
+function BakedBase({ recipe, chocolate }: { recipe: 'cake' | 'bread'; chocolate: boolean }) {
   switch (recipe) {
     case 'cake': return <g strokeWidth="1.7" strokeLinejoin="round">
       <path d="M-21-11 5-22 23-13v19L1 14-21 6Z" fill="#f4cf8b" stroke="#ac795a" />
       <path d="M-21 0 1 7 23-1v6L1 13-21 6Z" fill={chocolate ? '#ac755b' : '#ecc095'} />
       <path d="M-21-11 5-22 23-13 1-4Z" fill={chocolate ? '#b37f65' : '#fff0d7'} stroke="#b6836d" />
       <path d="M1-4v17" stroke="#bc8671" />
-    </g>
-    case 'cookies': return <g stroke="#aa744f" strokeWidth="1.7">
-      <ellipse cx="-10" cy="-1" rx="14" ry="12" fill="#e4a967" /><ellipse cx="10" cy="2" rx="15" ry="12" fill="#f0bb77" />
-      <path d="M-17 4h.1m7-9h.1m6 3h.1m15 10h.1m6-5h.1" stroke="#b78454" strokeLinecap="round" strokeWidth="1.6" />
-    </g>
-    case 'muffins': return <g strokeWidth="1.7" strokeLinejoin="round">
-      <path d="M-24-4h21L-6 11h-15Zm24 0h24l-4 17H4Z" fill="#a9bad9" stroke="#697caa" />
-      <path d="M-26-4q-2-5 4-9 3-7 9-7 9-1 13 10 4 5 0 7Zm24 1q-2-9 4-12 4-7 12-6 9 1 11 11 6 4 0 8Z" fill="#efb975" stroke="#b57d55" />
     </g>
     case 'bread': return <g stroke="#a6724f" strokeWidth="1.7" strokeLinejoin="round">
       <path d="M-24-2q-2-10 4-15 10-7 28-4 14 2 15 13l1 12Q11 15-18 10Z" fill="#c58759" />
@@ -244,25 +237,72 @@ function BakedBase({ recipe, chocolate }: { recipe: Recipe; chocolate: boolean }
   }
 }
 
-const TOPPINGS: Record<Recipe, readonly (readonly [number, number])[]> = {
+const TOPPINGS = {
   cake: [[-7, -14], [5, -19], [15, -14], [2, -9], [-14, -10], [8, -15], [-7, -10], [2, -14], [-2, -17], [9, -11]],
-  cookies: [[-15, -4], [8, -2], [-6, 3], [17, 4], [0, -5], [-21, 2], [-13, 7], [7, 7], [15, -4], [20, 8]],
-  muffins: [[-14, -14], [13, -15], [-6, -7], [20, -8], [5, -6], [-11, -8], [-20, -8], [-7, -12], [8, -11], [14, -8]],
   bread: [[-7, -15], [8, -12], [16, -5], [-2, -5], [7, 3], [3, -15], [14, -11], [0, -12], [11, -3], [3, 0]],
 }
 
-export function BakedShape({ recipe, ingredients = [] }: { recipe: Recipe; ingredients?: readonly Ingredient[] }) {
+function BakedPieceShape({ snack, piece }: { snack: PortionedBake; piece: number }) {
+  const flavors = bakingFlavors(snack.ingredients)
+  const secret = secretRecipe(snack.recipe, snack.ingredients)
+  const chocolate = flavors.includes('chocolate')
+  const toppings = flavors.filter((_, index) => index % 4 === piece)
+  if (toppings.length === 0 && flavors.length) toppings.push(flavors[piece % flavors.length])
+  const cookie = snack.recipe === 'cookies'
+  const shape = snack.cookieShape ?? (secret === 'heart' ? 'heart' : 'round')
+  const markX = shape === 'moon' && cookie ? -7 : 0
+  const marks = cookie ? [[markX, -1], [markX - 2, 4], [markX + 2, 1]] : [[-7, -4], [7, -5], [6, 0]]
+  return <g data-cookie-shape={cookie ? shape : undefined} data-muffin-stamp={snack.muffinStamp}>
+    {cookie ? <>
+      <g transform="translate(0 2)"><CookieOutline shape={shape} fill={chocolate ? '#a16b4e' : '#cd8953'} stroke="#986549" /></g>
+      <CookieOutline shape={shape} fill={chocolate ? '#bc8567' : '#f2bd78'} stroke="#a77450" />
+      <path d={`M${markX - 2} -4h.1m3 8h.1`} stroke="#9e6948" strokeWidth="1.4" strokeLinecap="round" opacity=".7" />
+    </> : <g strokeWidth="1.5" strokeLinejoin="round">
+      <path d="M-12 0h24l-4 13H-8Z" fill={piece % 2 ? '#dab4b9' : '#adc1d8'} stroke={piece % 2 ? '#a7747a' : '#7186a5'} />
+      <path d="m-7 5 1 5m6-5v5m7-5-1 5" fill="none" stroke="#fff5e8" opacity=".65" />
+      {secret === 'bunny' && <path d="M-6-9Q-15-26-7-23-3-21-2-10M2-10Q4-27 9-23 13-20 7-9" fill="#efba82" stroke="#b98156" />}
+      <path d="M-14 0q-4-5 3-8 3-8 11-8t11 8q7 3 3 8-15 4-28 0Z" fill={chocolate ? '#bd8869' : '#f0bc7d'} stroke="#b57d55" />
+      {secret === 'bunny' && <path d="M-5-6h.1m9 0h.1m-5 3h1" stroke="#9b634b" strokeWidth="1.8" strokeLinecap="round" />}
+      {snack.muffinStamp && <g transform="translate(0 -6) scale(.7)"><SunStamp /></g>}
+    </g>}
+    {toppings.map((flavor, index) => <g key={index} data-bake-flavor={flavor} strokeWidth="2.6" strokeLinejoin="round"
+      transform={`translate(${marks[index][0]} ${marks[index][1]}) scale(${toppings.length === 1 ? .28 : .19})`}><SliceShape ingredient={flavor} /></g>)}
+  </g>
+}
+
+export function BakedPieceArt({ snack, piece }: { snack: PortionedBake; piece: number }) {
+  return <svg viewBox="-21 -24 42 43" aria-hidden="true"><g data-secret-recipe={secretRecipe(snack.recipe, snack.ingredients)}>
+    <BakedPieceShape snack={snack} piece={piece} />
+  </g></svg>
+}
+
+export function BakedPlatterArt() {
+  return <svg viewBox="0 0 106 69" aria-hidden="true">
+    <ellipse cx="53" cy="60" rx="46" ry="6" fill="#80664c" opacity=".17" />
+    <path d="M4 38h98v7c-3 13-22 20-49 20S7 58 4 45Z" fill="#bdcbb7" stroke="#829b89" strokeWidth="2" />
+    <ellipse cx="53" cy="36" rx="49" ry="29" fill="#f2f4e3" stroke="#90a895" strokeWidth="2" />
+    <ellipse cx="53" cy="36" rx="42" ry="23" fill="#dfe8d7" stroke="#cad9c4" strokeWidth="1.5" />
+  </svg>
+}
+
+export function BakedShape({ recipe, ingredients = [], bakeStyle, pieces }: {
+  recipe: Recipe; ingredients?: readonly Ingredient[]; bakeStyle?: BakeStyle; pieces?: readonly number[]
+}) {
+  const snack: BakedServing = { kind: 'baked', recipe, ingredients, ...bakeStyle, pieces }
+  if (isPortionedBake(snack)) {
+    const available = bakedPieces(snack)
+    return <g data-secret-recipe={secretRecipe(recipe, ingredients)}>
+      {available.map(piece => <g key={piece} transform={available.length === 1 ? undefined
+        : `translate(${piece % 2 ? 13 : -13} ${piece < 2 ? -12 : 3}) scale(.83)`}>
+        <BakedPieceShape snack={snack} piece={piece} />
+      </g>)}
+    </g>
+  }
+  if (recipe !== 'cake' && recipe !== 'bread') return null
   const flavors = bakingFlavors(ingredients)
-  const secret = secretRecipe(recipe, ingredients)
   const toppingScale = flavors.length >= 7 ? .16 : flavors.length >= 4 ? .22 : .32
   return <>
-    <g data-secret-recipe={secret}>
-      {secret === 'bunny' ? <g transform="translate(0 -3) scale(.88)" stroke="#a6724f" strokeWidth="2"><PlayDrawing kind="bunny" tone="#efb975" /></g>
-        : secret === 'heart' ? <g stroke="#95684e" strokeWidth="2">
-          <g transform="translate(-11 -6) scale(.66)"><PlayDrawing kind="heart" tone="#b98571" /></g>
-          <g transform="translate(11 -3) scale(.56)"><PlayDrawing kind="heart" tone="#d29b87" /></g>
-        </g> : <BakedBase recipe={recipe} chocolate={flavors.includes('chocolate')} />}
-    </g>
+    <BakedBase recipe={recipe} chocolate={flavors.includes('chocolate')} />
     <g strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
       {flavors.slice(0, TOPPINGS[recipe].length).map((flavor, index) => {
         const [x, y] = TOPPINGS[recipe][index]
@@ -274,10 +314,10 @@ export function BakedShape({ recipe, ingredients = [] }: { recipe: Recipe; ingre
   </>
 }
 
-export function BakedArt({ recipe, ingredients }: { recipe: Recipe; ingredients?: readonly Ingredient[] }) {
+export function BakedArt({ recipe, ingredients, bakeStyle, pieces }: Parameters<typeof BakedShape>[0]) {
   return <svg viewBox="-36 -32 72 52" aria-hidden="true">
     <ellipse cy="11" rx="31" ry="6" fill="#eaf0e2" stroke="#a69d84" strokeWidth="1.8" />
-    <BakedShape recipe={recipe} ingredients={ingredients} />
+    <BakedShape recipe={recipe} ingredients={ingredients} bakeStyle={bakeStyle} pieces={pieces} />
   </svg>
 }
 
@@ -330,7 +370,7 @@ function JellyShape({ ingredients }: { ingredients: readonly Ingredient[] }) {
 
 export function PreparedArt({ snack, jiggle = 0 }: { snack: PreparedServing; jiggle?: number }) {
   if (snack.kind === 'drink') return <DrinkArt drink={snack} />
-  if (snack.kind === 'baked') return <BakedArt recipe={snack.recipe} ingredients={snack.ingredients} />
+  if (snack.kind === 'baked') return <BakedArt recipe={snack.recipe} ingredients={snack.ingredients} bakeStyle={snack} pieces={snack.pieces} />
   if (snack.kind === 'plate') return <PlateArt ingredients={snack.ingredients} whole={snack.whole} />
   return <svg viewBox="-32 -30 64 60" aria-hidden="true"><g key={jiggle} className={jiggle ? 'jelly-jiggle' : undefined}><JellyShape ingredients={snack.ingredients} /></g></svg>
 }
@@ -386,7 +426,7 @@ export function KitchenServing({ snack }: { snack: ServedSnack }) {
         <ellipse cy="5" rx="20" ry="7" fill="#d9e8e1" stroke="#789794" strokeWidth="2" />
         <g className="mouthful" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           {typeof snack === 'string' ? <Bite food={snack} /> : snack.kind === 'baked'
-            ? <g transform="scale(.65)"><BakedShape recipe={snack.recipe} ingredients={snack.ingredients} /></g>
+            ? <g transform="scale(.65)"><BakedShape recipe={snack.recipe} ingredients={snack.ingredients} bakeStyle={snack} pieces={snack.pieces} /></g>
             : snack.kind === 'jelly' ? <g transform="scale(.62)"><JellyShape ingredients={snack.ingredients} /></g>
               : <PlateContents ingredients={snack.ingredients} whole={snack.whole} />}
         </g>

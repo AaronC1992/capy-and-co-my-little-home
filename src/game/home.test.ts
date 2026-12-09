@@ -334,12 +334,13 @@ describe('household rooms and activities', () => {
     expect(releasePlushies(released, 'biscuit').activity).toBeNull()
   })
 
-  it('shares the pillow plush in the bedroom without taking living-room toys or waking a sleeper', () => {
+  it('shares carried plushies across rooms and leaves other shelved toys in place', () => {
     const living = homeReducer(freshHome(), { type: 'hold', plushie: 'bear' }, 'mochi')
     const take = { type: 'hold', plushie: 'sleepy-capy' } as const
     expect(homeReducer(living, take, 'cocoa')).toBe(living)
     const bedroom = homeReducer(living, { type: 'room', room: 'bedroom' }, null)
-    expect(homeReducer(bedroom, { type: 'hold', plushie: 'bear' }, 'cocoa')).toBe(bedroom)
+    expect(homeReducer(bedroom, { type: 'hold', plushie: 'bear' }, 'cocoa').plushies).toEqual({ bear: 'cocoa' })
+    expect(homeReducer(bedroom, { type: 'hold', plushie: 'bunny' }, 'cocoa')).toBe(bedroom)
     const first = homeReducer(bedroom, take, 'cocoa')
     const napping = homeReducer(first, { type: 'move', bedSide: 'left', position: { x: .4, y: .8 } }, 'truffle')
     const shared = homeReducer(napping, take, 'truffle')
@@ -359,18 +360,47 @@ describe('household rooms and activities', () => {
     expect(save([])).toBe(false)
   })
 
-  it('keeps Mochi’s position, nap, and plushies in their own rooms', () => {
+  it('keeps Mochi’s position and nap in each room and carries the current plushie along', () => {
     const holdBear = homeReducer(freshHome(), { type: 'hold', plushie: 'bear' }, 'mochi')
     const bedroom = homeReducer(holdBear, { type: 'room', room: 'bedroom' }, 'mochi')
+    expect(plushieHeldBy(bedroom, 'mochi')).toBe('bear')
     const nap = homeReducer(bedroom, { type: 'move', bedSide: 'left', position: { x: .4, y: .8 } }, 'mochi')
     const cozy = homeReducer(nap, { type: 'hold', plushie: 'sleepy-capy' }, 'mochi')
     const kitchen = homeReducer(cozy, { type: 'room', room: 'kitchen' }, 'mochi')
     const moved = homeReducer(kitchen, { type: 'move', bedSide: null, position: { x: .7, y: 1 } }, 'mochi')
     expect(moved.mochiPositions).toEqual({ bedroom: { x: .4, y: .8 }, kitchen: { x: .7, y: 1 } })
     expect(moved.sleepers).toEqual(['mochi', null, null])
-    expect(moved.plushies).toEqual({ bear: 'mochi', 'sleepy-capy': 'mochi' })
+    expect(moved.plushies).toEqual({ 'sleepy-capy': 'mochi' })
     expect(isHomeState(moved)).toBe(true)
-    expect(releasePlushies(moved, 'mochi', 'bedroom').plushies).toEqual({ bear: 'mochi' })
+    expect(releasePlushies(moved, 'mochi').plushies).toEqual({})
+  })
+
+  it('uses only found baking tools, keeps them through baking, and serves just the chosen piece', () => {
+    const prepare = (home: ReturnType<typeof freshHome>, action: Parameters<typeof prepareKitchen>[1]) =>
+      homeReducer(home, { type: 'prepare', action }, null)
+    let home = homeReducer(freshHome(), { type: 'room', room: 'kitchen' }, null)
+    expect(prepare(home, { type: 'use-baking-tool', tool: 'star' })).toBe(home)
+    home = { ...home, bakingTools: ['star', 'paw'] }
+    home = prepare(home, { type: 'use-baking-tool', tool: 'star' })
+    for (const ingredient of [...BAKE_RECIPES.cookies.base, 'strawberry', 'chocolate'] as const) {
+      home = prepare(home, { type: 'add-baking', ingredient })
+    }
+    expect(home.kitchen?.baking?.cookieShape).toBe('star')
+    home = prepare(home, { type: 'pour-batter', recipe: 'cookies' })
+    home = prepare(home, { type: 'use-baking-tool', tool: 'paw' })
+    home = prepare(home, { type: 'start-baking', now: 4200 })
+    expect(prepare(home, { type: 'use-baking-tool', tool: 'star' })).toBe(home)
+    home = prepare(home, { type: 'finish-baking', now: 4200 + BAKE_TIME })
+    home = prepare(home, { type: 'collect-baking' })
+    const { id, position, snack } = home.kitchen!.ready[0]
+    expect(snack).toMatchObject({ recipe: 'cookies', cookieShape: 'paw' })
+    const eat = (piece: number) => homeReducer(home, { type: 'serve', id, piece }, 'mochi')
+    home = eat(2)
+    expect(home.activity).toMatchObject({ kind: 'feed', snack: { cookieShape: 'paw', pieces: [2] } })
+    expect(home.kitchen!.ready).toEqual([{ id, position, snack: { ...snack, pieces: [0, 1, 3] } }])
+    expect(eat(2)).toBe(home)
+    for (const piece of [3, 0, 1]) home = eat(piece)
+    expect(home.kitchen!.ready).toEqual([])
   })
 
   it('hands every friend a different dance, reshuffled by the seed', () => {

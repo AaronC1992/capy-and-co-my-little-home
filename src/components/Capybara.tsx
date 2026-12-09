@@ -32,6 +32,8 @@ import { SprayStream } from './SprayStream'
 import type { GraphicsQuality } from '../game/performance'
 import type { BackyardHolding } from '../game/backyard'
 import { BackyardPawArt, SwimmingPaws, SwingPaws } from './BackyardArt'
+import type { BallPose } from '../game/livingBall'
+import { BallPaws } from './LivingBallArt'
 
 export type BackyardPose = { holding?: BackyardHolding; swingSeat: boolean; swimming: boolean }
 
@@ -62,6 +64,7 @@ interface CapybaraProps extends SVGProps<SVGSVGElement> {
   // Which side of the head the carried "Wheee!" bubble goes, so it stays inside the room.
   bubbleSide?: BubbleSide
   backyard?: BackyardPose
+  ballPose?: BallPose
 }
 
 export type BubbleSide = 'left' | 'right'
@@ -332,7 +335,7 @@ function ReactionArt({ reaction }: { reaction: Reaction }) {
   </g>
 }
 
-export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', portrait = false, graphics = 'high', hairOffsets, airflow, spray, lifted, beat = 0, eating, eatBeat = 0, shivering = false, carried = false, sleeping = false, holding, hugBeat, dance, bubbleSide = 'right', backyard, className, children, ...props }: CapybaraProps) {
+export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', portrait = false, graphics = 'high', hairOffsets, airflow, spray, lifted, beat = 0, eating, eatBeat = 0, shivering = false, carried = false, sleeping = false, holding, hugBeat, dance, bubbleSide = 'right', backyard, ballPose, className, children, ...props }: CapybaraProps) {
   const id = useId().replace(/:/g, '')
   const friend = CHARACTERS.find((c) => c.id === look.character)!
   const ear = <>
@@ -344,11 +347,12 @@ export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', po
   const onSwing = backyard?.swingSeat === true
   const swimming = backyard?.swimming === true
   const hugging = carrying !== undefined && hugBeat !== undefined
-  const visualMood: Face = sleeping ? 'asleep' : mood !== 'calm' ? mood : carried ? 'wheee' : shivering ? 'chilly' : eating || hugging || onSwing || swimming ? 'happy' : 'calm'
+  const visualMood: Face = sleeping ? 'asleep' : mood !== 'calm' ? mood : carried ? 'wheee' : shivering ? 'chilly'
+    : eating || hugging || onSwing || swimming || ballPose ? 'happy' : 'calm'
   const glad = visualMood === 'happy' || visualMood === 'giggle' || visualMood === 'breeze' || visualMood === 'boop' || visualMood === 'ticklish' || visualMood === 'wheee'
   const reaction = !sleeping && isReaction(mood) ? mood : null
   const drinking = typeof eating === 'string' ? isDrink(eating) : eating?.kind === 'drink'
-  const dancing = dance !== undefined && !carried && !sleeping
+  const dancing = dance !== undefined && !carried && !sleeping && !ballPose
   // Body reactions take turns between two copies of their animation, so the same reaction can start over.
   const classes = [className, visualMood !== 'calm' && `mood-${visualMood}`, reaction && `beat-${beat % 2}`, eating && 'eating', eating && `eat-beat-${eatBeat % 2}`, carried && 'carried', dancing && `dance dance-${dance}`].filter(Boolean).join(' ') || undefined
   return <svg xmlns="http://www.w3.org/2000/svg" viewBox={portrait ? '80 55 340 355' : '0 0 500 520'} ref={svgRef} className={classes} {...props}>
@@ -363,7 +367,8 @@ export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', po
     <StyledPaws nails={look.nails} fur={friend.fur} light={friend.light} feet />
     {look.shoes && look.shoes !== 'none' && <WornShoes pair={look.shoes} />}
     <OutfitFront outfit={look.outfit} id={id} fur={friend.fur} light={friend.light} />
-    {!onSwing && !swimming && <StyledPaws nails={look.nails} fur={friend.fur} light={friend.light} skip={carrying ? HELD_PAW : undefined} />}
+    {!onSwing && !swimming && ballPose?.kind !== 'catch' && <StyledPaws nails={look.nails} fur={friend.fur} light={friend.light}
+      only={ballPose ? ballPose.side < 0 ? 'Right fingers' : 'Left fingers' : undefined} skip={carrying ? HELD_PAW : undefined} />}
     <Jewelry look={look} lifted={lifted} />
     <g className="ear ear-left">{ear}</g>
     <g className="ear ear-right"><g transform="translate(500 0) scale(-1 1)">{ear}</g></g>
@@ -399,7 +404,8 @@ export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', po
     {carrying && <HeldPlush plush={carrying} fur={friend.fur} light={friend.light} nails={look.nails} hugBeat={hugging ? hugBeat : undefined} />}
     {onSwing ? <SwingPaws fur={friend.fur} light={friend.light} />
       : swimming ? <SwimmingPaws fur={friend.fur} light={friend.light} />
-      : backyard?.holding && <BackyardPawArt holding={backyard.holding} fur={friend.fur} light={friend.light} />}
+      : backyard?.holding && <BackyardPawArt holding={backyard.holding} fur={friend.fur} light={friend.light} holdingPlush={carrying !== undefined} />}
+    {ballPose && <BallPaws pose={ballPose} fur={friend.fur} light={friend.light} />}
     {hugging && !eating && <g key={`kiss-bubble-${hugBeat}`} className="kiss-bubble" pointerEvents="none" aria-hidden="true"><SpeechBubble words="Mwah!" side={bubbleSide} /></g>}
     {eating && <g key={eatBeat} className="eating-art" data-eating={typeof eating === 'string' ? eating : eating.kind} pointerEvents="none" aria-hidden="true">
       <KitchenServing snack={eating} />

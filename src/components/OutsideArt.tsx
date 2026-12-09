@@ -28,14 +28,16 @@ export function OutdoorSky({ conditions, width, height, horizon, orb, clouds }: 
   orb: readonly [x: number, y: number, radius: number]; clouds: readonly Box[]
 }) {
   const id = useId().replace(/:/g, '')
-  const { phase, weather } = conditions
+  const { phase, season, weather } = conditions
   const wet = weather === 'rain' || weather === 'snow' || weather === 'storm'
+  const sunnySummer = season === 'summer' && weather === 'clear' && (phase === 'morning' || phase === 'day')
   const [top, bottom] = phase === 'night' ? SKIES.night : weather === 'storm' ? ['#8996ab', '#c1beb5']
-    : wet || weather === 'cloudy' ? ['#a5bec7', '#dfded2'] : SKIES[phase]
+    : weather === 'snow' ? ['#aac3d4', '#e7edeb'] : wet || weather === 'cloudy' ? ['#a5bec7', '#dfded2']
+      : sunnySummer ? ['#a6d6df', '#fff0c5'] : SKIES[phase]
   const cloud = phase === 'night' ? (weather === 'storm' ? '#687b97' : '#8d9eb3')
     : weather === 'storm' ? '#66768e' : wet ? '#9daab4' : weather === 'cloudy' ? '#c8d1d3' : '#fcf5e2'
   const [x, y, radius] = orb
-  const opacity = phase === 'night' && weather === 'clear' ? '.62' : '.91'
+  const opacity = weather === 'clear' ? (phase === 'night' ? '.62' : '.54') : '.94'
   return <>
     <defs>
       <linearGradient id={`${id}-sky`} x2="0" y2="1">
@@ -55,8 +57,10 @@ export function OutdoorSky({ conditions, width, height, horizon, orb, clouds }: 
           cy={11 + (i * 31) % (horizon * .51)} r={(i % 3 === 0 ? 2.1 : 1.3) * (width > 300 ? 1 : .81)} />)}
       </g>
       <g transform={`translate(${x} ${y}) scale(${radius / 37})`}>
-        <g className="weather-orb" transform={phase === 'night' ? 'translate(0 184)' : undefined} opacity={phase === 'night' ? '0' : wet ? '.59' : '1'}>
-          <circle r="51" fill="#fff1bc" opacity=".36" /><circle r="37" fill={phase === 'dusk' ? '#fbc794' : '#ffe6a3'} />
+        <g className="weather-orb" transform={phase === 'night' ? 'translate(0 184)' : undefined} opacity={phase === 'night' ? '0' : wet || weather === 'cloudy' ? '.59' : '1'}>
+          <circle r="51" fill="#fff1bc" opacity=".36" />
+          {sunnySummer && <path d="M0-63v11m0 104v11M-63 0h11m104 0h11M-44-44l8 8m72 72 8 8m-88 0 8-8m72-72 8-8" stroke="#ffe7a1" strokeWidth="4" strokeLinecap="round" opacity=".72" />}
+          <circle r="37" fill={phase === 'dusk' ? '#fbc794' : sunnySummer ? '#ffd687' : '#ffe6a3'} />
         </g>
         <g className="weather-orb" transform={phase === 'night' ? undefined : 'translate(0 184)'} opacity={phase === 'night' ? (wet ? '.68' : '1') : '0'}>
           <circle r="48" fill="#f5edae" opacity=".17" />
@@ -71,36 +75,57 @@ export function OutdoorSky({ conditions, width, height, horizon, orb, clouds }: 
 }
 
 const RAIN = 'M16 1l-5 15m43-10-5 15m36-3-5 15M32 43l-6 17m46-19-5 16M8 75l-5 15m42-25-5 15m48-8-5 15m-16 7-5 16M23 103l-5 15'
+const NEAR_RAIN = 'M25 7l-10 24m104-16-10 24m-44 18-11 27m100-18-10 26m-106 2-9 21'
 const SNOW = [[10, 9, 2], [46, 22, 2.4], [81, 11, 1.7], [25, 53, 2.7], [72, 62, 2.1], [52, 85, 2.7], [91, 96, 1.8], [8, 106, 1.7], [43, 117, 1.8]]
+const NEAR_SNOW = [[16, 21, 3.7], [127, 11, 4.5], [64, 75, 3.5], [151, 106, 4.9], [29, 107, 3.8]]
+const WEATHER_DEPTHS = {
+  far: { opacity: .37, pace: 1.7, scale: .82 },
+  middle: { opacity: .8, pace: 1, scale: 1 },
+  near: { opacity: .7, pace: .67, scale: 1 },
+} as const
+type WeatherDepth = keyof typeof WEATHER_DEPTHS
 
-export function WeatherParticles({ conditions, width, height }: { conditions: OutsideConditions; width: number; height: number }) {
+export function WeatherParticles({ conditions, width, height, depth = 'middle' }: {
+  conditions: OutsideConditions; width: number; height: number; depth?: WeatherDepth
+}) {
   const id = useId().replace(/:/g, '')
   const { season, weather } = conditions
   const rain = weather === 'rain' || weather === 'storm'
   const leaves = season === 'fall' && !rain && weather !== 'snow'
   if (!rain && !leaves && weather !== 'snow') return null
 
+  const near = depth === 'near'
+  const { opacity, pace, scale: depthScale } = WEATHER_DEPTHS[depth]
   const size = leaves ? 185 : 120
-  const scale = width < 300 ? .82 : 1
-  const drift = leaves ? 152 : 0
-  const style = { '--fall-y': `${size * scale}px`, '--fall-x': `${drift * scale}px` } as CSSProperties
-  return <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="weather-particles" overflow="hidden" aria-hidden="true">
+  const scale = (width < 300 ? .82 : 1) * depthScale
+  const tile = near ? (leaves ? 246 : 174) : (leaves ? 152 : 96)
+  const drift = leaves ? tile : 0
+  const seconds = (weather === 'storm' ? .56 : rain ? .88 : leaves ? 8.6 : 6.2) * pace
+  const style = {
+    '--fall-y': `${size * scale}px`, '--fall-x': `${drift * scale}px`,
+    '--fall-duration': `${seconds}s`, '--fall-steps': Math.ceil(seconds * (rain ? 23 : 11)),
+  } as CSSProperties
+  return <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="weather-particles"
+    data-weather-depth={depth} overflow="hidden" aria-hidden="true">
     <defs>
-      <pattern id={`${id}-air`} width={leaves ? 152 : 96} height={size} patternUnits="userSpaceOnUse" patternTransform={`scale(${scale})`}>
-        {rain ? <path d={RAIN} fill="none" stroke={weather === 'storm' ? '#f0f4f8' : '#e4f4f6'} strokeWidth={weather === 'storm' ? '2' : '1.45'} strokeLinecap="round" />
+      <pattern id={`${id}-air`} width={tile} height={size} patternUnits="userSpaceOnUse"
+        patternTransform={`translate(${near ? 38 : depth === 'far' ? -24 : 0} 0) scale(${scale})`}>
+        {rain ? <path d={near ? NEAR_RAIN : RAIN} fill="none" stroke={weather === 'storm' ? '#f0f4f8' : '#e4f4f6'}
+          strokeWidth={near ? '3' : depth === 'far' ? '1.18' : weather === 'storm' ? '2' : '1.45'} strokeLinecap="round" />
           : leaves ? <g fill="#d0915b" stroke="#a37853" strokeWidth=".65">
-            <path d="M18 33q6-10 15-7-2 8-15 7m5-2-6 4M100 72q7-3 10 5-7 3-10-5m3 3-5-5M53 136q9-8 14-4-4 8-14 4m4-2-7 5" />
+            {near ? <path d="M31 50q8-19 24-13-1 13-24 13m9-3-12 6m137 53q13-6 21 4-7 10-21-4m11 3-15-4m-80 44q-2-17 13-22 10 13-13 22m4-8-6 12" />
+              : <path d="M18 33q6-10 15-7-2 8-15 7m5-2-6 4M100 72q7-3 10 5-7 3-10-5m3 3-5-5M53 136q9-8 14-4-4 8-14 4m4-2-7 5" />}
           </g>
             : <g fill="#fffdf3" stroke="#f1f8f9" strokeWidth=".55">
-              {SNOW.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} />)}
-              <path d="M18 77v10m-4-7 8 4m-8 0 8-4m42-49v10m-4-7 8 4m-8 0 8-4" />
+              {(near ? NEAR_SNOW : SNOW).map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} />)}
+              <path d={near ? 'M100 44v17m-7-13 14 9m-14 0 14-9' : 'M18 77v10m-4-7 8 4m-8 0 8-4m42-49v10m-4-7 8 4m-8 0 8-4'} />
             </g>}
       </pattern>
     </defs>
-    {weather === 'storm' && <g transform={`translate(${width * .65} ${height * .15}) scale(${width > 300 ? 2.9 : 1})`}>
+    {weather === 'storm' && depth === 'middle' && <g transform={`translate(${width * .65} ${height * .15}) scale(${width > 300 ? 2.9 : 1})`}>
       <path className="weather-lightning" d="M12 0 0 18h9L4 31l18-20H12l6-11Z" fill="#f9efd0" stroke="#f6ebf7" strokeWidth="1" />
     </g>}
-    <g className="weather-fall" data-fall={rain ? weather : leaves ? 'leaves' : 'snow'} style={style}>
+    <g className="weather-fall" data-fall={rain ? weather : leaves ? 'leaves' : 'snow'} style={style} opacity={opacity}>
       <rect x={-drift * scale} y={-size * scale} width={width + drift * scale} height={height + size * scale} fill={`url(#${id}-air)`} />
     </g>
   </svg>
@@ -110,7 +135,7 @@ export function WeatherWindow({ x, y, width, height, conditions }: { x: number; 
   const palette = SEASON_SCENERY[conditions.season]
   const snowy = conditions.season === 'winter' || conditions.weather === 'snow'
   return <svg x={x} y={y} width={width} height={height} viewBox="0 0 240 150" preserveAspectRatio="none" overflow="hidden"
-    className="weather-window" data-window-weather={conditions.weather} aria-hidden="true">
+    className="weather-window" data-window-season={conditions.season} data-window-weather={conditions.weather} aria-hidden="true">
     <OutdoorSky conditions={conditions} width={240} height={150} horizon={125} orb={[171, 40, 18]} clouds={WINDOW_CLOUDS} />
     <g className="outdoor-land">
       <path d="M0 107q45-32 96-14t83-5q31-20 61-7v70H0Z" fill={palette.far} />

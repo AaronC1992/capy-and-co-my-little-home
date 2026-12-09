@@ -4,7 +4,7 @@ import { isScene, MAX_CAST } from './photoBooth'
 import type { Scene } from './photoBooth'
 import type { CharacterId, Clip, Look, Looks, MakeupSlot, Outfit, Strand } from './model'
 import { freshNails, isNails } from './nails'
-import { freshHome, isHomeState, isLegacyHomeState, isRoom, ORIGINAL_RESIDENTS, ROOMS, residentsInRoom, widenPositions } from './home'
+import { freshHome, isHomeState, isLegacyHomeState, isRoom, normalizePlushies, ORIGINAL_RESIDENTS, ROOMS, residentsInRoom, widenPositions } from './home'
 import type { HomeState, ResidentRooms, RoomId } from './home'
 import { migrateKitchen } from './kitchen'
 
@@ -210,13 +210,19 @@ export function loadGame(storage: StoragePort): { data: SavedGame; error: string
   try {
     const text = storage.getItem(STORAGE_KEY)
     if (text === null) return { data: freshSave(), error: null }
-    const raw: unknown = JSON.parse(text)
-    const parsed = isRecord(raw) && typeof raw.version === 'number' && raw.version >= 10 && raw.version < 16
-      && isRecord(raw.home) && raw.home.kitchen !== undefined
-      ? { ...raw, home: { ...raw.home, kitchen: migrateKitchen(raw.home.kitchen, true) } }
-      : raw
+    let parsed: unknown = JSON.parse(text)
+    if (isRecord(parsed) && isRecord(parsed.home)) {
+      const home = { ...parsed.home }
+      if (Array.isArray(home.discoveries)) {
+        home.discoveries = home.discoveries.filter((id: unknown) => id !== 'toy-play' && id !== 'parade')
+      }
+      if (typeof parsed.version === 'number' && parsed.version >= 10 && parsed.version < 16 && home.kitchen !== undefined) {
+        home.kitchen = migrateKitchen(home.kitchen, true)
+      }
+      parsed = { ...parsed, home }
+    }
     if (!isSave(parsed)) throw new Error('The saved salon data has an invalid format.')
-    let saved = readHome(parsed.home)
+    let saved = normalizePlushies(readHome(parsed.home))
     const kitchenPosition = saved.mochiPositions?.kitchen
     if (parsed.version < 15 && kitchenPosition?.x === 0.55 && kitchenPosition.y === 1) {
       // The original starting spot is now in front of the blender.

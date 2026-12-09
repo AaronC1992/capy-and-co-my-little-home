@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { Sound } from '../game/audio'
 import { BACKYARD_BEDS, YARD_LIMIT } from '../game/backyard'
+import { ACORN_SIZE, placeYardAcorn, SQUIRREL_TRUNKS } from '../game/yardAcorn'
+import type { AcornForage, SquirrelTree, YardAcorn } from '../game/yardAcorn'
 import type { BackyardAction, BackyardBed, BackyardState, YardPaw } from '../game/backyard'
 import type { CharacterId, Spot } from '../game/model'
 import { CHARACTERS } from '../game/model'
@@ -10,8 +12,8 @@ import type { OutsideConditions, WeatherControl } from '../game/weather'
 import { BackyardSquirrel, FireflyJar, FlowerBundle, FLOWER_COLORS, FlowerHead } from './BackyardArt'
 import { BackyardDuck } from './BackyardRoom'
 import { YARD_CLOUDS, YARD_ORB } from './OutsideArt'
-import { PlayDrawing, PlayIcon } from './DiscoveryArt'
-import { PlayMoment, PlayTarget, useMoment } from './DiscoveryPlay'
+import { PlayDrawing } from './DiscoveryArt'
+import { PlayMoment, useMoment } from './DiscoveryPlay'
 import type { Discover } from './DiscoveryPlay'
 import { FireflyFormation } from './YardDiscoveries'
 import { revealInRoom, roomViewOf } from './RoomView'
@@ -48,8 +50,7 @@ const SQUIRREL_RUNS = {
     hitShape: 'polygon(0 44%, 12% 34%, 39% 29%, 48% 16%, 73% 5%, 100% 0, 100% 100%, 78% 100%, 88% 86%, 88% 68%, 78% 63%, 54% 54%, 33% 49%, 0 52%)',
     path: 'M1498 236C1504 271 1497 314 1499 341S1489 372 1460 372C1381 378 1301 381 1260 356C1247 347 1235 316 1210 303C1149 275 1043 296 965 294S787 293 663 295C589 297 511 318 475 309C450 303 453 275 453 253L450 220',
   },
-} as const
-type SquirrelTree = keyof typeof SQUIRREL_RUNS
+} as const satisfies Record<SquirrelTree, { label: string; area: readonly [number, number, number, number]; perch: readonly [number, number]; time: number; west: boolean; hitShape: string; path: string }>
 
 function area(x: number, y: number, width: number, height: number): CSSProperties {
   return { left: `${x / 15.2}%`, top: `${y / 5.2}%`, width: `${width / 15.2}%`, height: `${height / 5.2}%` }
@@ -59,7 +60,8 @@ function WeatherCloud({ box, primary, onTap }: { box: typeof YARD_CLOUDS[number]
   const tap = useTouchTap(onTap)
   const [x, y, width, height] = box
   return <button className="backyard-control yard-weather-cloud" type="button" tabIndex={primary ? 0 : -1}
-    style={area(x, y - 4, width, height + 8)} aria-label="Tap a cloud to change the weather" {...tap} />
+    style={area(x, y - 4, width, height + 8)} aria-label="Tap a cloud to change the weather"
+    aria-description="The tap after snow starts the next season." {...tap} />
 }
 
 function SquirrelTreeButton({ tree, onTap }: { tree: SquirrelTree; onTap: (tree: SquirrelTree) => void }) {
@@ -67,7 +69,64 @@ function SquirrelTreeButton({ tree, onTap }: { tree: SquirrelTree; onTap: (tree:
   const route = SQUIRREL_RUNS[tree]
   const [x, y, width, height] = route.area
   return <button type="button" className="backyard-control backyard-tree" style={{ ...area(x, y, width, height), clipPath: route.hitShape }}
-    aria-label={`${route.label}, play with the squirrel`} {...tap} />
+    aria-label={`${route.label}, play with the squirrel`} data-squirrel-tree={tree} {...tap} />
+}
+
+const SQUIRREL_APPROACH = 920
+const SQUIRREL_EAT = 720
+const SQUIRREL_RETURN = 635
+
+function AcornShape() {
+  return <g stroke="#846957" strokeWidth="1.7" strokeLinejoin="round"><PlayDrawing kind="acorn-nut" /></g>
+}
+
+function SquirrelForage({ forage, onFinish }: { forage: AcornForage; onFinish: () => void }) {
+  const path = useRef<SVGPathElement>(null)
+  const animal = useRef<SVGGElement>(null)
+  const nut = useRef<SVGGElement>(null)
+  const finish = useEffectEvent(onFinish)
+  const { position, tree, startedAt } = forage
+  const trunk = SQUIRREL_TRUNKS[tree]
+  const [perchX, perchY] = SQUIRREL_RUNS[tree].perch
+  const x = position.x, y = position.y - ACORN_SIZE / 2
+  const side = x < trunk.x ? -1 : 1
+  const targetX = x - side * 20, targetY = y + 5
+  const footY = targetY < perchY ? perchY : Math.min(trunk.y - 12, targetY)
+  const route = `M${perchX} ${perchY}Q${trunk.x} ${perchY + (footY - perchY) * .55} ${trunk.x} ${footY}Q${trunk.x + (targetX - trunk.x) * .56} ${targetY - 8} ${targetX} ${targetY}`
+
+  useLayoutEffect(() => {
+    if (!path.current) return
+    const track = path.current
+    const length = track.getTotalLength()
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let frame = 0
+    function draw() {
+      const elapsed = Math.max(0, Date.now() - startedAt)
+      const afterArrival = elapsed - SQUIRREL_APPROACH
+      const phase = afterArrival < 0 ? 'approach' : afterArrival < SQUIRREL_EAT ? 'eat' : 'return'
+      const returning = Math.max(0, (afterArrival - SQUIRREL_EAT) / SQUIRREL_RETURN)
+      const traveled = phase === 'approach' ? elapsed / SQUIRREL_APPROACH : Math.max(0, 1 - returning)
+      const along = track.getPointAtLength(length * (reduced ? 1 : traveled))
+      const nibble = phase === 'eat' && !reduced ? Math.sin(afterArrival / 54) : 0
+      animal.current?.setAttribute('data-forage-phase', phase)
+      animal.current?.setAttribute('transform', `translate(${along.x} ${along.y + nibble * 1.3}) scale(${phase === 'return' ? -side : side} 1)`)
+      animal.current?.setAttribute('opacity', String(Math.min(1, elapsed / 125, Math.max(0, (1 - returning) * 5))))
+      const held = phase === 'eat'
+      const size = held ? .63 * Math.max(0, 1 - (afterArrival - 180) / 540) : .63
+      nut.current?.setAttribute('opacity', phase === 'return' ? '0' : '1')
+      nut.current?.setAttribute('transform', `translate(${x + (held ? side * 4 : 0)} ${y - (held ? 6 + nibble * 2 : 0)}) scale(${Math.min(.63, size)})`)
+      if (returning >= 1) finish()
+      else frame = requestAnimationFrame(draw)
+    }
+    draw()
+    return () => cancelAnimationFrame(frame)
+  }, [route, startedAt, side, x, y])
+
+  return <svg className="backyard-squirrel yard-land" data-squirrel-forage={tree} viewBox="0 0 1520 520" aria-hidden="true">
+    <path ref={path} d={route} fill="none" />
+    <g ref={animal}><BackyardSquirrel /></g>
+    <g ref={nut} data-squirrel-food="" transform={`translate(${x} ${y}) scale(.63)`}><AcornShape /></g>
+  </svg>
 }
 
 function SquirrelDash({ tree, reducedMotion, onFinish }: { tree: SquirrelTree; reducedMotion: boolean; onFinish: () => void }) {
@@ -235,8 +294,9 @@ function Firefly({ id, onCatch }: { id: number; onCatch: () => void }) {
   </button>
 }
 
-export function BackyardItems({ yard, outside, active, rider, swinging, onSwing, onAction, onOutside, onSound, discover }: {
+export function BackyardItems({ yard, outside, active, rider, swinging, acorn, onAcorn, onSwing, onAction, onOutside, onSound, discover }: {
   yard: BackyardState; outside: OutsideConditions; active: CharacterId | null; rider: CharacterId | null; swinging: boolean
+  acorn: YardAcorn; onAcorn: (acorn: YardAcorn) => void
   onSwing: () => void; onAction: (action: BackyardAction) => void; onOutside: (control: WeatherControl) => void; onSound: (sound: Sound) => void
   discover: Discover
 }) {
@@ -250,13 +310,11 @@ export function BackyardItems({ yard, outside, active, rider, swinging, onSwing,
   const [bubbles, setBubbles] = useState<FloatingBubble[]>([])
   const [bubblePuff, setBubblePuff] = useState(0)
   const [squirrel, setSquirrel] = useState<{ tree: SquirrelTree; reducedMotion: boolean } | null>(null)
+  const [acornPicked, setAcornPicked] = useState(false)
   const [flyShow, setFlyShow] = useState(0)
   const flashes = useMoment()
-  const nut = useMoment()
   const flowerVisitor = useMoment()
   const [visitedBed, setVisitedBed] = useState<BackyardBed>('daisies')
-  const chewTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(chewTimer.current), [])
   const removeBubble = useCallback((id: number) => setBubbles(previous => previous.filter(bubble => bubble.id !== id)), [])
   const finishSquirrel = useCallback(() => setSquirrel(null), [])
 
@@ -270,7 +328,7 @@ export function BackyardItems({ yard, outside, active, rider, swinging, onSwing,
     setWatering({ target, beat: ++waterBeat.current })
     setCanPicked(false)
     onAction(target === 'vase' ? { type: 'water-vase' } : { type: 'water-bed', bed: target })
-    onSound('wash')
+    onSound('watering-can')
     if (target !== 'vase' && fairOutside(outside) && outside.phase !== 'night') {
       setVisitedBed(target)
       flowerVisitor.play(4100)
@@ -300,15 +358,25 @@ export function BackyardItems({ yard, outside, active, rider, swinging, onSwing,
   })
 
   function tapTree(tree: SquirrelTree) {
+    if (acorn.kind === 'foraging') return
+    if (acornPicked) {
+      const trunk = SQUIRREL_TRUNKS[tree]
+      placeAcorn({ x: trunk.x, y: trunk.y + 18 }, tree)
+      return
+    }
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     setSquirrel(previous => previous ?? { tree, reducedMotion })
   }
 
-  function feedSquirrel() {
-    clearTimeout(chewTimer.current)
-    nut.play(1400)
-    chewTimer.current = setTimeout(() => tapTree('swing'), 1350)
-    discover('acorn', 'chime')
+  function placeAcorn(point: Spot, tree?: string) {
+    if (acorn.kind !== 'placed') return
+    setAcornPicked(false)
+    const next = placeYardAcorn(point, Date.now(), tree)
+    onAcorn(next)
+    if (next.kind === 'foraging') {
+      setSquirrel(null)
+      discover('acorn', 'chime')
+    }
   }
 
   const bubbleTap = useTouchTap(() => {
@@ -361,18 +429,8 @@ export function BackyardItems({ yard, outside, active, rider, swinging, onSwing,
     <div ref={items} className="shelf-stock backyard-items" role="group" aria-label="Backyard play" data-night={night}>
       <div className="backyard-entry" aria-hidden="true" />
       {squirrel && <SquirrelDash {...squirrel} onFinish={finishSquirrel} />}
+      {acorn.kind === 'foraging' && <SquirrelForage forage={acorn} onFinish={() => onAcorn({ kind: 'eaten' })} />}
       {(['pond', 'swing', 'shed'] as const).map(tree => <SquirrelTreeButton key={tree} tree={tree} onTap={tapTree} />)}
-      <PlayTarget box={[427, 296, 51, 54]} label="Leave an acorn for the squirrel" dropZone="squirrel-snack"
-        onTap={feedSquirrel}><span className="acorn-spot" /></PlayTarget>
-      <ShelfItem id="squirrel-acorn" label="Acorn for the squirrel" className="discovery-shelf acorn-item"
-        base={[443, 427]} active={null} enabled onToggle={feedSquirrel}
-        onDropTarget={target => { if (target?.closest('[data-discovery-zone="squirrel-snack"], .backyard-tree')) feedSquirrel() }}>
-        <PlayIcon kind="acorn-nut" />
-      </ShelfItem>
-      {nut.beat !== null && <svg key={'nut-' + nut.beat} className="discovery-overlay" viewBox="0 0 1520 520" aria-hidden="true">
-        <g transform="translate(443 307) scale(.54)" className="squirrel-snack-nut"><PlayDrawing kind="acorn-nut" /></g>
-        <g transform="translate(409 298) scale(.8)"><g className="squirrel-nibble"><BackyardSquirrel /></g></g>
-      </svg>}
       <button type="button" className="backyard-control yard-sky-switch" style={area(sunX - 49, sunY - 49, 98, 98)}
         aria-label={night ? 'Moon, bring back daytime' : 'Sun, make it nighttime'} {...skyTap} />
       {YARD_CLOUDS.map((box, index) => <WeatherCloud key={box[0]} box={box} primary={index === 1} onTap={() => onOutside('weather')} />)}
@@ -438,6 +496,26 @@ export function BackyardItems({ yard, outside, active, rider, swinging, onSwing,
       {flowerVisitor.beat !== null && <PlayMoment key={'flower-' + flowerVisitor.beat} area={[BEDS[visitedBed].center - 24, 271, 55, 62]}
         kind="butterfly" motion="float" />}
     </div>
+    {acorn.kind === 'placed' && <div className="shelf-stock backyard-acorn-stock" onKeyDown={event => { if (event.key === 'Escape') setAcornPicked(false) }}>
+      {acornPicked && <button type="button" className="yard-acorn-placement" data-pan-surface="" tabIndex={-1} aria-label="Set the acorn down"
+        onClick={event => {
+          if (!event.detail) return
+          const bounds = event.currentTarget.getBoundingClientRect()
+          const { clientX, clientY } = event
+          const tree = document.elementsFromPoint(clientX, clientY).find(element => element.matches('[data-squirrel-tree]'))
+          placeAcorn({ x: (clientX - bounds.left) / bounds.width * 1520, y: (clientY - bounds.top) / bounds.height * 520 + ACORN_SIZE / 2 },
+            tree?.getAttribute('data-squirrel-tree') ?? undefined)
+        }} />}
+      <ShelfItem id="squirrel-acorn" label="Acorn for the squirrel" className="backyard-acorn" base={[acorn.position.x, acorn.position.y]}
+        active={null} enabled pressed={acornPicked} onToggle={() => setAcornPicked(!acornPicked)}
+        onDragChange={dragging => { if (dragging) setAcornPicked(false) }}
+        onDrop={(point, _, target) => {
+          const tree = target?.closest<HTMLElement>('[data-squirrel-tree]')?.dataset.squirrelTree
+          placeAcorn(point, tree)
+        }}>
+        <svg viewBox="-22 -22 44 44" aria-hidden="true"><g transform="scale(.63)"><AcornShape /></g></svg>
+      </ShelfItem>
+    </div>}
     <div className="backyard-bubbles">{flashes.beat !== null && <FireflyFormation key={flashes.beat} flies={flyShow} />}{firefliesOutside(outside) && FIREFLY_SPOTS.map((_, id) => yard.fireflies.includes(id) ? null
       : <Firefly key={id} id={id} onCatch={() => { onAction({ type: 'catch-firefly', id }); onSound('chime') }} />)}
       {bubbles.map(bubble => <SoapBubble key={bubble.id} bubble={bubble}

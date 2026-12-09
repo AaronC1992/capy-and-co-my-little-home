@@ -73,10 +73,10 @@ const REPLAY_MOTION: Partial<Record<DiscoveryId, PlayMotion>> = {
   cushions: 'dash', clock: 'peek', pictures: 'dash', shadows: 'float', rug: 'float', 'toy-basket': 'loop',
   penguin: 'dash', magnets: 'dash', spoons: 'float', steam: 'float', picnic: 'peek',
   'bath-duck': 'bounce', 'animal-bubbles': 'flash', boat: 'dash', laundry: 'peek',
-  story: 'peek', dream: 'float', projector: 'twirl', canopy: 'fall', puppets: 'peek', parade: 'loop',
+  story: 'peek', dream: 'float', projector: 'twirl', canopy: 'fall', puppets: 'peek',
   frog: 'hop', fish: 'hop', snail: 'crawl', acorn: 'peek', feeder: 'hop',
   'firefly-show': 'float', shed: 'dash', flowers: 'float', puddles: 'flash', rainbow: 'peek',
-  leaves: 'hop', petals: 'fall', sprinkler: 'flash', owl: 'peek', mouse: 'dash', 'toy-play': 'hop', visitors: 'dash',
+  leaves: 'hop', petals: 'fall', sprinkler: 'flash', owl: 'peek', mouse: 'dash', visitors: 'dash',
 }
 
 export function DiscoveryBook({ found, onPlay }: { found: readonly DiscoveryId[]; onPlay: () => void }) {

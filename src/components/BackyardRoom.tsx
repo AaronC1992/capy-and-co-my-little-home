@@ -52,11 +52,12 @@ function Pond() {
       <path d="M43 351q-10-8 2-15l18-2q11 0 12 11-9 10-32 6Zm46-16q2-12 19-9l21 4q3 6-6 8-26 4-34-3Zm244 112q-2-9 13-14l15-3q16 0 17 7-7 10-23 12Z" />
       <path d="M197 463q0-12 16-13l16 2q10 5 3 11-18 7-35 0Zm-30 2q-3-7 11-9 13 0 14 8-8 7-25 1Z" />
     </g>
-    <g fill="#97b777" stroke="#76996e" strokeWidth="1.6">
+    <g className="pond-lily" fill="#97b777" stroke="#76996e" strokeWidth="1.6">
       <path d="M65 387q-17-7-5-15 14-9 36 1l-15 8 19 2q-13 11-35 4Z" />
-      <path d="M325 390q-10-9 4-14 17-6 28 4l-12 5 15 4q-11 8-35 1Z" />
+      <g transform="translate(72 373) scale(.68 .54)"><GardenFlower petal="#eeb0ad" /></g>
     </g>
-    <g transform="translate(72 373) scale(.68 .54)"><GardenFlower petal="#eeb0ad" /></g>
+    <path className="pond-lily pond-lily-right" d="M325 390q-10-9 4-14 17-6 28 4l-12 5 15 4q-11 8-35 1Z"
+      fill="#97b777" stroke="#76996e" strokeWidth="1.6" />
     {[22, 82, 392].map((x, i) => <g key={x} transform={`translate(${x} ${i === 0 ? 373 : i === 1 ? 446 : 385})`} fill="none" strokeLinecap="round">
       <path d="M0 4q3-21-5-39m10 39q-4-20 7-42m-1 39q5-19 19-26m-30 27q-6-15-16-19" stroke="#7b9f68" strokeWidth="3" />
       <path d="m-5-35-2-9m19 6 3-12" stroke="#9b7650" strokeWidth="4.5" />
@@ -122,6 +123,7 @@ export function BackyardRoom({ outside }: { outside: OutsideConditions }) {
   const palette = SEASON_SCENERY[season]
   const snowy = season === 'winter' || weather === 'snow'
   const rainy = weather === 'rain' || weather === 'storm'
+  const meadowPetals = season === 'summer' ? ['#f9d570', '#f8de89', '#f1b66d'] : ['#f5e8c5', '#eab7ac', '#eaca81']
   return <>
     <defs>
       <linearGradient id="yard-grass" x2="0" y2="1"><stop stopColor={snowy ? '#d9e8e8' : palette.grass} /><stop offset="1" stopColor={snowy ? '#f1f1e6' : palette.ground} /></linearGradient>
@@ -132,6 +134,7 @@ export function BackyardRoom({ outside }: { outside: OutsideConditions }) {
       </pattern>
     </defs>
     <OutdoorSky conditions={outside} width={1520} height={520} horizon={237} orb={YARD_ORB} clouds={YARD_CLOUDS} />
+    <WeatherParticles conditions={outside} width={1520} height={265} depth="far" />
     <g className="yard-land">
     <path d="M0 204q87-87 218-76 113 5 223 85 98-121 257-100 112 7 229 99 112-111 266-82 151 9 327 93v103H0Z" fill={palette.far} />
     <path d="M0 236q95-57 198-36 62 12 153 3 109-69 254-27 42 18 146 21 144-61 297-21 124 48 244 25 132-26 228 3v116H0Z" fill={palette.hills} />
@@ -158,7 +161,7 @@ export function BackyardRoom({ outside }: { outside: OutsideConditions }) {
     <path d="M907 498l6-47h312l6 47Z" fill="#e9ce9d" /><path d="M910 475h320" stroke="#c5a77b" opacity=".8" strokeWidth="1.5" />
     {!snowy && MEADOW_FLOWERS.map(([x, y], i) => <g key={x} transform={`translate(${x} ${y}) scale(${i % 2 ? .48 : .64})`}>
       <path d="M0 9v19m0-8q-12-12-16-5 6 9 16 7m0 0q8-12 14-7-7 8-14 8" fill="#98ad70" stroke="#7a985e" strokeWidth="2" strokeLinecap="round" />
-      <GardenFlower petal={['#f5e8c5', '#eab7ac', '#eaca81'][i % 3]} />
+      <GardenFlower petal={meadowPetals[i % 3]} />
     </g>)}
     </g>
     <WeatherParticles conditions={outside} width={1520} height={520} />

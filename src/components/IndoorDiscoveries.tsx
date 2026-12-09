@@ -36,7 +36,7 @@ export function LivingDiscoveries({ discover, notes, fireLit, lampsOff, onMouse 
     </PlayTarget>)}
     {cushion === 2 && mouse.beat !== null && <PlayMoment key={'sofa-' + mouse.beat} area={[947, 354, 65, 57]} kind="mouse-animal" motion="dash" travel={-295} />}
     <SingleSurprise id="clock" label="Tap the clock to hear the cuckoo" box={[170, 245, 54, 62]} effectBox={[178, 220, 49, 50]}
-      kind="bird" discover={discover} onPlay={() => notes([880, 698, 880])} />
+      kind="bird" discover={discover} sound="cuckoo" />
     <SingleSurprise id="pictures" label="Tap the landscape painting" box={[855, 91, 112, 74]} effectBox={[872, 113, 45, 47]}
       kind="boat" motion="dash" discover={discover} />
     <SingleSurprise id="pictures" label="Tap the flower painting" box={[798, 172, 50, 51]} effectBox={[803, 170, 43, 46]}
@@ -49,7 +49,7 @@ export function LivingDiscoveries({ discover, notes, fireLit, lampsOff, onMouse 
       discover('shadows', 'chime')
     }} />}
     {fireLit && lampsOff && shadows.beat !== null && <PlayMoment key={'shadow-' + shadows.beat} area={[1260, 65, 120, 146]}
-      kind={shadow ? 'shadows' : 'toy-play'} tone="#8c746b" motion="float" />}
+      kind={shadow ? 'shadows' : 'sleepy-capy'} tone="#8c746b" motion="float" />}
     {[542, 634, 726, 818, 910, 1002].map((x, index) => <PlayTarget key={x} box={[x, 463, 52, 42]} label={'Play rug note ' + (index + 1)}
       onTap={() => { setNote(index); rug.play(980); notes([[392, 440, 494, 523, 587, 659][index]]); discover('rug') }} />)}
     {rug.beat !== null && <PlayMoment key={'rug-' + rug.beat} area={[544 + note * 92, 433, 48, 59]} kind="note" motion="float" />}

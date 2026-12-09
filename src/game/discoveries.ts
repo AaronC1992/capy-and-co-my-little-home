@@ -9,12 +9,12 @@ export const DISCOVERIES = {
   mirror: 'Foggy mirror', 'bath-duck': 'Wind-up bath duck', 'animal-bubbles': 'Animal bubbles',
   boat: 'Paper boat', towel: 'Towel turban', laundry: 'Laundry peekaboo',
   story: 'Pop-up storybook', dream: 'Dream bubbles', projector: 'Star projector',
-  canopy: 'Canopy star', puppets: 'Sock puppets', parade: 'Toy parade',
+  canopy: 'Canopy star', puppets: 'Sock puppets',
   frog: 'Lily-pad frog', fish: 'Pond fish', snail: 'Snail under a stone', acorn: 'Squirrel snack',
   feeder: 'Bird feeder', 'firefly-show': 'Firefly release show', shed: 'Secret shed visitors', flowers: 'Flower visitors',
   puddles: 'Puddle jumps', rainbow: 'Rainbow after the rain', snowman: 'Snow capybara',
   leaves: 'Autumn leaf pile', petals: 'Spring petals', sprinkler: 'Summer sprinkler', owl: 'Nighttime owl',
-  mouse: 'Tiny mouse home', 'toy-play': 'Plushie adventures', greetings: 'Friend greetings',
+  mouse: 'Tiny mouse home', greetings: 'Friend greetings',
   favorites: 'Personal favorites', stickers: 'Secret photo stickers', album: 'Discovery book', visitors: 'Window visitors',
 } as const
 export type DiscoveryId = keyof typeof DISCOVERIES

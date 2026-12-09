@@ -708,7 +708,7 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
       <button className="round-button" aria-label={decorating ? 'Reset clothes and accessories' : 'Reset hair, makeup and nails'} onClick={() => restore({ type: 'reset', room })}><Icon name="reset" /></button>
     </div>}
     <RoomView room={room} outside={outside} fireplaceOn={fireplaceOn} stageRef={stageRef}>
-      {renderResidents((pickedUp, bubbleSide, sleeping, backyard) => <Capybara
+      {renderResidents((pickedUp, bubbleSide, sleeping, backyard, ballPose) => <Capybara
         look={look}
         graphics={graphics}
         svgRef={svgRef}
@@ -722,6 +722,7 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
         carried={pickedUp}
         sleeping={sleeping}
         backyard={backyard}
+        ballPose={ballPose}
         bubbleSide={bubbleSide}
         data-testid={stylingHair || decorating ? 'styling-canvas' : 'resident-canvas'}
         role="group"

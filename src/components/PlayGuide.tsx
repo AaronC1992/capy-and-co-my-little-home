@@ -14,9 +14,10 @@ import { ROOM_ICONS } from './HouseholdHome'
 import { Icon } from './Icon'
 import { BakedArt, BlenderArt, CuttingBoardArt, DrinkArt, EmptyCupArt, IngredientArt, KnifeArt, PlateArt, SliceArt } from './KitchenServing'
 import { CameraArt } from './LivingItems'
+import { BallShape } from './LivingBallArt'
 import { NailPlate, PawPad, PolishBrush } from './NailArt'
 import { OutfitIcon } from './Outfit'
-import { OutdoorSky, WeatherParticles } from './OutsideArt'
+import { OutdoorSky, SEASON_SCENERY, WeatherParticles } from './OutsideArt'
 import { PlushIcon } from './Plushies'
 
 const MOCHI = createLook('mochi')
@@ -40,8 +41,10 @@ const LESSONS = [
   { id: 'fireflies', label: 'Fireflies', icon: <svg viewBox="0 0 62 64"><FireflyJar flies={[0, 1, 2]} /></svg>,
     caption: 'On a dry day, tap the sun. Tap a firefly to catch it in the jar. Drag the jar to a friend so they can hold it. Tap the moon to bring back the day.' },
   { id: 'weather', label: 'Weather', icon: <svg viewBox="0 0 48 48"><path d="M9 29q-5 0-5-5 0-7 8-7 2-11 13-11 8 1 11 10 8 0 8 7t-7 6Z" fill="#d5e5ea" stroke="#698596" strokeWidth="2" /><path d="m12 34-3 6m14-6-3 6m14-6-3 6" stroke="#698596" strokeWidth="2.5" strokeLinecap="round" /></svg>,
-    caption: 'Tap a cloud in the backyard to change the weather outside every window.' },
+    caption: 'Tap a cloud to change the weather. Tap again after snow to welcome the next season. Every window shows the same sky.' },
   { id: 'cuddle', label: 'Toys', icon: <PlushIcon plush="bear" />, caption: 'Drag a teddy to a friend for a cuddle.' },
+  { id: 'ball', label: 'Play ball', icon: <svg viewBox="-17 -17 34 34"><BallShape /></svg>,
+    caption: 'Drag the ball to a friend’s feet and they’ll roll it back. Aim higher and they’ll catch it and toss it back.' },
   { id: 'photo', label: 'Pictures', icon: <Icon name="camera" size={24} />, caption: 'Tap the camera. Tap Snap! to save your picture.' },
 ] as const
 
@@ -77,11 +80,12 @@ function Item({ x, y, size, children }: { x: number; y: number; size: number; ch
   return <svg x={x} y={y} width={size} height={size} viewBox="0 0 48 48">{children}</svg>
 }
 
-function Friend({ look = MOCHI, x = 50, y = 28, holding, eating }: {
+function Friend({ look = MOCHI, x = 50, y = 28, holding, eating, ballPose }: {
   look?: typeof MOCHI; x?: number; y?: number; holding?: 'bear'; eating?: PreparedServing
+  ballPose?: Parameters<typeof Capybara>[0]['ballPose']
 }) {
   return <Capybara x={x} y={y} width="120" height="150" viewBox="115 58 270 426" look={look}
-    graphics="low" mood="happy" holding={holding} eating={eating} aria-hidden="true" />
+    graphics="low" mood="happy" holding={holding} eating={eating} ballPose={ballPose} aria-hidden="true" />
 }
 
 function GuideFrame({ children }: { children: ReactNode }) {
@@ -292,14 +296,19 @@ function Illustration({ lesson }: { lesson: Lesson }) {
         </GuideFrame>
       </>
     case 'weather':
-      return (['cloudy', 'rain'] as const).map((weather, index) => {
-        const conditions = { season: 'spring', phase: 'day', weather } as const
-        return <GuideFrame key={weather}>
+      return ([{ season: 'spring', weather: 'snow' }, { season: 'summer', weather: 'clear' }] as const).map((step, index) => {
+        const conditions = { ...step, phase: 'day' } as const
+        const palette = SEASON_SCENERY[step.weather === 'snow' ? 'winter' : step.season]
+        return <GuideFrame key={step.season}>
           <OutdoorSky conditions={conditions} width={220} height={196} horizon={147} orb={[164, 63, 22]} clouds={[[26, 43, 110, 50]]} />
-          <path d="M0 132q52-18 112-5t108-3v72H0Z" fill="#9fbd86" />
-          <path d="M0 163q53-22 105-7t115-3v43H0Z" fill="#c5d599" />
+          <path d="M0 132q52-18 112-5t108-3v72H0Z" fill={palette.grass} />
+          <path d="M0 163q53-22 105-7t115-3v39H0Z" fill={palette.ground} />
           <WeatherParticles conditions={conditions} width={220} height={196} />
-          {index === 0 ? <Gesture from={[84, 71]} /> : <Friend look={{ ...MOCHI, outfit: 'splash-slicker', shoes: 'splash-boots' }} x={53} y={50} />}
+          {index === 0 ? <Gesture from={[84, 71]} /> : <>
+            <Friend look={{ ...MOCHI, outfit: 'sunshine-swimsuit' }} x={53} y={50} />
+            <g transform="translate(39 157) scale(.85)"><GardenFlower petal="#f9d570" /></g>
+            <g transform="translate(181 171) scale(.68)"><GardenFlower petal="#f1b66d" /></g>
+          </>}
         </GuideFrame>
       })
     case 'cuddle':
@@ -313,6 +322,19 @@ function Illustration({ lesson }: { lesson: Lesson }) {
         <GuideFrame>
           <Friend holding="bear" />
           <Item x={151} y={55} size={31}><Icon name="heart" size={48} /></Item>
+        </GuideFrame>
+      </>
+    case 'ball':
+      return <>
+        <GuideFrame>
+          <Friend x={91} y={24} ballPose={{ kind: 'roll', side: -1 }} />
+          <Gesture from={[33, 160]} to={[122, 160]}><BallShape /></Gesture>
+          <path d="M117 179q-32 8-67 1m0 0 11-5m-11 5 9 7" fill="none" stroke="#608669" strokeWidth="3" strokeLinecap="round" />
+        </GuideFrame>
+        <GuideFrame>
+          <Friend x={91} y={24} ballPose={{ kind: 'catch', side: -1 }} />
+          <Gesture from={[35, 162]} to={[119, 110]}><BallShape /></Gesture>
+          <path d="M114 91Q63 67 40 137m0 0 1-10m-1 10 9-5" fill="none" stroke="#608669" strokeWidth="3" strokeLinecap="round" />
         </GuideFrame>
       </>
     case 'photo':

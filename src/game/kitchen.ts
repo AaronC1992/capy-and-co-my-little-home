@@ -1,4 +1,6 @@
 import type { Spot } from './model'
+import { isBakingTool, isCookieCutter } from './bakingTools'
+import type { BakingTool, CookieCutter } from './bakingTools'
 
 export const INGREDIENTS = {
   apple: { label: 'Apple', color: '#ed494b' },
@@ -36,14 +38,16 @@ export const BAKE_RECIPES = {
 } as const satisfies Record<string, { label: string; pan: string; base: readonly Ingredient[]; ideas: readonly Ingredient[] }>
 export type Recipe = keyof typeof BAKE_RECIPES
 export type PanSoil = 'dirty' | 'soapy'
-export type Baking = { ingredients: readonly Ingredient[] } & (
+export type BakeStyle = { cookieShape?: CookieCutter; muffinStamp?: true }
+export type Baking = { ingredients: readonly Ingredient[] } & BakeStyle & (
   { phase: 'prep' } | { phase: 'panned' | 'ready'; recipe: Recipe } | { phase: 'baking'; recipe: Recipe; endsAt: number }
 )
 export type Station = 'plate' | 'blender'
 type ColorBand = readonly number[]
 type Blend = { mix: number; bands?: readonly ColorBand[] }
 export type DrinkServing = { kind: 'drink'; ingredients: readonly Ingredient[]; mix?: number; bands?: readonly ColorBand[]; warm?: boolean }
-export type BakedServing = { kind: 'baked'; recipe: Recipe; ingredients: readonly Ingredient[] }
+export type BakedServing = { kind: 'baked'; recipe: Recipe; ingredients: readonly Ingredient[]; pieces?: readonly number[] } & BakeStyle
+export type PortionedBake = BakedServing & { recipe: 'cookies' | 'muffins' }
 export type PlateServing = { kind: 'plate'; ingredients: readonly Ingredient[]; whole?: readonly number[] }
 export type JellyServing = { kind: 'jelly'; ingredients: readonly Ingredient[] }
 export type PreparedServing = PlateServing | DrinkServing | BakedServing | JellyServing
@@ -75,6 +79,7 @@ export type PrepAction = { type: 'add'; station: 'blender'; ingredient: Ingredie
   | { type: 'pour' }
   | { type: 'move-serving'; id: number; position: Spot }
   | ({ type: 'add-baking' } & BakingAddition)
+  | { type: 'use-baking-tool'; tool: BakingTool }
   | { type: 'pour-batter'; recipe: Recipe }
   | { type: 'clear-baking' }
   | { type: 'start-baking'; now: number }
@@ -93,10 +98,15 @@ export const EMPTY_BOWL: Baking = { phase: 'prep', ingredients: [] }
 export const RECIPES = Object.keys(BAKE_RECIPES) as Recipe[]
 export const EMPTY_KITCHEN: KitchenState = { plate: [], blender: [], blend: null, ready: [], nextId: 1 }
 export const POUR_SPOT: Spot = { x: 775, y: 339 }
+const FULL_PLATTER = [0, 1, 2, 3] as const
 
 const SERVING_SPOTS: readonly Spot[] = [
   { x: 672, y: 407 }, { x: 595, y: 407 }, { x: 1100, y: 298 }, { x: 1137, y: 434 }, { x: 1410, y: 434 },
   { x: 935, y: 450 }, { x: 1011, y: 451 }, { x: 689, y: 457 }, { x: 760, y: 458 }, { x: 830, y: 459 },
+]
+const PLATTER_SPOTS: readonly Spot[] = [
+  { x: 515, y: 307 }, { x: 570, y: 436 }, { x: 130, y: 471 }, { x: 704, y: 469 }, { x: 970, y: 479 },
+  { x: 1110, y: 482 }, { x: 1405, y: 487 }, { x: 265, y: 502 }, { x: 431, y: 506 }, { x: 1362, y: 415 },
 ]
 
 export function blenderOnly(ingredient: Ingredient): boolean {
@@ -141,8 +151,42 @@ export function hasBatter(ingredients: readonly Ingredient[], recipe: Recipe) {
   return BAKE_RECIPES[recipe].base.every(ingredient => ingredients.includes(ingredient))
 }
 
-function spotTaken(ready: readonly ReadyServing[], spot: Spot) {
-  return ready.some(item => Math.abs(item.position.x - spot.x) < 48 && Math.abs(item.position.y - spot.y) < 34)
+export function canUseBakingTool(baking: Baking, tool: BakingTool) {
+  if (!isBakingTool(tool)) return false
+  return baking.phase === 'prep' || (baking.phase === 'panned' && baking.recipe === (tool === 'muffin-stamp' ? 'muffins' : 'cookies'))
+}
+
+function bakeStyle(recipe: Recipe, source: BakeStyle): BakeStyle {
+  return {
+    ...(recipe === 'cookies' && source.cookieShape && { cookieShape: source.cookieShape }),
+    ...(recipe === 'muffins' && source.muffinStamp && { muffinStamp: source.muffinStamp }),
+  }
+}
+
+export function isPortionedBake(snack: PreparedServing): snack is PortionedBake {
+  return snack.kind === 'baked' && (snack.recipe === 'cookies' || snack.recipe === 'muffins')
+}
+
+export function bakedPieces(snack: PortionedBake): readonly number[] {
+  // Older saves stored each batch as one serving. Its whole platter is still available.
+  return snack.pieces ?? FULL_PLATTER
+}
+
+export function takeServingPiece(snack: PreparedServing, piece?: number): { meal: PreparedServing; remaining: BakedServing | null } | null {
+  if (!isPortionedBake(snack)) return piece === undefined ? { meal: snack, remaining: null } : null
+  const pieces = bakedPieces(snack)
+  const chosen = piece ?? pieces[0]
+  if (!pieces.includes(chosen)) return null
+  const left = pieces.filter(index => index !== chosen)
+  return { meal: { ...snack, pieces: [chosen] }, remaining: left.length ? { ...snack, pieces: left } : null }
+}
+
+function spotTaken(ready: readonly ReadyServing[], spot: Spot, platter = false) {
+  return ready.some(item => {
+    const broad = isPortionedBake(item.snack)
+    return Math.abs(item.position.x - spot.x) < 48 + (broad ? 35 : 0) + (platter ? 35 : 0)
+      && Math.abs(item.position.y - spot.y) < (broad || platter ? 52 : 34)
+  })
 }
 
 function retainedServings(kitchen: KitchenState) {
@@ -220,26 +264,34 @@ export function prepareKitchen(kitchen: KitchenState, action: PrepAction): Kitch
       if (board?.ingredient !== ingredient || (slice === null ? board.slices !== null : !board.slices?.includes(slice))) return kitchen
       return { ...kitchen, baking: batch, board: slice === null ? undefined : withoutSlice(board, slice) }
     }
+    case 'use-baking-tool': {
+      if (!canUseBakingTool(baking, action.tool)) return kitchen
+      if (action.tool === 'muffin-stamp') return baking.muffinStamp ? kitchen : { ...kitchen, baking: { ...baking, muffinStamp: true } }
+      return baking.cookieShape === action.tool ? kitchen : { ...kitchen, baking: { ...baking, cookieShape: action.tool } }
+    }
     case 'pour-batter':
       return baking.phase === 'prep' && hasBatter(baking.ingredients, action.recipe)
-        ? { ...kitchen, baking: { phase: 'panned', recipe: action.recipe, ingredients: baking.ingredients } } : kitchen
+        ? { ...kitchen, baking: { phase: 'panned', recipe: action.recipe, ingredients: baking.ingredients, ...bakeStyle(action.recipe, baking) } } : kitchen
     case 'clear-baking':
       if (baking.phase === 'panned') {
         return { ...kitchen, baking: undefined, panSoil: { ...kitchen.panSoil, [baking.recipe]: 'dirty' } }
       }
-      return baking.phase === 'prep' && baking.ingredients.length > 0 ? { ...kitchen, baking: undefined } : kitchen
+      return baking.phase === 'prep' && kitchen.baking ? { ...kitchen, baking: undefined } : kitchen
     case 'start-baking':
       return baking.phase === 'panned' && validTime(action.now)
         ? { ...kitchen, baking: { ...baking, phase: 'baking', endsAt: action.now + BAKE_TIME } } : kitchen
     case 'finish-baking':
       return baking.phase === 'baking' && validTime(action.now) && action.now >= baking.endsAt
-        ? { ...kitchen, baking: { recipe: baking.recipe, ingredients: baking.ingredients, phase: 'ready' } } : kitchen
+        ? { ...kitchen, baking: { phase: 'ready', recipe: baking.recipe, ingredients: baking.ingredients, ...bakeStyle(baking.recipe, baking) } } : kitchen
     case 'collect-baking': {
       if (baking.phase !== 'ready') return kitchen
       const retained = retainedServings(kitchen)
-      const position = [{ x: 426, y: 345 }, { x: 481, y: 345 }, ...SERVING_SPOTS].find(spot => !spotTaken(retained, spot)) ?? SERVING_SPOTS[0]
+      const snack: BakedServing = { kind: 'baked', recipe: baking.recipe, ingredients: baking.ingredients, ...bakeStyle(baking.recipe, baking) }
+      const platter = isPortionedBake(snack)
+      const spots = platter ? PLATTER_SPOTS : [{ x: 426, y: 345 }, { x: 481, y: 345 }, ...SERVING_SPOTS]
+      const position = spots.find(spot => !spotTaken(retained, spot, platter)) ?? spots[0]
       return setOutServing({ ...kitchen, baking: undefined, panSoil: { ...kitchen.panSoil, [baking.recipe]: 'dirty' } },
-        { kind: 'baked', recipe: baking.recipe, ingredients: baking.ingredients }, position)
+        snack, position)
     }
     case 'make-jelly':
     case 'warm-drink': {
@@ -400,12 +452,18 @@ function validBatter(ingredients: unknown): ingredients is Ingredient[] {
     && bakingFlavors(ingredients).length <= MAX_BAKING_FLAVORS
 }
 
+function validBakeStyle(value: Record<string, unknown>, recipe?: Recipe) {
+  return (value.cookieShape === undefined || ((recipe === undefined || recipe === 'cookies') && isCookieCutter(value.cookieShape)))
+    && (value.muffinStamp === undefined || ((recipe === undefined || recipe === 'muffins') && value.muffinStamp === true))
+}
+
 function validBaking(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const { recipe, ingredients, phase, endsAt } = value as Record<string, unknown>
+  const batch = value as Record<string, unknown>
+  const { recipe, ingredients, phase, endsAt } = batch
   if (!validBatter(ingredients)) return false
-  if (phase === 'prep') return true
-  return isRecipe(recipe) && hasBatter(ingredients, recipe)
+  if (phase === 'prep') return validBakeStyle(batch)
+  return isRecipe(recipe) && validBakeStyle(batch, recipe) && hasBatter(ingredients, recipe)
     && (phase === 'panned' || phase === 'ready' || (phase === 'baking' && validTime(endsAt)))
 }
 
@@ -430,7 +488,9 @@ export function isKitchenState(value: unknown): value is KitchenState {
 export function isPreparedServing(value: unknown): value is PreparedServing {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const dish = value as Record<string, unknown>
-  if (dish.kind === 'baked') return isRecipe(dish.recipe) && validBatter(dish.ingredients) && dish.ingredients.length > 0
+  if (dish.kind === 'baked') return isRecipe(dish.recipe) && validBakeStyle(dish, dish.recipe) && validBatter(dish.ingredients) && dish.ingredients.length > 0
+    && (dish.pieces === undefined || ((dish.recipe === 'cookies' || dish.recipe === 'muffins') && Array.isArray(dish.pieces)
+      && dish.pieces.length > 0 && validWhole(dish.pieces, FULL_PLATTER.length)))
   if (dish.kind === 'jelly') return Array.isArray(dish.ingredients) && dish.ingredients.length <= 1 && dish.ingredients.every(ingredient => JELLY_FRUIT.includes(ingredient))
   if (dish.kind === 'drink' && dish.warm === true) {
     return Array.isArray(dish.ingredients) && dish.ingredients.length === 2 && dish.ingredients[0] === 'milk'

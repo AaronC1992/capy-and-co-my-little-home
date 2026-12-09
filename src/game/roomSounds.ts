@@ -12,9 +12,34 @@ import oven from '../assets/sfx/oven.mp3'
 import pour from '../assets/sfx/pour.mp3'
 import sip from '../assets/sfx/sip.mp3'
 import smoothieShiver from '../assets/sfx/smoothie-shiver.mp3'
+import spring from '../assets/sfx/outside/spring.mp3'
+import summer from '../assets/sfx/outside/summer.mp3'
+import fall from '../assets/sfx/outside/fall.mp3'
+import winter from '../assets/sfx/outside/winter.mp3'
+import clear from '../assets/sfx/outside/clear.mp3'
+import cloudy from '../assets/sfx/outside/cloudy.mp3'
+import rain from '../assets/sfx/outside/rain.mp3'
+import storm from '../assets/sfx/outside/storm.mp3'
+import snow from '../assets/sfx/outside/snow.mp3'
+import type { Season, Weather } from './weather'
+
+export type OutdoorLoop = `season-${Season}` | `weather-${Weather}`
 
 // Bundled foley and ambience, level-matched for the game.
+const OUTDOOR_LOOPS = {
+  'season-spring': { url: spring, gain: .43 },
+  'season-summer': { url: summer, gain: .38 },
+  'season-fall': { url: fall, gain: .42 },
+  'season-winter': { url: winter, gain: .42 },
+  'weather-clear': { url: clear, gain: .29 },
+  'weather-cloudy': { url: cloudy, gain: .36 },
+  'weather-rain': { url: rain, gain: .49 },
+  'weather-storm': { url: storm, gain: .49 },
+  'weather-snow': { url: snow, gain: .37 },
+} satisfies Record<OutdoorLoop, { url: string; gain: number }>
+
 export const ROOM_LOOPS = {
+  ...OUTDOOR_LOOPS,
   blender: { url: blender, gain: .52 },
   oven: { url: oven, gain: .45 },
   fire: { url: fire, gain: .45 },

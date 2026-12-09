@@ -4,11 +4,9 @@ import type { RadioSong, Sound } from './audio'
 
 class FakeParam {
   value = 0
-  readonly steps: number[] = []
   readonly levels: number[] = []
-  setValueAtTime(value: number) { this.steps.push(Math.round(value)); return this }
+  setValueAtTime(value: number) { this.value = value; return this }
   linearRampToValueAtTime(value: number) { this.levels.push(value); return this }
-  exponentialRampToValueAtTime(value: number) { this.steps.push(Math.round(value)); return this }
   cancelScheduledValues() { return this }
 }
 
@@ -22,43 +20,32 @@ class FakeAudioContext {
   static last: FakeAudioContext
   currentTime = 0
   state: AudioContextState = 'running'
-  sampleRate = 100
   destination = new FakeNode()
   started: string[] = []
   gains: { gain: FakeParam }[] = []
-  sources: { onended: (() => void) | null; stoppedAt: number | null }[] = []
+  filters: { type: string; frequency: FakeParam }[] = []
+  sources: { onended: (() => void) | null; stoppedAt: number | null; playbackRate: FakeParam }[] = []
   constructor() { FakeAudioContext.last = this }
   createGain() {
     const node = Object.assign(new FakeNode(), { gain: new FakeParam() })
     this.gains.push(node)
     return node
   }
-  createBiquadFilter() { return Object.assign(new FakeNode(), { type: '', Q: new FakeParam(), frequency: new FakeParam() }) }
-  createBuffer(_channels: number, length: number) {
-    const data = new Float32Array(length)
-    return { getChannelData: () => data }
-  }
-  createOscillator() {
-    const context = this
-    return Object.assign(new FakeNode(), {
-      type: '',
-      frequency: new FakeParam(),
-      onended: null,
-      start(at: number) { context.started.push(`${this.type} tone ${this.frequency.steps.join('>')} at ${at.toFixed(3)}`) },
-      stop() {},
-    })
+  createBiquadFilter() {
+    const node = Object.assign(new FakeNode(), { type: '', frequency: new FakeParam() })
+    this.filters.push(node)
+    return node
   }
   createBufferSource() {
     const context = this
-    let band: { type: string; frequency: FakeParam } | null = null
     const source = Object.assign(new FakeNode(), {
       buffer: null as { song?: string } | null,
       loop: false,
+      playbackRate: new FakeParam(),
       onended: null as (() => void) | null,
       stoppedAt: null as number | null,
-      connect<T>(node: T) { band = node as typeof band; return node },
       start(at: number) {
-        context.started.push(this.buffer?.song ? `${this.loop ? 'loop' : 'song'} ${this.buffer.song} at ${at.toFixed(3)}` : `${band?.type} noise ${band?.frequency.steps.join('>')} at ${at.toFixed(3)}`)
+        context.started.push(`${this.loop ? 'loop' : 'song'} ${this.buffer?.song} at ${at.toFixed(3)}`)
       },
       stop(at: number) { this.stoppedAt = at },
     })
@@ -95,8 +82,9 @@ describe('salon sounds', () => {
     expect(FakeAudioContext.last.started.every(entry => entry.startsWith('song '))).toBe(true)
   })
 
-  it('gives every tool and every other moment a sound of its own', async () => {
+  it('loads a separate recorded effect for every tool and action', async () => {
     vi.stubGlobal('AudioContext', FakeAudioContext)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(url)))
     const audio = new SalonAudio()
     const heard = new Map<Sound, string>()
     for (const sound of SOUNDS) {
@@ -106,12 +94,50 @@ describe('salon sounds', () => {
     }
     for (const sound of SOUNDS) expect(heard.get(sound), sound).not.toBe('')
     expect(new Set(heard.values()).size).toBe(SOUNDS.length)
-    expect(heard.get('snip')).toContain('highpass noise')
-    expect(heard.get('blower')).toContain('lowpass noise')
+    expect(heard.get('ribbit')).toMatch(/ribbit.*\.mp3/)
+    expect(heard.get('quack')).toMatch(/quack.*\.mp3/)
+  })
+
+  it('plays melodies from one recorded note at different pitches without fetching it twice', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    const load = vi.fn(async (url: string) => new Response(url))
+    vi.stubGlobal('fetch', load)
+    const audio = new SalonAudio()
+    await audio.playNotes([392, 784])
+    const context = FakeAudioContext.last
+    expect(context.started).toEqual([expect.stringMatching(/note.*\.mp3\S* at 0\.000/), expect.stringMatching(/note.*\.mp3\S* at 0\.130/)])
+    expect(context.sources[1].playbackRate.value).toBeCloseTo(context.sources[0].playbackRate.value * 2)
+    await audio.playNotes([659], true)
+    expect(context.gains.at(-1)?.gain.value).toBeLessThan(context.gains[0].gain.value)
+    expect(load).toHaveBeenCalledOnce()
+  })
+
+  it('lets the menu click play after room sounds stop and cancels action sounds when muted', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    let finish = (_response: Response) => {}
+    const load = vi.fn(() => new Promise<Response>(resolve => { finish = resolve }))
+    vi.stubGlobal('fetch', load)
+    const audio = new SalonAudio()
+
+    const opening = audio.play('pop')
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1))
+    audio.stopRoomCues()
+    finish(new Response('pop'))
+    await opening
+    const context = FakeAudioContext.last
+    expect(context.started).toEqual(['song pop at 0.000'])
+
+    const frog = audio.play('ribbit')
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2))
+    audio.stopActionSounds()
+    finish(new Response('ribbit'))
+    await frog
+    expect(context.started).toEqual(['song pop at 0.000'])
   })
 
   it('spaces out each sound so a held tool does not buzz, without holding up a different sound', async () => {
     vi.stubGlobal('AudioContext', FakeAudioContext)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(url)))
     const audio = new SalonAudio()
     await audio.play('blower')
     const context = FakeAudioContext.last
@@ -254,5 +280,32 @@ describe('living-room radio', () => {
     expect(context.started).toEqual(['loop blender sample at 0.000'])
     audio.stopRoomLoop('blender')
     expect(context.sources[0].stoppedAt).toBeCloseTo(.14)
+  })
+
+  it('changes the outdoor mix through a window without restarting a loop and fades it out when replaced', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(url)))
+    const audio = new SalonAudio()
+    const loading = audio.startRoomLoop('weather-rain', { volume: 0, cutoff: 1150 })
+    audio.setRoomLoopMix('weather-rain', { volume: .55, cutoff: 1150 })
+    await loading
+
+    const context = FakeAudioContext.last
+    expect(context.started[0]).toMatch(/loop .*outside\/rain.*\.mp3/)
+    expect(context.filters[0].type).toBe('lowpass')
+    expect(context.filters[0].frequency.value).toBe(1150)
+    expect(context.gains[0].gain.levels.at(-1)).toBeCloseTo(.49 * .55)
+
+    context.currentTime = 3
+    audio.setRoomLoopMix('weather-rain', { volume: 1, cutoff: 18000 })
+    expect(context.started).toHaveLength(1)
+    expect(context.gains[0].gain.levels.at(-1)).toBeCloseTo(.49)
+    expect(context.filters[0].frequency.levels.at(-1)).toBe(18000)
+
+    audio.stopRoomLoop('weather-rain')
+    await audio.startRoomLoop('weather-storm', { volume: 1, cutoff: 18000 })
+    expect(context.started[1]).toMatch(/loop .*outside\/storm.*\.mp3/)
+    expect(context.gains[0].gain.levels.at(-1)).toBe(0)
+    expect(context.sources[0].stoppedAt).toBeCloseTo(3.74)
   })
 })

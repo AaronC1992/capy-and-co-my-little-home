@@ -25,6 +25,23 @@ function threeFriendSave() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('local persistence', () => {
+  it('removes retired toy discoveries while keeping other discoveries and held plushies', () => {
+    const storage = memoryStorage()
+    const data = freshSave()
+    data.home.plushies = { bear: 'mochi' }
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...data, home: { ...data.home, discoveries: ['toy-play', 'frog', 'parade'] } }))
+    expect(loadGame(storage)).toEqual({ data: { ...data, home: { ...data.home, discoveries: ['frog'] } }, error: null })
+  })
+
+  it('restores the plush from Mochi’s saved room when an older save has two', () => {
+    const storage = memoryStorage()
+    const data = freshSave()
+    data.home.room = 'bedroom'
+    data.home.plushies = { bear: 'mochi', 'sleepy-capy': 'mochi', bunny: 'cocoa' }
+    expect(saveGame(storage, data)).toBeNull()
+    expect(loadGame(storage).data.home.plushies).toEqual({ 'sleepy-capy': 'mochi', bunny: 'cocoa' })
+  })
+
   it('saves the shared forecast and still loads an older backyard with its own night flag', () => {
     const storage = memoryStorage()
     const data = freshSave()

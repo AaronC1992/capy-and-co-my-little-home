@@ -4,6 +4,7 @@ import type { RoomId } from '../game/home'
 import type { Spot } from '../game/model'
 import type { OutsideConditions } from '../game/weather'
 import { SalonRoom } from './SalonRoom'
+import { WeatherParticles } from './OutsideArt'
 
 // A mouse has to slide this far on the room before it pans, so a click stays a click.
 const PAN_SLOP = 6
@@ -126,10 +127,10 @@ export function RoomView({ room, outside, fireplaceOn = true, stageRef, children
     suppressDoorClick.current = false
     if (event.pointerType === 'touch' || !event.isPrimary || event.button !== 0 || pan.current) return
     if (!(event.target instanceof Element)) return
-    const door = event.target.closest('.wardrobe-door')
-    if (!door && !event.target.closest('.salon-room')) return
+    const surface = event.target.closest('.wardrobe-door, [data-pan-surface]')
+    if (!surface && !event.target.closest('.salon-room')) return
     pan.current = { id: event.pointerId, from: event.clientX, scroll: event.currentTarget.scrollLeft, moved: false, speed: 0, last: { x: event.clientX, time: event.timeStamp } }
-    const holder = door ?? event.currentTarget
+    const holder = surface ?? event.currentTarget
     holder.setPointerCapture(event.pointerId)
   }
 
@@ -166,12 +167,15 @@ export function RoomView({ room, outside, fireplaceOn = true, stageRef, children
     onPointerDown={start} onPointerMove={drag} onPointerUp={event => end(event, true)}
     onPointerCancel={event => end(event, false)} onLostPointerCapture={event => end(event, false)}
     onClickCapture={event => {
-      if (suppressDoorClick.current && event.detail && event.target instanceof Element && event.target.closest('.wardrobe-door')) event.stopPropagation()
+      if (suppressDoorClick.current && event.detail && event.target instanceof Element && event.target.closest('.wardrobe-door, [data-pan-surface]')) event.stopPropagation()
     }}>
     {outside && <span className="sr-only" role="status">{PHASE_LABELS[outside.phase]} in {outside.season}, with {WEATHER_LABELS[outside.weather]}.</span>}
     <div ref={stageRef} className="room-stage">
       <SalonRoom room={room} outside={outside} />
       {children}
+      {room === 'backyard' && outside && <div className="yard-foreground-weather" aria-hidden="true">
+        <WeatherParticles conditions={outside} width={1520} height={520} depth="near" />
+      </div>}
     </div>
   </div>
 }

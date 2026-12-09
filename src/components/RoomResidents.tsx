@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { CSSProperties, PointerEvent, ReactNode } from 'react'
 import { CHARACTERS } from '../game/model'
 import type { CharacterId, Look, Looks, Spot } from '../game/model'
+import type { BallPose, BallReaction } from '../game/livingBall'
 import { DEFAULT_POSITIONS, PLUSHIE_LABELS, roomPosition } from '../game/home'
 import type { BedSide, HomeState, PlushieId, ServedSnack } from '../game/home'
 import type { DanceId } from '../game/dances'
@@ -29,7 +30,7 @@ const SIDE_MARGIN = 0.04
 
 // Draws the selected friend's live picture, told whether the friend is being carried and which side of their head
 // has room for a speech bubble.
-export type ResidentPicture = (carried: boolean, bubbleSide: BubbleSide, sleeping: boolean, backyard?: BackyardPose) => ReactNode
+export type ResidentPicture = (carried: boolean, bubbleSide: BubbleSide, sleeping: boolean, backyard?: BackyardPose, ballPose?: BallPose) => ReactNode
 export type ResidentSurface = BedSide | 'shower' | 'swing' | { pond: Spot } | { yardPlay: YardActivity } | null
 export type PondSwimmers = Partial<Record<CharacterId, Spot>>
 export type Serving = { phase: 'meal'; snack: ServedSnack; beat: number } | { phase: 'shiver'; beat: number }
@@ -65,12 +66,13 @@ interface ResidentProps {
   onLiftFromSwing?: () => void
   onBackyardAction?: (action: BackyardAction) => void
   play?: FriendPlays[CharacterId]
+  ballPose?: BallPose
   dream?: DreamKind
   onTowelOff?: (id: CharacterId) => void
 }
 
 function RoomResident({ look, name, selected, movable, position, onSelect, onMove, picture, serving, pillow, holding, hugBeat, dance, chosen, onLetGoPlush,
-  backyardHolding, swingRider, swingMoving, pondPosition, onLiftFromSwing, onBackyardAction, play, dream, onTowelOff }: ResidentProps) {
+  backyardHolding, swingRider, swingMoving, pondPosition, onLiftFromSwing, onBackyardAction, play, ballPose, dream, onTowelOff }: ResidentProps) {
   const frame = useRef<HTMLDivElement>(null)
   const hold = useRef<{ id: number; start: Spot; grab: Spot; client: Spot; moved: boolean; fromSeat: boolean; last: { x: number; time: number } } | null>(null)
   const suppressClick = useRef(false)
@@ -275,7 +277,8 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
   // Being carried lifts the friend inside the frame. The frame itself stays put on the floor with their shadow, ring and
   // name tag, so the drag keeps measuring the same box.
   const backyard = backyardHolding ? { holding: backyardHolding, swingSeat: seated, swimming } : undefined
-  const art = picture ? picture(carried, bubbleSide, tucked, backyard) : <Capybara look={look} graphics="low" carried={carried} sleeping={tucked} backyard={backyard}
+  const playingBall = !carried && !tucked ? ballPose : undefined
+  const art = picture ? picture(carried, bubbleSide, tucked, backyard, playingBall) : <Capybara look={look} graphics="low" carried={carried} sleeping={tucked} backyard={backyard} ballPose={playingBall}
     bubbleSide={bubbleSide} eating={serving?.phase === 'meal' ? serving.snack : undefined} eatBeat={serving?.beat} shivering={serving?.phase === 'shiver'}
     holding={holding} hugBeat={hugBeat} dance={dance} aria-hidden="true" />
   const body = <>
@@ -315,7 +318,7 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
           onUse={recipient => onLetGoPlush?.(holding, look.character, recipient === look.character ? null : recipient)}
           onLetGo={recipient => { if (recipient !== look.character) onLetGoPlush?.(holding, look.character, recipient) }}><PlushIcon plush={holding} /></ShelfItem>
       </div>}
-      {backyardHolding && !seated && !swimming && !carried && <div className="yard-paw-layer">
+      {backyardHolding && !tucked && !seated && !swimming && !carried && <div className="yard-paw-layer" data-with-plush={holding !== undefined}>
         {(['left', 'right'] as const).map(side => {
           const count = backyardHolding.bouquets?.[side]?.length ?? 0
           const jar = backyardHolding.jarSide === side
@@ -350,7 +353,7 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
 }
 
 export function RoomResidents({ active, residents, looks, positions, movable, onSelect, onMove, picture, servings, sleepers = [], holdings, hugs, dances, onLetGoPlush,
-  backyard, swingRider, swingMoving, pondSwimmers, onLiftFromSwing, onBackyardAction, friendPlays, dreams, onTowelOff }: {
+  backyard, backyardDropTargets = true, swingRider, swingMoving, pondSwimmers, onLiftFromSwing, onBackyardAction, friendPlays, ballReaction, dreams, onTowelOff }: {
   active: CharacterId | null
   residents: CharacterId[]
   looks: Looks
@@ -367,12 +370,14 @@ export function RoomResidents({ active, residents, looks, positions, movable, on
   dances?: Dances
   onLetGoPlush?: LetGoPlush
   backyard?: BackyardState
+  backyardDropTargets?: boolean
   swingRider?: CharacterId | null
   swingMoving?: boolean
   pondSwimmers?: PondSwimmers
   onLiftFromSwing?: () => void
   onBackyardAction?: ResidentProps['onBackyardAction']
   friendPlays?: FriendPlays
+  ballReaction?: BallReaction | null
   dreams?: Partial<Record<CharacterId, DreamKind>>
   onTowelOff?: ResidentProps['onTowelOff']
 }) {
@@ -381,8 +386,10 @@ export function RoomResidents({ active, residents, looks, positions, movable, on
     <RoomResident key={friend.id} name={friend.name} selected={friend.id === active} movable={movable}
       position={positions?.[friend.id] ?? DEFAULT_POSITIONS[friend.id]} look={looks[friend.id]} onSelect={onSelect} onMove={onMove}
       picture={friend.id === active ? picture : undefined} serving={servings?.[friend.id]} pillow={pillows[sleepers.indexOf(friend.id)]}
-      backyardHolding={backyard ? { bouquets: backyard.bouquets[friend.id], jarSide: backyard.jar?.friend === friend.id ? backyard.jar.side : undefined, fireflies: backyard.fireflies } : undefined}
+      backyardHolding={backyard && (backyardDropTargets || backyard.jar?.friend === friend.id || backyard.bouquets[friend.id]?.left?.length || backyard.bouquets[friend.id]?.right?.length)
+        ? { bouquets: backyard.bouquets[friend.id], jarSide: backyard.jar?.friend === friend.id ? backyard.jar.side : undefined, fireflies: backyard.fireflies } : undefined}
       swingRider={swingRider === friend.id} swingMoving={swingMoving} onLiftFromSwing={onLiftFromSwing} onBackyardAction={onBackyardAction}
-      pondPosition={pondSwimmers?.[friend.id]} play={friendPlays?.[friend.id]} dream={dreams?.[friend.id]} onTowelOff={onTowelOff}
+      pondPosition={pondSwimmers?.[friend.id]} play={friendPlays?.[friend.id]} ballPose={ballReaction?.friend === friend.id ? ballReaction : undefined}
+      dream={dreams?.[friend.id]} onTowelOff={onTowelOff}
       holding={holdings?.[friend.id]} hugBeat={hugs?.[friend.id]} dance={dances?.[friend.id]} chosen={active} onLetGoPlush={onLetGoPlush} />)}</div>
 }

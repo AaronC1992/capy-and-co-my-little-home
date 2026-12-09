@@ -4,39 +4,46 @@ import { changeOutside, firefliesOutside, isWeatherClock, newWeatherClock, outsi
 describe('the shared outside clock', () => {
   const start = 1_790_000_000_000
 
-  it('moves through morning, day, rain, dusk, night and then the next morning without a room event', () => {
+  it('completes a fifteen-minute day independently of the ten-minute forecast', () => {
     const clock = newWeatherClock(start)
-    const snapshots = [0, 16_000, 60_000, 73_000, 86_000, 120_000].map(offset => outsideAt(clock, start + offset))
+    const snapshots = [0, 120_000, 547_499, 547_500, 599_999, 600_000, 645_000, 899_999, 900_000].map(offset => outsideAt(clock, start + offset))
     expect(snapshots.map(({ phase, weather }) => [phase, weather])).toEqual([
-      ['morning', 'clear'], ['day', 'clear'], ['day', 'rain'], ['dusk', 'rain'], ['night', 'rain'], ['morning', 'cloudy'],
+      ['morning', 'clear'], ['day', 'clear'], ['day', 'clear'], ['dusk', 'clear'], ['dusk', 'clear'], ['dusk', 'rain'],
+      ['night', 'rain'], ['night', 'rain'], ['morning', 'rain'],
     ])
-    expect(snapshots.map(({ nextChangeAt }) => nextChangeAt)).toEqual([16_000, 60_000, 73_000, 86_000, 120_000, 136_000].map(offset => start + offset))
+    expect(snapshots.map(({ nextChangeAt }) => nextChangeAt)).toEqual(
+      [120_000, 547_500, 547_500, 600_000, 600_000, 645_000, 900_000, 900_000, 1_020_000].map(offset => start + offset),
+    )
   })
 
   it('holds time and weather in the yard, honors a manual cloud tap, and resumes from the same point indoors', () => {
-    const arrived = start + 57_000
+    const arrived = start + 597_000
     const paused = pauseWeather(newWeatherClock(start), true, arrived)
-    expect(outsideAt(paused, arrived)).toEqual({ season: 'spring', phase: 'day', weather: 'clear', nextChangeAt: null })
+    expect(outsideAt(paused, arrived)).toEqual({ season: 'spring', phase: 'dusk', weather: 'clear', nextChangeAt: null })
     expect(outsideAt(paused, arrived + 1_500_000)).toEqual(outsideAt(paused, arrived))
     const changed = changeOutside(paused, 'weather', arrived + 80_000)
-    expect(outsideAt(changed, arrived + 1_500_000)).toMatchObject({ weather: 'cloudy', phase: 'day', nextChangeAt: null })
+    expect(outsideAt(changed, arrived + 1_500_000)).toMatchObject({ weather: 'cloudy', phase: 'dusk', nextChangeAt: null })
     const left = arrived + 1_500_000
     const resumed = pauseWeather(changed, false, left)
     expect(outsideAt(resumed, left + 2999)).toMatchObject({ weather: 'cloudy', nextChangeAt: left + 3000 })
-    expect(outsideAt(resumed, left + 3000)).toMatchObject({ weather: 'rain', phase: 'day' })
+    expect(outsideAt(resumed, left + 3000)).toMatchObject({ weather: 'rain', phase: 'dusk' })
   })
 
   it('keeps a backyard weather choice when using the moon at the end of a season', () => {
-    const lastNight = start + 359_000
+    const lastNight = start + 3_599_000
     let clock = pauseWeather(newWeatherClock(start), true, lastNight)
     clock = changeOutside(changeOutside(clock, 'weather', lastNight), 'weather', lastNight)
-    expect(outsideAt(changeOutside(clock, 'day-night', lastNight), lastNight)).toMatchObject({
-      phase: 'morning', season: 'summer', weather: 'rain', nextChangeAt: null,
+    const morning = changeOutside(clock, 'day-night', lastNight)
+    expect(outsideAt(morning, lastNight)).toMatchObject({
+      phase: 'morning', season: 'spring', weather: 'rain', nextChangeAt: null,
     })
+    expect(outsideAt(pauseWeather(morning, false, lastNight), lastNight + 1000)).toMatchObject({ phase: 'morning', season: 'summer' })
   })
 
-  it('recurs through all four seasons and gives winter a snowy forecast', () => {
-    const snapshots = Array.from({ length: 5 }, (_, index) => outsideAt(newWeatherClock(start), start + index * 360_000))
+  it('holds each season for one hour and gives winter a snowy forecast', () => {
+    const clock = newWeatherClock(start)
+    expect(outsideAt(clock, start + 3_599_999)).toMatchObject({ season: 'spring' })
+    const snapshots = Array.from({ length: 5 }, (_, index) => outsideAt(clock, start + index * 3_600_000))
     expect(snapshots.map(({ season, weather }) => [season, weather])).toEqual([
       ['spring', 'clear'], ['summer', 'clear'], ['fall', 'cloudy'], ['winter', 'snow'], ['spring', 'clear'],
     ])
@@ -50,7 +57,7 @@ describe('the shared outside clock', () => {
     }
     clock = changeOutside(clock, 'weather', start + 1_000)
     expect(outsideAt(clock, start + 1_000)).toMatchObject({ season: 'summer', weather: 'clear', phase: 'morning' })
-    expect(outsideAt(clock, start + 60_000)).toMatchObject({ season: 'summer', weather: 'cloudy', phase: 'day' })
+    expect(outsideAt(clock, start + 601_000)).toMatchObject({ season: 'summer', weather: 'cloudy', phase: 'dusk' })
   })
 
   it('reaches all four seasons from the backyard cloud without advancing the time of day', () => {
@@ -71,11 +78,22 @@ describe('the shared outside clock', () => {
     clock = changeOutside(clock, 'day-night', start)
     expect(outsideAt(clock, start)).toMatchObject({ phase: 'morning', weather: 'rain' })
     for (let tap = 0; tap < 4; tap++) clock = changeOutside(clock, 'day-night', start)
-    expect(outsideAt(clock, start)).toMatchObject({ phase: 'morning', season: 'summer', weather: 'clear' })
+    expect(outsideAt(clock, start)).toMatchObject({ phase: 'morning', season: 'spring', weather: 'rain' })
+  })
+
+  it('starts morning from dusk or night and leaves the forecast on its usual schedule', () => {
+    const clock = newWeatherClock(start)
+    expect(changeOutside(clock, 'morning', start + 200_000)).toBe(clock)
+    const dusk = start + 598_000
+    const morning = changeOutside(clock, 'morning', dusk)
+    expect(outsideAt(morning, dusk)).toEqual({ season: 'spring', phase: 'morning', weather: 'clear', nextChangeAt: dusk + 2000 })
+    expect(outsideAt(morning, dusk + 2000)).toMatchObject({ phase: 'morning', weather: 'rain' })
+    expect(outsideAt(changeOutside(clock, 'morning', start + 650_000), start + 650_000)).toMatchObject({ phase: 'morning', weather: 'rain' })
   })
 
   it('rejects malformed saved clocks and gives a future anchor a predictable reading', () => {
-    for (const clock of [null, [], { since: -1, offset: 0 }, { since: start, offset: 1_440_000 }, { since: start, offset: 0, override: 'windy' }]) {
+    for (const clock of [null, [], { since: -1, offset: 0 }, { since: start, offset: 14_400_000 },
+      { since: start, offset: 0, dayOffset: 900_000 }, { since: start, offset: 0, override: 'windy' }]) {
       expect(isWeatherClock(clock)).toBe(false)
     }
     const clock = newWeatherClock(start)

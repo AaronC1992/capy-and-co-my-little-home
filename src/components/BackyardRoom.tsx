@@ -1,5 +1,5 @@
 import type { OutsideConditions, Season } from '../game/weather'
-import { OutdoorSky, SEASON_SCENERY, WeatherParticles, WeatherWindow, YARD_CLOUDS, YARD_ORB } from './OutsideArt'
+import { OutdoorSky, SEASON_SCENERY, WeatherParticles, WeatherWindow, YARD_CLOUDS, YARD_HORIZON, YARD_ORB, YARD_SKYLINE } from './OutsideArt'
 
 export function GardenFlower({ petal, center = '#e8ad60' }: { petal: string; center?: string }) {
   return <g stroke="#987151" strokeWidth=".8">
@@ -105,13 +105,21 @@ function PottingShed({ outside, snowy }: { outside: OutsideConditions; snowy: bo
     {snowy && <path d="m1280 247 88-81q6-4 12 1l105 79q4 4 0 7-8-5-16-5l-94-70-87 76q-12 3-8-7Z" fill="#f4f6ec" stroke="#d0dfdf" strokeWidth="2" />}
     <path d="M1298 262h168m-168 16h169m-169 17h169m-169 17h169m-169 17h169m-169 17h169" stroke="#cb9f7c" strokeWidth="2" />
     <rect x="1313" y="267" width="60" height="59" rx="4" fill="#f9e6c1" stroke="#a98363" strokeWidth="2.5" />
-    <WeatherWindow x={1320} y={274} width={46} height={43} conditions={outside} /><path d="M1343 274v43m-23-22h46" stroke="#f8e8c9" strokeWidth="3" />
+    <WeatherWindow x={1320} y={274} width={46} height={43} conditions={outside} showBird={false} /><path d="M1343 274v43m-23-22h46" stroke="#f8e8c9" strokeWidth="3" />
     <path d="M1309 319h69l-4 14h-61Z" fill="#b78970" stroke="#936e5a" strokeWidth="2" />
     {[1320, 1333, 1347, 1361, 1370].map((x, i) => <g key={x} transform={`translate(${x} ${316 - (i % 2) * 4}) scale(.41)`}><GardenFlower petal={i % 2 ? '#f4d597' : '#e9b0ac'} /></g>)}
-    <path d="M1391 349v-68q0-9 8-9h47q8 0 8 9v68Z" fill="#9fba9a" stroke="#77927e" strokeWidth="2.5" />
-    <path d="M1399 282h47v60h-47Zm14 0v60m17-60v60" fill="none" stroke="#c1d0ac" strokeWidth="2.5" />
-    <ellipse cx="1443" cy="313" rx="3.7" ry="4.3" fill="#e5be7e" stroke="#8e775c" strokeWidth="1.5" />
+    <path d="M1391 349v-68q0-9 8-9h47q8 0 8 9v68Z" fill="#665448" stroke="#97775e" strokeWidth="2.5" />
+    <path d="M1397 346v-63q0-5 5-5h41v68Z" fill="#4e443c" />
+    <path d="M1392 347q26-17 61-8v10h-61Z" fill="#90745b" />
     <path d="M1383 354h80l10 8h-98Z" fill="#c9bc9f" stroke="#a79b82" strokeWidth="2" />
+    <g transform="translate(1454 0)">
+      <g className="potting-shed-door">
+        <path d="M-63 349v-68q0-9 8-9h47q8 0 8 9v68Z" fill="#9fba9a" stroke="#77927e" strokeWidth="2.5" />
+        <path d="M-55 282h47v60h-47Zm14 0v60m17-60v60" fill="none" stroke="#c1d0ac" strokeWidth="2.5" />
+        <ellipse cx="-52" cy="313" rx="3.7" ry="4.3" fill="#e5be7e" stroke="#8e775c" strokeWidth="1.5" />
+        <path d="M-4 284v7m0 41v7" stroke="#728878" strokeWidth="2.6" strokeLinecap="round" />
+      </g>
+    </g>
   </>
 }
 
@@ -133,7 +141,7 @@ export function BackyardRoom({ outside }: { outside: OutsideConditions }) {
         <circle cx="24" cy="10" r="1.3" fill="#fff1c8" opacity=".6" /><circle cx="36" cy="44" r="1.5" fill="#fff1c8" opacity=".55" />
       </pattern>
     </defs>
-    <OutdoorSky conditions={outside} width={1520} height={520} horizon={237} orb={YARD_ORB} clouds={YARD_CLOUDS} />
+    <OutdoorSky conditions={outside} width={1520} height={520} horizon={YARD_HORIZON} orb={YARD_ORB} clouds={YARD_CLOUDS} skyline={YARD_SKYLINE} />
     <WeatherParticles conditions={outside} width={1520} height={265} depth="far" />
     <g className="yard-land">
     <path d="M0 204q87-87 218-76 113 5 223 85 98-121 257-100 112 7 229 99 112-111 266-82 151 9 327 93v103H0Z" fill={palette.far} />

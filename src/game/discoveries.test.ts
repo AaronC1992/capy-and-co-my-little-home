@@ -7,7 +7,7 @@ import { freshScene, placeSticker } from './photoBooth'
 
 describe('discoveries', () => {
   it('stores each discovery once and recognizes both secret recipe combinations independently of flavor order', () => {
-    expect(DISCOVERY_IDS).toHaveLength(46)
+    expect(DISCOVERY_IDS).toHaveLength(44)
     const found = discoveriesWith(undefined, ['frog', 'stickers', 'frog'])
     expect(discoveriesWith(found, ['frog'])).toBe(found)
     expect(secretRecipe('muffins', ['carrot', 'apple', 'flour'])).toBe('bunny')

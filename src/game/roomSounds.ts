@@ -10,6 +10,7 @@ import kitchenSink from '../assets/sfx/kitchen-sink.mp3'
 import ovenReady from '../assets/sfx/oven-ready.mp3'
 import oven from '../assets/sfx/oven.mp3'
 import pour from '../assets/sfx/pour.mp3'
+import rooster from '../assets/sfx/rooster.mp3'
 import sip from '../assets/sfx/sip.mp3'
 import smoothieShiver from '../assets/sfx/smoothie-shiver.mp3'
 import spring from '../assets/sfx/outside/spring.mp3'
@@ -44,6 +45,7 @@ export const ROOM_LOOPS = {
   oven: { url: oven, gain: .45 },
   fire: { url: fire, gain: .45 },
   'kitchen-sink': { url: kitchenSink, gain: .52 },
+  'bath-faucet': { url: kitchenSink, gain: .32 },
   crickets: { url: crickets, gain: .38 },
 }
 
@@ -55,6 +57,7 @@ export const ROOM_CUES = {
   food: { url: food, gain: .65 },
   'oven-ready': { url: ovenReady, gain: .72 },
   pour: { url: pour, gain: .68 },
+  rooster: { url: rooster, gain: .57 },
   sip: { url: sip, gain: .68 },
   'smoothie-shiver': { url: smoothieShiver, gain: .7 },
 }

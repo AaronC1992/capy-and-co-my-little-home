@@ -1,4 +1,9 @@
 import type { CSSProperties } from 'react'
+import type { Photo } from '../game/storage'
+import type { LampId } from '../game/home'
+import { useTouchTap } from './useTouchTap'
+import { LivingLighting } from './LivingLighting'
+import { MantelPhotos } from './MantelPhotos'
 
 const MIRROR_COLORS = ['#e6f6f5', '#8db9c8', '#eed9b6', '#b3a8cf', '#f4e6ef', '#98d4cf', '#c6cfe8']
 // Each ring narrows toward the poles. Its mirrors turn edge-on at the rim, then pass behind the ball.
@@ -84,25 +89,31 @@ export function CameraArt() {
   </svg>
 }
 
-export function LivingItems({ playing, fireplaceOn, onRadio, onCamera, onFireplace }: {
+export function LivingItems({ playing, fireplaceOn, lampsOff, curtainsClosed, photos, cyclingPhotos, onRadio, onCamera, onFireplace }: {
   playing: boolean
   fireplaceOn: boolean
+  lampsOff?: readonly LampId[]
+  curtainsClosed: boolean
+  photos: readonly Photo[]
+  cyclingPhotos: boolean
   onRadio: () => void
   onCamera: () => void
   onFireplace: () => void
 }) {
-  return <div className="shelf-stock living-stock" role="group" aria-label="Living room furniture">
-    {/* The front of the toy basket, drawn over the bunny so it sits inside it. */}
-    <svg className="stock-art" viewBox="0 0 1520 520" aria-hidden="true" focusable="false">
-      <DiscoBall playing={playing} />
-      <path d="M1450 370h64l-7 43h-50Z" fill="#cfac7e" stroke="#b08f5b" strokeWidth="1.5" /><rect x="1446" y="364" width="72" height="10" rx="5" fill="#dbbb8e" stroke="#b08f5b" strokeWidth="1.5" />
-      <path d="M1454 384h56m-54 11h52m-14-21v39m-16-39v39m-16-39v39" stroke="#b99565" strokeWidth="2" />
-    </svg>
-    <button type="button" className="radio-button" data-playing={playing} aria-label="Radio" aria-pressed={playing} onClick={onRadio}><RadioArt playing={playing} /></button>
-    <button type="button" className="camera-button" aria-haspopup="dialog" aria-label="Camera" onClick={onCamera}><CameraArt /></button>
-    <button type="button" className="fireplace-button" aria-pressed={fireplaceOn} aria-label="Fireplace" onClick={onFireplace}>
-      <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill={fireplaceOn ? '#fff0ca' : '#f1e8dc'} stroke="#a7826a" strokeWidth="2" />
-        <path d="M14 7c1 5 6 6 6 10a6 6 0 0 1-12 0c0-2 1-4 3-6l1 3c2-2 2-4 2-7Z" fill={fireplaceOn ? '#db8653' : '#9d8a7b'} /></svg>
-    </button>
-  </div>
+  const fireplaceTap = useTouchTap(onFireplace)
+  return <>
+    <div className="shelf-stock living-stock" role="group" aria-label="Living room furniture">
+      {/* The front of the toy basket, drawn over the bunny so it sits inside it. */}
+      <svg className="stock-art" viewBox="0 0 1520 520" aria-hidden="true" focusable="false">
+        <DiscoBall playing={playing} />
+        <path d="M1450 370h64l-7 43h-50Z" fill="#cfac7e" stroke="#b08f5b" strokeWidth="1.5" /><rect x="1446" y="364" width="72" height="10" rx="5" fill="#dbbb8e" stroke="#b08f5b" strokeWidth="1.5" />
+        <path d="M1454 384h56m-54 11h52m-14-21v39m-16-39v39m-16-39v39" stroke="#b99565" strokeWidth="2" />
+      </svg>
+      <button type="button" className="radio-button" data-playing={playing} aria-label="Radio" aria-pressed={playing} onClick={onRadio}><RadioArt playing={playing} /></button>
+      <button type="button" className="camera-button" aria-haspopup="dialog" aria-label="Camera" onClick={onCamera}><CameraArt /></button>
+      <button type="button" className="fireplace-button" aria-pressed={fireplaceOn} aria-label="Fireplace" {...fireplaceTap} />
+      <MantelPhotos photos={photos} running={cyclingPhotos} />
+    </div>
+    <LivingLighting closed={curtainsClosed} fireplaceOn={fireplaceOn} lampsOff={lampsOff} />
+  </>
 }

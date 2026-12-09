@@ -8,7 +8,7 @@ import type { CharacterId, Spot } from '../game/model'
 import { BakedPlatter } from './BakedPlatter'
 import { BakingStation } from './BakingStation'
 import { ColdStorage } from './ColdStorage'
-import type { Compartment } from './ColdStorage'
+import type { Compartment, MagnetPlacement } from '../game/fridgeMagnets'
 import { Icon } from './Icon'
 import { BlenderArt, CuttingBoardArt, EmptyCupArt, IngredientArt, KnifeArt, PlateArt, PreparedArt, SliceArt } from './KitchenServing'
 import type { Discover } from './DiscoveryPlay'
@@ -142,7 +142,7 @@ function BlenderControl({ ingredients, drink, pouring, selected, cupSelected, on
   </button>
 }
 
-export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPrepare, onServe, onBlendRunning, secrets, tools, onFindTool, picnic, onPack, discover, notes }: {
+export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPrepare, onServe, onBlendRunning, secrets, tools, onFindTool, picnic, onPack, discover, notes, magnets, onMoveMagnet }: {
   active: CharacterId | null
   kitchen: KitchenState
   sinkRunning: boolean
@@ -157,6 +157,8 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
   onPack: (id?: number) => void
   discover: Discover
   notes: PlayNotes
+  magnets: readonly MagnetPlacement[]
+  onMoveMagnet: (magnet: MagnetPlacement) => void
 }) {
   const stock = useRef<HTMLDivElement>(null)
   const [selection, setSelection] = useState<Ingredient | 'cup' | PickedFood | null>(null)
@@ -331,8 +333,9 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
       onPick={pickForBaking} onAdd={addToBaking} onPour={pourBatter} onOven={useOven}
       onUseTool={tool => { setSelection(null); onPrepare({ type: 'use-baking-tool', tool }) }}
       onClear={() => onPrepare({ type: 'clear-baking' })} onGoBake={() => setBakeFocus(true)} onToggleSink={onToggleSink} onWash={onPrepare} />
-    <ColdStorage open={cold} selected={selected} onOpen={openCold} onPick={pick} onDrop={dropIngredient} />
-    <KitchenDiscoveries cold={cold} batter={baking.ingredients[0] ?? null} picnic={picnic} discover={discover} notes={notes}
+    <ColdStorage open={cold} selected={selected} onOpen={openCold} onPick={pick} onDrop={dropIngredient}
+      magnets={magnets} onMoveMagnet={onMoveMagnet} onPlayMagnet={() => discover('magnets', 'pop')} />
+    <KitchenDiscoveries batter={baking.ingredients[0] ?? null} picnic={picnic} discover={discover} notes={notes}
       make={makeDiscoveryFood} pack={() => onPack()} />
     {cold === 'freezer' && <HiddenBakingTool room="kitchen" found={tools} onFind={onFindTool} />}
     <div className="kitchen-worktop" aria-hidden="true" />

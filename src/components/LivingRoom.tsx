@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { OutsideConditions } from '../game/weather'
 import { WeatherWindow } from './OutsideArt'
+import { MANTEL_FRAME, RUG_NOTES, RUG_NOTE_Y } from './livingRoomLayout'
 
 // A five-pointed star 20 units across, centered on 0 0.
 const STAR = 'M0-10 2.9-4 9.5-3.1 4.7 1.5 5.9 8.1 0 5-5.9 8.1-4.7 1.5-9.5-3.1-2.9-4Z'
@@ -67,15 +68,13 @@ function Rug() {
     <ellipse cx="770" cy="474" rx="344" ry="27" fill="none" stroke="#f4e3d9" strokeWidth="2.5" strokeDasharray="10 7" />
     <ellipse cx="770" cy="474" rx="320" ry="23" fill="#ecd9cf" />
     <ellipse cx="770" cy="474" rx="236" ry="15" fill="none" stroke="#c9a3a8" strokeWidth="2" />
-    {Array.from({ length: 11 }, (_, i) => {
-      const x = 560 + i * 42
-      return <path key={i} d={`M${x - 8} 474l8-5 8 5-8 5Z`} fill={i % 2 ? '#a9bd96' : '#d7a1a7'} />
-    })}
+    {RUG_NOTES.map(({ x }, index) => <path key={x} data-rug-dot={index + 1}
+      d={`M${x - 8} ${RUG_NOTE_Y}l8-5 8 5-8 5Z`} fill={index % 2 ? '#a9bd96' : '#d7a1a7'} />)}
     <ellipse cx="1322" cy="490" rx="122" ry="14" fill="#8f735f" opacity=".14" />
     <ellipse cx="1322" cy="487" rx="116" ry="12" fill="#b6c3a3" stroke="#9fae8c" strokeWidth="1.5" />
     <ellipse cx="1322" cy="487" rx="96" ry="8.5" fill="none" stroke="#e7efdb" strokeWidth="2" strokeDasharray="7 5" />
     <path d="M1208 488h-8m8 5h-9m11 5h-9m142-10h8m-8 5h9m-11 5h9" stroke="#b6c3a3" strokeWidth="2" strokeLinecap="round" />
-    <path d="M436 420 650 420 744 514 522 514Z" fill="#fffbe6" opacity=".3" />
+    <path className="living-window-light" d="M436 420 650 420 744 514 522 514Z" fill="#fffbe6" />
   </>
 }
 
@@ -105,8 +104,6 @@ function Bookcase() {
     <rect x="46" y="292" width="54" height="16" rx="2" fill="#c8a9b0" /><rect x="50" y="278" width="46" height="14" rx="2" fill="#95b585" /><rect x="48" y="266" width="44" height="12" rx="2" fill="#e2bb79" />
     <path d="M60 266v-10h16v10Z" fill="#f4e8d8" /><path d="M76 259q6 0 6 5t-6 4" fill="none" stroke="#f4e8d8" strokeWidth="2.2" />
     <Books x={112} base={308} books={[[12, 60, '#dc9b9d'], [10, 66, '#a9c2d6'], [13, 54, '#d9b8a4'], [11, 68, '#95b585'], [9, 58, '#e2bb79']]} />
-    <path d="M197 308v-12m-10 12h20" stroke="#b08f6b" strokeWidth="4" strokeLinecap="round" /><circle cx="197" cy="276" r="21" fill="#f7f1e3" stroke="#c6a981" strokeWidth="3" />
-    <path d="M197 264v12l8 5" fill="none" stroke="#7d6a58" strokeWidth="2.2" strokeLinecap="round" /><circle cx="197" cy="276" r="1.8" fill="#7d6a58" />
     <path d="M232 308l-2-30h38l-2 30Z" fill="#d1b185" /><rect x="228" y="274" width="42" height="8" rx="3" fill="#b99565" /><path d="M232 292h34m-33 8h32" stroke="#b99565" strokeWidth="2" />
     <path d="M240 274q-6-14 2-22 6 8 2 22Zm14 0q0-16 10-20 2 12-6 20Z" fill="#86a877" />
 
@@ -216,9 +213,18 @@ function Sofa() {
     <path d="M790 346q50-5 116 0m26 0q50-5 100 0" fill="none" stroke="#f1d8cb" strokeWidth="2" strokeLinecap="round" />
     <rect x="738" y="304" width="52" height="94" rx="22" fill="#c9998c" stroke="#a97b70" strokeWidth="2" /><rect x="1030" y="304" width="52" height="94" rx="22" fill="#c9998c" stroke="#a97b70" strokeWidth="2" />
     <rect x="746" y="310" width="36" height="14" rx="7" fill="#d9b0a3" /><rect x="1038" y="310" width="36" height="14" rx="7" fill="#d9b0a3" />
-    <g transform="translate(822 318) rotate(-11)"><rect x="-27" y="-27" width="54" height="54" rx="15" fill="#b4c5a1" stroke="#97a984" strokeWidth="1.5" /><path d="M-18-18q18 8 36 0M-18 18q18-8 36 0" fill="none" stroke="#d2dec3" strokeWidth="2" strokeDasharray="3 3" /></g>
-    <g transform="translate(884 330) rotate(6)"><rect x="-22" y="-17" width="44" height="34" rx="12" fill="#e8c27a" stroke="#cda55d" strokeWidth="1.5" /><path d="M-14 0h28" stroke="#f3dca5" strokeWidth="2" strokeDasharray="3 3" /></g>
-    <g transform="translate(992 322) rotate(9)"><rect x="-27" y="-27" width="54" height="54" rx="15" fill="#f4e6cd" stroke="#d9c39c" strokeWidth="1.5" /><path d={STAR} transform="scale(1.1)" fill="#e2bb79" /></g>
+    <g transform="translate(822 318) rotate(-11)"><g className="sofa-cushion sofa-cushion-1">
+      <rect x="-27" y="-27" width="54" height="54" rx="15" fill="#b4c5a1" stroke="#97a984" strokeWidth="1.5" />
+      <path d="M-18-18q18 8 36 0M-18 18q18-8 36 0" fill="none" stroke="#d2dec3" strokeWidth="2" strokeDasharray="3 3" />
+    </g></g>
+    <g transform="translate(884 330) rotate(6)"><g className="sofa-cushion sofa-cushion-2">
+      <rect x="-22" y="-17" width="44" height="34" rx="12" fill="#e8c27a" stroke="#cda55d" strokeWidth="1.5" />
+      <path d="M-14 0h28" stroke="#f3dca5" strokeWidth="2" strokeDasharray="3 3" />
+    </g></g>
+    <g transform="translate(992 322) rotate(9)"><g className="sofa-cushion sofa-cushion-3">
+      <rect x="-27" y="-27" width="54" height="54" rx="15" fill="#f4e6cd" stroke="#d9c39c" strokeWidth="1.5" />
+      <path d={STAR} transform="scale(1.1)" fill="#e2bb79" />
+    </g></g>
     <path d="M1030 316q24-8 42 2l9 68q-22 9-45 2Z" fill="#f2e2c3" stroke="#d9c39c" strokeWidth="1.5" />
     <path d="M1034 334q20-6 42 2M1036 352q20-6 42 2M1038 370q20-6 42 2" fill="none" stroke="#d9a9a9" strokeWidth="3" strokeLinecap="round" />
     <path d="M1041 389v8m7-8v9m7-9v8m7-9v9m7-9v8" stroke="#e5d3b0" strokeWidth="2" strokeLinecap="round" />
@@ -276,8 +282,8 @@ function Fireplace() {
     <circle cx="1325" cy="191" r="3" fill="#e8c27a" /><circle cx="1345" cy="186" r="3" fill="#dc9b9d" /><circle cx="1357" cy="193" r="3" fill="#f3e6e8" />
     <rect x="1362" y="206" width="8" height="26" rx="2" fill="#f5e6c4" /><path d="M1366 206v-6" stroke="#c97b5a" strokeWidth="2" strokeLinecap="round" /><ellipse cx="1366" cy="196" rx="2.4" ry="4.5" fill="#f4b45e" />
     <rect x="1356" y="228" width="20" height="4" rx="2" fill="#d2a870" />
-    <Frame x={1388} y={192} width={42} height={40}>
-      <circle cx="1409" cy="209" r="6" fill="#d6b18c" /><path d="M1396 226q13-14 26 0Z" fill="#dc9b9d" />
+    <Frame {...MANTEL_FRAME}>
+      <circle cx="1406" cy="201" r="7" fill="#d6b18c" /><path d="M1391 223q15-18 30 0Z" fill="#dc9b9d" />
     </Frame>
   </>
 }

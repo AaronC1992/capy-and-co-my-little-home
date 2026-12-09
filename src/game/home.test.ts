@@ -29,15 +29,19 @@ describe('household rooms and activities', () => {
     expect(servingName(drink)).toBe('Smoothie')
     expect(drinkColor(drink.ingredients)).toBe('rgb(163, 145, 150)')
   })
-  it('lets anyone switch the fireplace and keeps its setting on room changes', () => {
+  it('keeps the fireplace and curtains set when changing rooms without a resident', () => {
     const house = freshHome()
     const out = homeReducer(house, { type: 'fireplace' }, null)
     expect(out.fireplaceOn).toBe(false)
-    const kitchen = homeReducer(out, { type: 'room', room: 'kitchen' }, null)
+    const closed = homeReducer(out, { type: 'curtains' }, null)
+    const kitchen = homeReducer(closed, { type: 'room', room: 'kitchen' }, null)
     expect(homeReducer(kitchen, { type: 'fireplace' }, null)).toBe(kitchen)
+    expect(homeReducer(kitchen, { type: 'curtains' }, null)).toBe(kitchen)
     const back = homeReducer(kitchen, { type: 'room', room: 'living-room' }, null)
     expect(back.fireplaceOn).toBe(false)
+    expect(back.curtainsClosed).toBe(true)
     expect(homeReducer(back, { type: 'fireplace' }, null).fireplaceOn).toBe(true)
+    expect(homeReducer(back, { type: 'curtains' }, null).curtainsClosed).toBe(false)
   })
 
   it.each(Object.keys(BAKE_RECIPES) as Recipe[])('pours the base and chosen toppings into the %s pan before baking', recipe => {

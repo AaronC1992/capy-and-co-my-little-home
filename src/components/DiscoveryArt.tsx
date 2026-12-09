@@ -1,8 +1,13 @@
 import type { ReactNode } from 'react'
 import type { DiscoveryId } from '../game/discoveries'
 import { BackyardDuck, GardenFlower } from './BackyardRoom'
+import { WindowBird } from './WindowBird'
+import { CuckooClockArt } from './CuckooClockArt'
+import { StorybookArt } from './StorybookArt'
+import { LetterMagnetArt } from './LetterMagnetArt'
+import { SockPuppetArt } from './SockPuppetArt'
 
-export type PlayArt = DiscoveryId | 'bird' | 'mouse-animal' | 'hedgehog' | 'butterfly' | 'bunny' | 'bear' | 'sleepy-capy' | 'train' | 'top' | 'carrot' | 'hat' | 'scarf' | 'star' | 'leaf' | 'heart' | 'note' | 'acorn-nut' | 'chicks'
+export type PlayArt = DiscoveryId | 'bird' | 'mouse-animal' | 'hedgehog' | 'butterfly' | 'bunny' | 'bear' | 'sleepy-capy' | 'train' | 'top' | 'carrot' | 'hat' | 'scarf' | 'star' | 'leaf' | 'heart' | 'note' | 'acorn-nut' | 'chicks' | 'penguin'
 
 export function PlayDrawing({ kind, tone }: { kind: PlayArt; tone?: string }): ReactNode {
   switch (kind) {
@@ -10,14 +15,16 @@ export function PlayDrawing({ kind, tone }: { kind: PlayArt; tone?: string }): R
     case 'mouse':
     case 'mouse-animal': return <><path d="M-14 8q-18 13-15 3 1-5 5-4" fill="none" stroke="#b5838b" /><ellipse cx="-4" cy="5" rx="18" ry="12" fill="#bca9a3" /><circle cx="3" cy="-8" r="8" fill="#e7bcc0" /><path d="M1-4q7-7 23 7-9 12-23 6Z" fill="#d2bcb6" /><circle cx="13" cy="0" r="1.8" fill="#5e4c42" stroke="none" /><circle cx="24" cy="4" r="2" fill="#bd7e87" /></>
     case 'bird':
-    case 'clock':
-    case 'feeder':
-    case 'visitors': return <><path d="M-25 5l11 2q-1-9 8-13 9-12 19-5l5 7 8 2-9 6q-4 15-18 15-11-1-15-8Z" fill={tone ?? '#97bdc4'} /><ellipse cx="-3" cy="7" rx="10" ry="5" fill="#f3e9ce" /><path d="M17-4l10 2-10 6" fill="#e6ad70" /><circle cx="12" cy="-5" r="1.7" fill="#584844" stroke="none" /></>
+    case 'feeder': return <><path d="M-25 5l11 2q-1-9 8-13 9-12 19-5l5 7 8 2-9 6q-4 15-18 15-11-1-15-8Z" fill={tone ?? '#97bdc4'} /><ellipse cx="-3" cy="7" rx="10" ry="5" fill="#f3e9ce" /><path d="M17-4l10 2-10 6" fill="#e6ad70" /><circle cx="12" cy="-5" r="1.7" fill="#584844" stroke="none" /></>
+    case 'clock': return <g transform="translate(-18 -29) scale(.36)"><CuckooClockArt /></g>
+    case 'visitors': return <WindowBird />
     case 'butterfly':
     case 'flowers': return <><path d="M0 6Q-26 3-22-13-15-24 0-6q15-18 22-7Q26 3 0 6 20 15 12 21 5 23 0 11q-5 12-12 10-8-6 12-15Z" fill={tone ?? '#eeb7c4'} /><path d="M0 13V-7m0 0-5-7m5 7 5-7" fill="none" /><circle cx="-13" cy="-7" r="2.5" fill="#f9df98" /><circle cx="13" cy="-7" r="2.5" fill="#f9df98" /></>
     case 'bunny':
     case 'shadows':
-    case 'puppets': return <><ellipse cx="-8" cy="-14" rx="6" ry="15" transform="rotate(-12 -8 -14)" fill={tone ?? '#ecd7cd'} /><ellipse cx="8" cy="-14" rx="6" ry="15" transform="rotate(12 8 -14)" fill={tone ?? '#ecd7cd'} /><ellipse cy="5" rx="19" ry="16" fill={tone ?? '#ecd7cd'} /><path d="M-8 3h.1m16 0h.1" strokeWidth="3" /><path d="M-3 9h6l-3 3Z" fill="#d493a0" /><path d="M-11 11h-3m25 0h3" stroke="#e69d9f" strokeWidth="2" /></>
+      return <><ellipse cx="-8" cy="-14" rx="6" ry="15" transform="rotate(-12 -8 -14)" fill={tone ?? '#ecd7cd'} /><ellipse cx="8" cy="-14" rx="6" ry="15" transform="rotate(12 8 -14)" fill={tone ?? '#ecd7cd'} /><ellipse cy="5" rx="19" ry="16" fill={tone ?? '#ecd7cd'} /><path d="M-8 3h.1m16 0h.1" strokeWidth="3" /><path d="M-3 9h6l-3 3Z" fill="#d493a0" /><path d="M-11 11h-3m25 0h3" stroke="#e69d9f" strokeWidth="2" /></>
+    case 'puppets': return <><g transform="translate(-14 5) rotate(-9) scale(.47)"><SockPuppetArt kind="bunny" /></g>
+      <g transform="translate(13 6) rotate(9) scale(.47)"><SockPuppetArt kind="bear" /></g></>
     case 'bear':
     case 'laundry': return <><circle cx="-12" cy="-9" r="8" fill="#c89b72" /><circle cx="12" cy="-9" r="8" fill="#c89b72" /><ellipse cy="5" rx="18" ry="16" fill="#ca9f79" /><ellipse cy="11" rx="9" ry="6" fill="#edcea8" /><path d="M-7 2h.1m14 0h.1M-1 9h2" strokeWidth="3" /></>
     case 'sleepy-capy': return <><circle cx="-14" cy="-9" r="6" fill="#c89b72" /><circle cx="14" cy="-9" r="6" fill="#c89b72" /><rect x="-21" y="-10" width="42" height="32" rx="12" fill={tone ?? '#ca9f79'} /><ellipse cy="11" rx="14" ry="7" fill="#edcea8" /><path d="M-12 1q3 3 6 0m12 0q3 3 6 0m-16 7h.1m8 0h.1" fill="none" strokeWidth="2.5" /><path d="M-4 13q4 4 8 0" fill="none" /></>
@@ -28,8 +35,12 @@ export function PlayDrawing({ kind, tone }: { kind: PlayArt; tone?: string }): R
     case 'snail': return <><path d="M-23 13q3-2 9-1l20-3 4-10q2-4 7-3 7 1 5 13-2 7-13 8h-29Z" fill="#96bc98" /><circle cx="-4" cy="1" r="13" fill="#e3b586" /><path d="M2 5q-9 7-12-2-1-7 6-7 4 0 3 4" fill="none" /><path d="M14-3 11-11m8 7 5-9" fill="none" /><circle cx="17" cy="2" r="1.3" fill="#5d5046" stroke="none" /></>
     case 'shed':
     case 'hedgehog': return <><path d="M-25 7q-4-11 2-13l1-8 6 2 5-8 7 4 6-6 5 8 6-1 1 13 12 10-13 9h-23Z" fill="#ae825f" /><path d="M-3 10q2-16 11-15l16 11q-3 9-14 10H3Z" fill="#e9c6a3" /><path d="M11 4h.1m13 3h.1" strokeWidth="3" /><path d="m-19-4 3-5m2 13 4-8m4 1 3-7" stroke="#e2b78b" /></>
-    case 'magnets':
-    case 'bath-duck': return <BackyardDuck chick={kind === 'magnets'} />
+    case 'magnets': return <>
+      <g transform="translate(-16 4) rotate(-14) scale(.83)"><LetterMagnetArt letter="A" color={0} /></g>
+      <g transform="translate(0 -7) rotate(7) scale(.83)"><LetterMagnetArt letter="B" color={3} /></g>
+      <g transform="translate(17 4) rotate(14) scale(.83)"><LetterMagnetArt letter="C" color={1} /></g>
+    </>
+    case 'bath-duck': return <BackyardDuck />
     case 'chicks': return <>{[-17, 6, 23].map((x, i) => <g key={x} transform={`translate(${x} ${i * -3}) scale(${i === 2 ? .52 : .39})`}><BackyardDuck chick /></g>)}</>
     case 'boat':
     case 'pictures': return <><path d="M-25 5h50l-9 12h-32Z" fill="#d9af91" /><path d="M-4-24v28m0-26-16 24h16ZM-2-19 16 2H-2Z" fill={tone ?? '#f7e8bd'} /><path d="M-28 21q7-3 14 0t14 0 14 0 14 0" stroke="#92b9be" fill="none" /></>
@@ -47,9 +58,8 @@ export function PlayDrawing({ kind, tone }: { kind: PlayArt; tone?: string }): R
     case 'mirror': return <><ellipse rx="22" ry="28" fill="#dbb68e" /><ellipse rx="17" ry="23" fill="#d2e8e5" /><path d="M-10 8 8-15m-13 29 15-20" stroke="#fff9e5" strokeWidth="3" /></>
     case 'animal-bubbles': return <><circle cx="-10" cy="-6" r="8" fill="#b2d9db" /><circle cx="10" cy="-6" r="8" fill="#e4bfda" /><circle cy="7" r="15" fill="#cde6e2" /><path d="M-8 1q-5 4-3 9" fill="none" stroke="#fff" strokeWidth="3" /><circle cx="7" cy="11" r="2" fill="#f6cf9d" stroke="none" /></>
     case 'towel': return <><path d="M-23 8q0-25 14-29 25-8 30 16l1 13Q1 17-23 8Z" fill="#d3a9c1" /><path d="M-17 7 6-17q9 4 10 12L-6 11m14-1 11-12" fill="none" stroke="#f0d6dd" strokeWidth="3" /></>
-    case 'story':
+    case 'story': return <g transform="translate(-29 -23) scale(.34)"><StorybookArt page="meadow" /></g>
     case 'album': return <><path d="M0-17q-12-6-23-1v36q11-5 23 1 12-6 23-1v-36q-11-5-23 1Z" fill="#ead4aa" /><path d="M0-17v36m-17-30 10 1m-10 6 10 1m14 0 10-1m-10 7 10-1" fill="none" stroke="#b58b72" strokeWidth="2" /><path d="m0-11 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="#d7a5ae" /></>
-    case 'projector':
     case 'canopy':
     case 'star':
     case 'stickers': return <path d="M0-25 7-9 25-7 12 5 16 24 0 15-16 24-12 5-25-7-7-9Z" fill={tone ?? '#f3d483'} />

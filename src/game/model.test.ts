@@ -12,6 +12,22 @@ const style = (tool: Tool, strands = [3], checkpoint = true): SalonAction => ({
 })
 
 describe('salon gameplay', () => {
+  it('rinses a bather’s lather and wets all their hair while keeping the dye and curls', () => {
+    const dyed = salonReducer(initial(), style('color', [3]))
+    const curled = salonReducer(dyed, style('curl', [3]))
+    const soapy = salonReducer(curled, style('soap', [3]))
+    const selectedOther = salonReducer(soapy, { type: 'select', character: 'cocoa' })
+    const otherStyled = salonReducer(selectedOther, { type: 'outfit', outfit: 'wizard' })
+    const rinsed = salonReducer(otherStyled, { type: 'bath-rinse', character: 'mochi' })
+    const { color, curl } = curled.looks.mochi.hair[3]
+    expect(rinsed.looks.mochi.hair[3]).toMatchObject({ color, curl, soapy: false, wetness: 1 })
+    expect(rinsed.looks.mochi.hair.filter(strand => !isBald(strand.length)).every(strand => strand.wetness === 1)).toBe(true)
+    expect(rinsed.active).toBe('cocoa')
+    expect(rinsed.looks.cocoa).toBe(otherStyled.looks.cocoa)
+    expect(rinsed.history).toBe(otherStyled.history)
+    expect(salonReducer(rinsed, { type: 'bath-rinse', character: 'mochi' })).toBe(rinsed)
+  })
+
   it('cannot style an absent friend or carry their undo history into the next selection', () => {
     const styled = salonReducer(initial(), { type: 'outfit', outfit: 'wizard' })
     const empty = salonReducer(styled, { type: 'select', character: null })

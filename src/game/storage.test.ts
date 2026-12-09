@@ -4,6 +4,7 @@ import type { StoragePort } from './storage'
 import { createLook, HAIR_GROUP_COUNT, MAX_CLIPS, STRAND_COUNT } from './model'
 import { HAIR_SHAPE_LIMIT, MAX_LENGTH, MIN_LENGTH } from './hairLayout'
 import { brushNail } from './nails'
+import { freshScene, placeSticker } from './photoBooth'
 import type { Scene } from './photoBooth'
 import { freshHome, homeReducer, residentsInRoom, ROOMS } from './home'
 import type { RoomId } from './home'
@@ -11,6 +12,7 @@ import { BAKE_RECIPES, EMPTY_KITCHEN, INGREDIENTS, bakingOnly, frozenFruit } fro
 import type { Ingredient } from './kitchen'
 import { backyardState } from './backyard'
 import { changeOutside, newWeatherClock, outsideAt } from './weather'
+import { collectMagnet, HIDDEN_MAGNETS, LETTER_MAGNETS, magnetsWithMoves, placeMagnet } from './fridgeMagnets'
 
 function memoryStorage(): StoragePort {
   const entries = new Map<string, string>()
@@ -25,11 +27,15 @@ function threeFriendSave() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('local persistence', () => {
-  it('removes retired toy discoveries while keeping other discoveries and held plushies', () => {
+  it('removes retired discoveries while keeping other discoveries, held plushies and saved photos', () => {
     const storage = memoryStorage()
     const data = freshSave()
     data.home.plushies = { bear: 'mochi' }
-    storage.setItem(STORAGE_KEY, JSON.stringify({ ...data, home: { ...data.home, discoveries: ['toy-play', 'frog', 'parade'] } }))
+    data.photos = [{
+      id: 'penguin-picture', look: data.looks.mochi, createdAt: '2026-01-01T00:00:00.000Z',
+      scene: placeSticker(freshScene(), 'secret-penguin', { x: 40, y: 48 }),
+    }]
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...data, home: { ...data.home, discoveries: ['toy-play', 'frog', 'parade', 'projector', 'penguin'] } }))
     expect(loadGame(storage)).toEqual({ data: { ...data, home: { ...data.home, discoveries: ['frog'] } }, error: null })
   })
 
@@ -55,6 +61,68 @@ describe('local persistence', () => {
     expect(loaded).toEqual({ data, error: null })
     expect(outsideAt(loaded.data.home.weatherClock!, now + 1_000)).toMatchObject({ phase: 'night', weather: 'cloudy' })
   })
+
+  it('moves a version 17 forecast to the slower clock without changing the current conditions', () => {
+    const storage = memoryStorage()
+    const now = 1_790_000_000_000
+    vi.spyOn(Date, 'now').mockReturnValue(now)
+    const data = freshSave()
+    data.home.weatherClock = { since: now - 10_000, offset: 1_035_000, override: 'snow' }
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...data, version: 17 }))
+    const loaded = loadGame(storage)
+    expect(loaded.error).toBeNull()
+    expect(loaded.data.version).toBe(SAVE_VERSION)
+    const clock = loaded.data.home.weatherClock!
+    expect(outsideAt(clock, now)).toMatchObject({ season: 'fall', phase: 'dusk', weather: 'snow' })
+    expect(outsideAt(clock, now + 120_000)).toMatchObject({ season: 'fall', phase: 'night', weather: 'snow' })
+    expect(saveGame(storage, loaded.data)).toBeNull()
+    expect(loadGame(storage)).toEqual(loaded)
+  })
+
+  it('keeps the phase and forecast of a paused save from before the fifteen-minute day', () => {
+    const storage = memoryStorage()
+    const now = 1_790_000_000_000
+    vi.spyOn(Date, 'now').mockReturnValue(now)
+    const data = freshSave()
+    data.home.weatherClock = { since: now - 60_000, offset: 689_000, override: 'cloudy', paused: true }
+    storage.setItem(STORAGE_KEY, JSON.stringify(data))
+    const loaded = loadGame(storage)
+    const clock = loaded.data.home.weatherClock!
+    expect(loaded.error).toBeNull()
+    expect(clock).toMatchObject({ offset: 689_000, dayOffset: 667_500 })
+    expect(outsideAt(clock, now)).toEqual({ season: 'spring', phase: 'night', weather: 'cloudy', nextChangeAt: null })
+    expect(saveGame(storage, loaded.data)).toBeNull()
+    expect(loadGame(storage)).toEqual(loaded)
+  })
+
+  it('starts with the house title and saves rearranged and collected letter magnets', () => {
+    const storage = memoryStorage()
+    const data = freshSave()
+    const title = magnetsWithMoves([])
+    const rows = [...new Set(title.map(({ y }) => y))].map(y =>
+      title.filter(magnet => magnet.y === y).map(({ id }) => LETTER_MAGNETS[id]).join(''),
+    )
+    expect(rows).toEqual(['MY', 'LITTLE', 'HOME'])
+    expect(title.every(magnet => magnet.door === 'fridge')).toBe(true)
+
+    const firstMove = placeMagnet([], { id: 0, door: 'fridge', x: 933, y: 376 })
+    data.home.letterMagnets = placeMagnet(firstMove, { id: 0, door: 'freezer', x: 838, y: 173 })
+
+    expect(saveGame(storage, data)).toBeNull()
+    const loaded = loadGame(storage)
+    expect(loaded).toEqual({ data, error: null })
+    const moved = loaded.data.home.letterMagnets ?? []
+    expect(magnetsWithMoves(moved).filter(({ id }) => id === 0)).toEqual([{ id: 0, door: 'freezer', x: 866, y: 173 }])
+    expect(collectMagnet(moved, 0)).toBe(moved)
+    const found = HIDDEN_MAGNETS.reduce((moves, { id }) => collectMagnet(moves, id), moved)
+    const fullSet = magnetsWithMoves(found)
+    expect(new Set(fullSet.map(({ id }) => id)).size).toBe(LETTER_MAGNETS.length)
+    expect(new Set(fullSet.map(({ id }) => LETTER_MAGNETS[id])).size).toBe(26)
+    expect(fullSet.filter(magnet => magnet.door === 'fridge')).toHaveLength(LETTER_MAGNETS.length - 1)
+    data.home.letterMagnets = found
+    expect(saveGame(storage, data)).toBeNull()
+    expect(loadGame(storage)).toEqual({ data, error: null })
+  })
   it('keeps unfinished plates and blended drinks across reload with their original ingredients', () => {
     const storage = memoryStorage()
     const data = freshSave()
@@ -71,10 +139,11 @@ describe('local persistence', () => {
     storage.setItem(STORAGE_KEY, JSON.stringify({ ...old, version: 12 }))
     expect(loadGame(storage)).toEqual({ data: old, error: null })
   })
-  it('keeps an unfinished bake, baked servings, and the fireplace setting after a reload', () => {
+  it('keeps kitchen progress and living-room settings after a reload', () => {
     const storage = memoryStorage()
     const data = freshSave()
     data.home.fireplaceOn = false
+    data.home.curtainsClosed = true
     data.home.kitchen = { ...EMPTY_KITCHEN, nextId: 2,
       baking: { recipe: 'cookies', ingredients: [...BAKE_RECIPES.cookies.base, 'chocolate', 'carrot', 'chocolate', 'chocolate', 'carrot', 'chocolate'], phase: 'panned' },
       ready: [{ id: 1, snack: { kind: 'baked', recipe: 'bread', ingredients: [...BAKE_RECIPES.bread.base, 'banana', 'banana'] }, position: { x: 420, y: 350 } }] }

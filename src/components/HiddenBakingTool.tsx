@@ -20,12 +20,10 @@ export function HiddenBakingTool({ room, found, onFind }: {
   const moment = useMoment()
   const [x, y, width] = box
   return <>
-    {!found?.includes(tool) && <PlayTarget box={box} label={label} className="hidden-baking-tool" onTap={() => {
+    {!found?.includes(tool) && <PlayTarget box={box} label={label} className="hidden-baking-tool" clue onTap={() => {
       moment.play(1900)
       onFind(tool)
-    }}><svg viewBox="0 0 44 44" aria-hidden="true">
-      <path d="M28 24q0 7 6 7-6 0-6 7 0-7-6-7 6 0 6-7Z" fill="#fff2c3" stroke="#b29869" strokeWidth="1.2" />
-    </svg></PlayTarget>}
+    }} />}
     {moment.beat !== null && <PlayMoment key={moment.beat} area={[x + width / 2 - 33, y - 55, 66, 67]} motion="bounce">
       <BakingToolArt tool={tool} />
     </PlayMoment>}

@@ -134,7 +134,6 @@ export function YardDiscoveries({ outside, discover, active, look, picnic, onPic
   outside: OutsideConditions; discover: Discover; active: CharacterId | null; look: Look | null; picnic?: Picnic
   onPicnic: (course: keyof Picnic, id: CharacterId, piece?: number) => void; onPlay: YardPlay
 }) {
-  const [shedVisitor, setShedVisitor] = useState(0)
   const [sprinkle, setSprinkle] = useState(false)
   const [leafJump, setLeafJump] = useState(0)
   const [puddle, setPuddle] = useState(0)
@@ -176,14 +175,13 @@ export function YardDiscoveries({ outside, discover, active, look, picnic, onPic
     </svg></PlayTarget>}
     {feeding.beat !== null && <PlayMoment key={'feeder-' + feeding.beat} area={[1088, 210, 58, 50]} kind={outside.phase === 'night' ? 'owl' : 'bird'}
       tone={bird % 2 === 0 ? '#98bac8' : birdTone} motion="peek" />}
-    <PlayTarget box={[1381, 267, 78, 55]} label="Open the rustling shed" clue onTap={() => {
-      setShedVisitor(previous => previous + 1)
-      shed.play(3500)
+    <PlayTarget box={[1389, 269, 70, 82]} label="Open the rustling shed"
+      className={shed.beat === null ? '' : 'shed-door-open'} onTap={() => {
+      shed.play(3100)
       discover('shed', 'pop')
     }} />
-    {shed.beat !== null && <div className="shed-visitor-door" style={playArea([1391, 278, 63, 72])} aria-hidden="true" />}
-    {shed.beat !== null && <PlayMoment key={'shed-' + shed.beat} area={[1392, 317, 65, 64]}
-      kind={visitors[(shedVisitor - 1) % visitors.length]} motion="dash" travel={-165} />}
+    {shed.beat !== null && <PlayMoment key={'shed-' + shed.beat} area={[1399, 322, 48, 48]}
+      kind={visitors[(shed.beat - 1) % visitors.length]} motion="scurry" travel={-255} drop={28} />}
     {rain && PUDDLES.map((box, index) => <PlayTarget key={box[0]} box={box} label="Jump in the puddle" dropZone="puddles" onTap={() => {
       setPuddle(index)
       splash.play(1150)

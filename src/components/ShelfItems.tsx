@@ -15,7 +15,7 @@ import type { MakeupJob } from '../game/makeupApply'
 import { POLISHES } from '../game/nails'
 import type { Polish } from '../game/nails'
 import { PlushIcon } from './Plushies'
-import { BEAUTY, PolishBottle, ShampooBottle, SoapBar } from './BathroomRoom'
+import { BEAUTY, COLOR_CADDY, PolishBottle, ShampooBottle, SoapBar } from './BathroomRoom'
 import { CarriedMakeup, MakeupApplied } from './CarriedMakeup'
 import type { ApplyMakeup, MakeupCompletion } from './CarriedMakeup'
 import { makeupLabel, MakeupToolIcon } from './Makeup'
@@ -34,8 +34,6 @@ const VANITY_TOOLS = [
   { id: 'snip', label: 'Scissors', x: 940 },
 ] as const
 export type ShelfToolId = typeof STORAGE_TOOLS[number]['id'] | typeof VANITY_TOOLS[number]['id'] | 'wash' | 'soap-bar' | 'shampoo'
-// The caddy of spray cans on the cabinet's towel stack: a fixed press target, not something to carry.
-const CADDY = { x: 198, y: 244, width: 70, height: 42 }
 // The vanity mirror, a press target for the updo picker.
 const MIRROR = { x: 965, y: 73, width: 133, height: 161 }
 const pressBox = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }): CSSProperties =>
@@ -198,7 +196,7 @@ export function BathSupplies({ active, onWork, onFlutter, looks, graphics, fps, 
         return <ShelfItem key={id} id={id} label={label} base={[x, 231]} active={active}
           onToggle={() => onToggle(id)} pressed={heldTool === id} renderCarry={carryTool(id, art)}>{art}</ShelfItem>
       })}
-      <button type="button" className="wardrobe-door color-dispenser" aria-label="Color spray cans" aria-haspopup="dialog" onClick={onOpenSprays} style={pressBox(CADDY)} />
+      <button type="button" className="wardrobe-door color-dispenser" aria-label="Color spray cans" aria-haspopup="dialog" onClick={onOpenSprays} style={pressBox(COLOR_CADDY)} />
     </div>
     <div className="beauty-cabinet" role="group" aria-label="Beauty cabinet">
       <button type="button" className="wardrobe-door color-dispenser" aria-label="Makeup case" aria-haspopup="dialog" onClick={onOpenMakeup} style={pressBox(BEAUTY.makeupCase)} />

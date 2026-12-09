@@ -1,10 +1,10 @@
 import { useRef } from 'react'
-import type { ButtonHTMLAttributes } from 'react'
+import type { DOMAttributes } from 'react'
 
-type TapHandlers = Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onPointerDown' | 'onPointerUp' | 'onPointerCancel' | 'onClick'>
+type TapHandlers<T extends Element> = Pick<DOMAttributes<T>, 'onPointerDown' | 'onPointerUp' | 'onPointerCancel' | 'onClick'>
 
 // After a drag to a kitchen station, touch can deliver the next tap without a generated click.
-export function useTouchTap(activate: () => void): TapHandlers {
+export function useTouchTap<T extends Element = HTMLButtonElement>(activate: () => void): TapHandlers<T> {
   const touch = useRef<{ id: number; x: number; y: number } | null>(null)
   const handled = useRef(false)
   return {

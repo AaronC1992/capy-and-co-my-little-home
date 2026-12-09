@@ -65,7 +65,9 @@ interface Pan { id: number; from: number; scroll: number; moved: boolean; speed:
 
 // When the panorama is wider than its window, a finger swipes it natively; a mouse or pen drags the walls or
 // floor here. Only the room picture pans it, so pressing a friend, a name tag or a soap bubble never does.
-export function RoomView({ room, outside, fireplaceOn = true, stageRef, children }: { room: RoomId; outside?: OutsideConditions; fireplaceOn?: boolean; stageRef?: Ref<HTMLDivElement>; children?: ReactNode }) {
+export function RoomView({ room, outside, fireplaceOn = true, onWindowBird, stageRef, children }: {
+  room: RoomId; outside?: OutsideConditions; fireplaceOn?: boolean; onWindowBird?: () => void; stageRef?: Ref<HTMLDivElement>; children?: ReactNode
+}) {
   const view = useRef<HTMLDivElement>(null)
   const pan = useRef<Pan | null>(null)
   const suppressDoorClick = useRef(false)
@@ -170,7 +172,9 @@ export function RoomView({ room, outside, fireplaceOn = true, stageRef, children
       if (suppressDoorClick.current && event.detail && event.target instanceof Element && event.target.closest('.wardrobe-door, [data-pan-surface]')) event.stopPropagation()
     }}>
     {outside && <span className="sr-only" role="status">{PHASE_LABELS[outside.phase]} in {outside.season}, with {WEATHER_LABELS[outside.weather]}.</span>}
-    <div ref={stageRef} className="room-stage">
+    <div ref={stageRef} className="room-stage" onAnimationStart={onWindowBird && (event => {
+      if (event.animationName === 'window-bird-flight') onWindowBird()
+    })}>
       <SalonRoom room={room} outside={outside} />
       {children}
       {room === 'backyard' && outside && <div className="yard-foreground-weather" aria-hidden="true">

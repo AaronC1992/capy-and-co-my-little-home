@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import type { CSSProperties } from 'react'
-import type { OutsideConditions, Season } from '../game/weather'
+import type { DayPhase, OutsideConditions, Season } from '../game/weather'
+import { WindowBirdFlight } from './WindowBird'
 
 export const SEASON_SCENERY = {
   spring: { far: '#b3cbb2', hills: '#99b99a', grass: '#aec58b', ground: '#d6d59b', hedge: '#a3bc7d', leaves: '#8cab72', light: '#a8bf82', veins: '#c3d69a' },
@@ -13,19 +14,33 @@ type Box = readonly [x: number, y: number, width: number, height: number]
 
 export const YARD_CLOUDS: readonly Box[] = [[239, 83, 130, 35], [506, 68, 126, 36], [1044, 90, 135, 37]]
 export const YARD_ORB = [797, 86, 37] as const
+export const YARD_HORIZON = 237
+export const YARD_SKYLINE = [150, 111] as const
+const WINDOW_SKYLINE = [95, 94] as const
 const WINDOW_CLOUDS: readonly Box[] = [[18, 36, 72, 30], [100, 60, 56, 22], [167, 19, 65, 26]]
 const CLOUD = 'M2 28Q2 21 14 20Q17 8 32 11Q42-1 59 4Q70 4 76 15Q93 13 98 24Q105 36 82 37H20Q-1 37 2 28Z'
 
 const SKIES = {
-  morning: ['#bddcdb', '#fbedd0'],
+  morning: ['#bbcedd', '#ffe3c6'],
   day: ['#abd6df', '#e6ecda'],
   dusk: ['#a6a5c2', '#f1c3a4'],
   night: ['#354972', '#8792a9'],
 } as const
 
-export function OutdoorSky({ conditions, width, height, horizon, orb, clouds }: {
+export function skyOrbs(phase: DayPhase, [x, y, radius]: readonly [number, number, number], [sunline, moonline]: readonly [number, number]) {
+  const sunY = { morning: (y + sunline) * .5, day: y, dusk: sunline - radius * .23, night: sunline + radius * 1.1 }
+  const moonBelow = moonline + radius * 1.35
+  const moonY = { morning: moonBelow, day: moonBelow, dusk: moonline - radius * .25, night: y - radius * .24 }
+  return {
+    sun: { x: x + radius * (phase === 'morning' ? -.6 : phase === 'day' ? 0 : 1.35), y: sunY[phase] },
+    moon: { x: x - radius * 3.4, y: moonY[phase] },
+  }
+}
+
+export function OutdoorSky({ conditions, width, height, horizon, orb, clouds, skyline = WINDOW_SKYLINE }: {
   conditions: OutsideConditions; width: number; height: number; horizon: number
   orb: readonly [x: number, y: number, radius: number]; clouds: readonly Box[]
+  skyline?: readonly [number, number]
 }) {
   const id = useId().replace(/:/g, '')
   const { phase, season, weather } = conditions
@@ -36,7 +51,8 @@ export function OutdoorSky({ conditions, width, height, horizon, orb, clouds }: 
       : sunnySummer ? ['#a6d6df', '#fff0c5'] : SKIES[phase]
   const cloud = phase === 'night' ? (weather === 'storm' ? '#687b97' : '#8d9eb3')
     : weather === 'storm' ? '#66768e' : wet ? '#9daab4' : weather === 'cloudy' ? '#c8d1d3' : '#fcf5e2'
-  const [x, y, radius] = orb
+  const [, , radius] = orb
+  const { sun, moon } = skyOrbs(phase, orb, skyline)
   const opacity = weather === 'clear' ? (phase === 'night' ? '.62' : '.54') : '.94'
   return <>
     <defs>
@@ -56,13 +72,15 @@ export function OutdoorSky({ conditions, width, height, horizon, orb, clouds }: 
         {Array.from({ length: width > 300 ? 24 : 9 }, (_, i) => <circle key={i} cx={12 + (i * 61) % (width - 16)}
           cy={11 + (i * 31) % (horizon * .51)} r={(i % 3 === 0 ? 2.1 : 1.3) * (width > 300 ? 1 : .81)} />)}
       </g>
-      <g transform={`translate(${x} ${y}) scale(${radius / 37})`}>
-        <g className="weather-orb" transform={phase === 'night' ? 'translate(0 184)' : undefined} opacity={phase === 'night' ? '0' : wet || weather === 'cloudy' ? '.59' : '1'}>
+      <g className="weather-orb" data-sky-orb="sun" style={{ transform: `translate(${sun.x}px, ${sun.y}px)` }} opacity={wet || weather === 'cloudy' ? '.59' : '1'}>
+        <g transform={`scale(${radius / 37})`}>
           <circle r="51" fill="#fff1bc" opacity=".36" />
           {sunnySummer && <path d="M0-63v11m0 104v11M-63 0h11m104 0h11M-44-44l8 8m72 72 8 8m-88 0 8-8m72-72 8-8" stroke="#ffe7a1" strokeWidth="4" strokeLinecap="round" opacity=".72" />}
-          <circle r="37" fill={phase === 'dusk' ? '#fbc794' : sunnySummer ? '#ffd687' : '#ffe6a3'} />
+          <circle className="weather-sun-disc" r="37" fill={phase === 'dusk' || phase === 'night' ? '#f8ad78' : phase === 'morning' ? '#ffd3a0' : sunnySummer ? '#ffd687' : '#ffe6a3'} />
         </g>
-        <g className="weather-orb" transform={phase === 'night' ? undefined : 'translate(0 184)'} opacity={phase === 'night' ? (wet ? '.68' : '1') : '0'}>
+      </g>
+      <g className="weather-orb" data-sky-orb="moon" style={{ transform: `translate(${moon.x}px, ${moon.y}px)` }} opacity={wet ? '.68' : '1'}>
+        <g transform={`scale(${radius / 37})`}>
           <circle r="48" fill="#f5edae" opacity=".17" />
           <path d="M11-34Q-13-25-12 0q3 28 34 29Q-6 46-28 24q-20-21-4-44 15-23 43-14Z" fill="#fff0c1" />
         </g>
@@ -131,9 +149,12 @@ export function WeatherParticles({ conditions, width, height, depth = 'middle' }
   </svg>
 }
 
-export function WeatherWindow({ x, y, width, height, conditions }: { x: number; y: number; width: number; height: number; conditions: OutsideConditions }) {
+export function WeatherWindow({ x, y, width, height, conditions, showBird = true }: {
+  x: number; y: number; width: number; height: number; conditions: OutsideConditions; showBird?: boolean
+}) {
   const palette = SEASON_SCENERY[conditions.season]
   const snowy = conditions.season === 'winter' || conditions.weather === 'snow'
+  const nocturnal = conditions.phase === 'night'
   return <svg x={x} y={y} width={width} height={height} viewBox="0 0 240 150" preserveAspectRatio="none" overflow="hidden"
     className="weather-window" data-window-season={conditions.season} data-window-weather={conditions.weather} aria-hidden="true">
     <OutdoorSky conditions={conditions} width={240} height={150} horizon={125} orb={[171, 40, 18]} clouds={WINDOW_CLOUDS} />
@@ -145,6 +166,7 @@ export function WeatherWindow({ x, y, width, height, conditions }: { x: number; 
       <path d="M33 104q-9-11 5-15 3-15 16-12 12 0 15 11 16 5 7 16-15 8-43 0Z" fill={palette.leaves} />
       <path d="M38 92q2-12 16-14 10 0 15 10-13-4-20 3Z" fill={palette.light} />
     </g>
+    {showBird && <WindowBirdFlight key={nocturnal ? 'night' : 'day'} nocturnal={nocturnal} aspectCorrection={(width / 240) / (height / 150)} />}
     <WeatherParticles conditions={conditions} width={240} height={150} />
   </svg>
 }

@@ -1,13 +1,6 @@
 import type { OutsideConditions } from '../game/weather'
 import { WeatherWindow } from './OutsideArt'
-
-function Towel({ x, y, color }: { x: number; y: number; color: string }) {
-  return <g transform={`translate(${x} ${y})`}>
-    <rect x="0" y="-13" width="79" height="13" rx="6" fill={color} />
-    <path d="M70-4H9q-8 0-5-5" fill="none" stroke="#766f64" opacity=".34" strokeWidth="1.8" />
-    <path d="M56-12v7m4-7v7" stroke="#fff9e6" strokeWidth="2" opacity=".74" />
-  </g>
-}
+import { BathtubFaucet } from './Bathtub'
 
 function SoapPump({ x, y, color }: { x: number; y: number; color: string }) {
   return <g transform={`translate(${x} ${y})`}>
@@ -37,10 +30,12 @@ export function SoapBar() {
   </svg>
 }
 
-// A small crate of color spray cans on the towel stack; pressing it chooses a color of can to take out.
+// The matching press target for the crate of color spray cans.
+export const COLOR_CADDY = { x: 198, y: 268, width: 70, height: 42 }
+
 function SprayCaddy() {
   const cans: [number, number, string][] = [[-21, -10, '#eb9c95'], [-7, -6, '#b5a0d8'], [8, -7, '#8cbfc4'], [22, -10, '#e5b75c']]
-  return <g transform="translate(233 284)" pointerEvents="none">
+  return <g transform={`translate(${COLOR_CADDY.x + COLOR_CADDY.width / 2} ${COLOR_CADDY.y + COLOR_CADDY.height})`} pointerEvents="none">
     <ellipse rx="33" ry="3" fill="#6d5a45" opacity=".2" />
     {cans.map(([x, top, color]) => <g key={color} transform={`translate(${x} ${top})`}>
       <rect x="-6.5" y="-24" width="13" height="30" rx="3.5" fill={color} stroke="#7a6a5d" strokeWidth="1.2" />
@@ -65,9 +60,13 @@ function LinenCorner() {
     <rect x="58" y="140" width="242" height="12" rx="5" fill="#b68e68" /><path d="M63 142h232" stroke="#e9cba4" strokeWidth="3" />
     <path d="M74 233h210v9H74Zm0 77h210v9H74Z" fill="#bd946d" />
     <rect x="83" y="229" width="191" height="4" rx="2" fill="#f3dfb9" />
-    <path d="M92 271h82l-5 38H98Z" fill="url(#bath-weave)" /><rect x="89" y="267" width="88" height="7" rx="3" fill="#bd966d" />
-    <rect x="120" y="278" width="27" height="11" rx="3" fill="#fcf1d9" /><path d="M127 284h13" stroke="#ab956d" strokeWidth="2" />
-    <Towel x={191} y={310} color="#efd8ac" /><Towel x={194} y={297} color="#e3c18f" />
+    <ellipse cx="134" cy="310" rx="43" ry="3.5" fill="#a7815b" opacity=".25" />
+    <rect x="98" y="273" width="29" height="36" rx="8" fill="#c0d4c4" stroke="#8ea996" strokeWidth="1.5" />
+    <rect x="96" y="269" width="33" height="8" rx="3" fill="#ab916e" />
+    <path d="M102 290q12-5 21 0v12h-21Z" fill="#f5ead0" />
+    <rect x="139" y="280" width="33" height="29" rx="8" fill="#e9c6a6" stroke="#c5a484" strokeWidth="1.5" />
+    <rect x="137" y="276" width="37" height="8" rx="3" fill="#ab916e" />
+    <path d="M144 294q12-4 22 0v9h-22Z" fill="#f8eed7" />
     <SprayCaddy />
     {[78, 181].map(x => <g key={x}><rect x={x} y="329" width="99" height="58" rx="4" fill="#dfbf96" stroke="#b48f6c" strokeWidth="2" />
       <rect x={x + 7} y="336" width="85" height="44" rx="2" fill="#d6b38b" /><circle cx={x + (x === 78 ? 81 : 18)} cy="355" r="4" fill="#947650" /></g>)}
@@ -96,17 +95,6 @@ function LinenCorner() {
       <path d="M23 66q17-3 31 0t27-1" fill="none" stroke="#daebe0" strokeWidth="2" /><path d="M39 83h26" stroke="#d4b68a" strokeWidth="3" />
     </g>
     <path d="M334 223h142" stroke="#ae916c" strokeWidth="7" strokeLinecap="round" /><circle cx="335" cy="223" r="5" fill="#c9ab7f" /><circle cx="475" cy="223" r="5" fill="#c9ab7f" />
-    <path d="M351 221h61v97q-11 5-21 1-15 4-40 0Z" fill="#e6ac99" /><path d="M356 226v83m48-83v84" stroke="#ce9586" strokeWidth="2.5" />
-    <path d="M352 301h59m-59 7h59" stroke="#fff0d6" strokeWidth="3" />
-    <path d="M426 221h32v66q-12 5-32 0Z" fill="#b5caba" /><path d="M426 278h32" stroke="#f8efd9" strokeWidth="3" />
-    <g transform="translate(423 414)">
-      <ellipse cx="0" cy="0" rx="43" ry="5" fill="#708475" opacity=".14" />
-      <path d="M-32-37h9l-3 36h-8Zm54 0h9l2 36h-8Z" fill="#b28b66" /><rect x="-39" y="-42" width="78" height="9" rx="4" fill="#cfaa7f" />
-      <path d="M-20-64q1-27 21-27t22 27" fill="none" stroke="#aa8d69" strokeWidth="3" />
-      <path d="M-25-67h51l-5 24q-20 5-41 0Z" fill="#dfbd91" stroke="#b99571" strokeWidth="1.5" />
-      <path d="M-22-58q22 4 46 0m-44 10q20 4 41 0" fill="none" stroke="#b49772" strokeWidth="2" />
-      <ellipse cy="-67" rx="25" ry="4" fill="#bd9b77" /><path d="M-9-67q8-7 19-1l-1 13-7-2-7 1Z" fill="#f3e8ce" />
-    </g>
   </>
 }
 
@@ -126,26 +114,13 @@ function GardenBath({ outside }: { outside: OutsideConditions }) {
 
     <ellipse cx="663" cy="413" rx="155" ry="11" fill="#708475" opacity=".17" />
     <path d="M545 376h21l-10 32q-1 6-14 4l-3-4Zm208 0h21l11 32q0 7-13 4l-6-5Z" fill="#bc9b69" stroke="#a78b63" strokeWidth="2" />
-    <path d="M803 304v-61q0-22-17-22t-16 21v6" fill="none" stroke="#9e845c" strokeWidth="9" strokeLinecap="round" />
-    <path d="M802 291v-48q0-19-15-19" fill="none" stroke="#e1c18b" strokeWidth="3" strokeLinecap="round" />
-    <path d="M794 263h20m-10-5v11" stroke="#ae8d60" strokeWidth="5" strokeLinecap="round" /><ellipse cx="770" cy="248" rx="6" ry="3" fill="#c3a576" />
+    <BathtubFaucet />
+    <path data-bath-tub="" d="M489 286a171 23 0 1 1 342 0Q816 366 777 386q-28 14-109 14t-122-16Q501 363 489 286Z" fill="transparent" pointerEvents="none" />
     <path d="M494 286q2 74 52 98 32 15 122 15t115-17q32-23 45-96Z" fill="url(#bath-enamel)" stroke="#719a91" strokeWidth="3" />
     <path d="M513 309q14 55 54 68" fill="none" stroke="#cef0d9" strokeWidth="5" opacity=".65" strokeLinecap="round" />
     <path d="M571 381q35 9 77 9" fill="none" stroke="#cee5ce" strokeWidth="2" strokeLinecap="round" />
     <ellipse cx="660" cy="286" rx="171" ry="23" fill="#fdf5db" stroke="#a1b9a6" strokeWidth="2.5" />
     <ellipse cx="660" cy="285" rx="158" ry="16" fill="#9dcfc5" /><path d="M525 282q20-6 49-6m91 18q28 1 46-2m62-8 22-1" stroke="#d4eade" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-    <g transform="translate(547 285)">
-      <ellipse cx="1" cy="2" rx="23" ry="3" fill="none" stroke="#def3e5" strokeWidth="2" />
-      <g className="room-duck">
-        <path d="M-16-9q5 3 13 0 6-7 15-5 9 3 7 10-3 8-20 6-13-1-15-11Z" fill="#f5c55f" stroke="#d1a256" strokeWidth="1.5" />
-        <circle cx="11" cy="-16" r="9" fill="#f7cf71" /><path d="M17-16l10 2-9 4Z" fill="#d8935c" /><circle cx="14" cy="-18" r="1.5" fill="#665640" />
-        <path d="M-7-6q4 5 12 1" fill="none" stroke="#dfae55" strokeWidth="2" strokeLinecap="round" />
-      </g>
-      <g transform="translate(680 279)">
-        <ellipse cx="0" cy="2" rx="15" ry="2.5" fill="none" stroke="#d4eade" strokeWidth="1.5" />
-        <path d="M-9 0q-2-11 8-11 11-2 12 9-6 6-20 2Z" fill="#edb65f" /><path d="M0-10q4-8 12-6-2 7-12 6Z" fill="#86a57d" />
-      </g>
-    </g>
     <path d="M718 267l35 1 11 36-41 4Z" fill="#ae8965" /><path d="m718 265 35 1 10 34-40 4Z" fill="#d8b287" />
     <path d="m725 268 6 30m1-30 6 30m1-30 6 29m1-29 6 28" stroke="#b9926d" strokeWidth="2" />
     <ellipse cx="738" cy="281" rx="18" ry="5" fill="#faf2d8" stroke="#c3ad8b" strokeWidth="1.3" />
@@ -301,7 +276,6 @@ export function BathroomRoom({ outside }: { outside: OutsideConditions }) {
       <linearGradient id="bath-enamel" x2=".2" y2="1"><stop stopColor="#aed2bf" /><stop offset=".55" stopColor="#94beac" /><stop offset="1" stopColor="#81aa9c" /></linearGradient>
       <linearGradient id="bath-glass" x2="1" y2="1"><stop stopColor="#e6edde" /><stop offset=".58" stopColor="#bdd9d2" /><stop offset="1" stopColor="#d7e4d1" /></linearGradient>
       <pattern id="bath-tiles" width="80" height="48" patternUnits="userSpaceOnUse"><path d="M0 0h80M0 24h80M0 48h80M40 0v24M0 24v24m80-24v24" fill="none" stroke="#f6f7e5" strokeWidth="2" opacity=".5" /></pattern>
-      <pattern id="bath-weave" width="9" height="8" patternUnits="userSpaceOnUse"><rect width="9" height="8" fill="#c6a278" /><path d="M0 7h9M4 0v3m4 0v4" stroke="#ad8864" strokeWidth="1.4" /></pattern>
       <pattern id="bath-terrazzo" width="113" height="37" patternUnits="userSpaceOnUse"><path d="m13 14 3-2 3 2-4 1Zm61 12 4-1 1 2-4 1Z" fill="#c2b7a3" /><path d="m46 4 4 1-2 2-4-1Zm56 11 4-2 1 2-3 1Z" fill="#f8eed8" /></pattern>
       <clipPath id="bath-window"><path d="M589 206v-68a86 86 0 0 1 172 0v68Z" /></clipPath>
     </defs>

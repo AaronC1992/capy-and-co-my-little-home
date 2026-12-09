@@ -10,6 +10,8 @@ import { DISCOVERY_IDS, MOUSE_TRAIL, SECRET_RECIPE_IDS } from './discoveries'
 import type { DiscoveryId, Picnic, SecretRecipe } from './discoveries'
 import { BAKING_TOOLS } from './bakingTools'
 import type { BakingTool } from './bakingTools'
+import { isMagnetLayout } from './fridgeMagnets'
+import type { MagnetPlacement } from './fridgeMagnets'
 
 export const ROOMS = ['living-room', 'bathroom', 'bedroom', 'kitchen', 'backyard'] as const
 export type RoomId = typeof ROOMS[number]
@@ -52,6 +54,7 @@ export const PLUSHIE_LABELS: Record<PlushieId, string> = { bear: 'Teddy bear plu
 // Each unheld plushie rests in its own room. Held ones travel with their friend.
 export type Plushies = Partial<Record<PlushieId, CharacterId>>
 export const BACKYARD_MOCHI_START: Spot = { x: .535, y: 1 }
+export const BATHROOM_MOCHI_START: Spot = { x: .635, y: .95 }
 
 export interface HomeState {
   room: RoomId
@@ -62,7 +65,9 @@ export interface HomeState {
   plushies?: Plushies
   lampsOff?: LampId[]
   kitchen?: KitchenState
+  letterMagnets?: readonly MagnetPlacement[]
   fireplaceOn?: boolean
+  curtainsClosed?: boolean
   backyardFlowers?: BackyardBed[]
   backyard?: BackyardState
   weatherClock?: WeatherClock
@@ -110,6 +115,7 @@ export type HomeAction =
   | { type: 'room'; room: RoomId }
   | { type: 'music' }
   | { type: 'fireplace' }
+  | { type: 'curtains' }
   | { type: 'lamp'; lamp: LampId }
   | { type: 'hold'; plushie: PlushieId }
   | { type: 'release'; plushie: PlushieId }
@@ -148,8 +154,9 @@ function isPositionMap(value: unknown, isKey: (key: string) => boolean) {
 export function isHomeState(value: unknown): value is HomeState {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const home = value as Record<string, unknown>
-  if (Object.keys(home).some((key) => !['room', 'musicPlaying', 'snack', 'activity', 'positions', 'mochiPositions', 'sleepers', 'plushies', 'lampsOff', 'kitchen', 'fireplaceOn', 'backyardFlowers', 'backyard', 'weatherClock', 'discoveries', 'secretRecipes', 'bakingTools', 'picnic', 'mouseTrail'].includes(key))) return false
+  if (Object.keys(home).some((key) => !['room', 'musicPlaying', 'snack', 'activity', 'positions', 'mochiPositions', 'sleepers', 'plushies', 'lampsOff', 'kitchen', 'letterMagnets', 'fireplaceOn', 'curtainsClosed', 'backyardFlowers', 'backyard', 'weatherClock', 'discoveries', 'secretRecipes', 'bakingTools', 'picnic', 'mouseTrail'].includes(key))) return false
   if (home.fireplaceOn !== undefined && typeof home.fireplaceOn !== 'boolean') return false
+  if (home.curtainsClosed !== undefined && typeof home.curtainsClosed !== 'boolean') return false
   if (home.backyard !== undefined && !isBackyardState(home.backyard)) return false
   if (home.weatherClock !== undefined && !isWeatherClock(home.weatherClock)) return false
   if (home.discoveries !== undefined && !uniqueMembers(home.discoveries, DISCOVERY_IDS)) return false
@@ -167,6 +174,7 @@ export function isHomeState(value: unknown): value is HomeState {
     || !home.backyardFlowers.every(bed => BACKYARD_BEDS.some(valid => valid === bed))
     || new Set(home.backyardFlowers).size !== home.backyardFlowers.length)) return false
   if (home.kitchen !== undefined && !isKitchenState(home.kitchen)) return false
+  if (home.letterMagnets !== undefined && !isMagnetLayout(home.letterMagnets)) return false
   if (home.lampsOff !== undefined && (!Array.isArray(home.lampsOff)
     || !home.lampsOff.every(id => ROOMS.some(room => ROOM_LAMPS[room].some(lamp => lamp === id)))
     || new Set(home.lampsOff).size !== home.lampsOff.length)) return false
@@ -255,6 +263,7 @@ export function releasePlushies(home: HomeState, resident: CharacterId): HomeSta
 
 export function homeReducer(home: HomeState, action: HomeAction, resident: CharacterId | null): HomeState {
   if (action.type === 'fireplace') return home.room === 'living-room' ? { ...home, fireplaceOn: home.fireplaceOn === false } : home
+  if (action.type === 'curtains') return home.room === 'living-room' ? { ...home, curtainsClosed: !home.curtainsClosed } : home
   if (action.type === 'room') return home.room === action.room ? home : { ...home, room: action.room, musicPlaying: action.room === 'living-room' && home.musicPlaying, activity: null }
   if (action.type === 'backyard') {
     const carried = action.action.type === 'set-down-jar' || (action.action.type === 'take-flower' && action.action.source !== 'vase')

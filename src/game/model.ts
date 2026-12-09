@@ -3,6 +3,7 @@ import type { HairShape } from './hairLayout'
 import { spraySlotCount } from './dye'
 import { freshNails, isNails } from './nails'
 import type { Nails } from './nails'
+import { wholeHeadRinse } from './hairSprayer'
 
 export { HAIR_GROUP_COUNT, STRAND_COUNT, STRANDS_PER_GROUP }
 
@@ -195,6 +196,7 @@ export interface HairAirEdit {
   shape?: HairShape | null
   // Washes soap and dye out of the strand and straightens its curl, back to the natural color.
   rinse?: boolean
+  clearSoap?: boolean
 }
 
 export type Looks = Record<CharacterId, Look>
@@ -216,6 +218,7 @@ export type SalonAction =
   | { type: 'curl'; edits: HairCurlEdit[]; checkpoint: boolean }
   | { type: 'crimp'; edits: HairCrimpEdit[]; checkpoint: boolean }
   | { type: 'air'; edits: HairAirEdit[]; checkpoint: boolean }
+  | { type: 'bath-rinse'; character: CharacterId }
   | { type: 'spray'; edits: HairSprayEdit[]; checkpoint: boolean }
   | { type: 'wear'; slot: WearSlot | MakeupSlot | 'shoes'; item: string }
   | { type: 'polish'; nails: Nails; checkpoint: boolean }
@@ -464,10 +467,11 @@ export function applyHairAir(look: Look, edits: HairAirEdit[]): Look {
     const wetness = edit.wetness === undefined ? undefined : Math.max(0, Math.min(1, edit.wetness))
     const wetnessChanged = wetness !== undefined && wetness !== (strand.wetness ?? 0)
     const rinsed = edit.rinse === true && (strand.soapy === true || isTextured(strand) || isDyed(strand, natural))
+    const latherCleared = edit.clearSoap === true && strand.soapy === true
     const shape = edit.shape === undefined ? strand.shape : normalizeShape(edit.shape)
-    if (!wetnessChanged && !rinsed && shape === strand.shape) return strand
+    if (!wetnessChanged && !rinsed && !latherCleared && shape === strand.shape) return strand
     changed = true
-    const clean = rinsed ? rinse(strand, natural) : strand
+    const clean = rinsed ? rinse(strand, natural) : latherCleared ? { ...strand, soapy: false } : strand
     return withShape(wetnessChanged ? { ...clean, wetness } : clean, shape)
   })
   return changed ? { ...look, hair } : look
@@ -491,6 +495,13 @@ export function wholeHeadStyle(tool: Exclude<HandTool, 'wash'>, color: string): 
 export function salonReducer(state: SalonState, action: SalonAction): SalonState {
   if (action.type === 'select') return action.character === state.active ? state : { ...state, active: action.character, history: [] }
   if (action.type === 'leaveRoom') return state.history.length ? { ...state, history: [] } : state
+  if (action.type === 'bath-rinse') {
+    const bather = state.looks[action.character]
+    if (!bather.hair.some(strand => strand.soapy && !isBald(strand.length))) return state
+    const wet = applyHairAir(bather, wholeHeadRinse(bather, 'soap'))
+    return { ...state, looks: { ...state.looks, [action.character]: wet },
+      history: action.character === state.active ? remember(state) : state.history }
+  }
   if (state.active === null) return state
   const current = state.looks[state.active]
   if (action.type === 'undo') {

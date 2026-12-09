@@ -4,24 +4,24 @@ import type { Ingredient, PreparedServing, Recipe } from './kitchen'
 export const DISCOVERIES = {
   cushions: 'Cushion mouse', clock: 'Cuckoo clock', pictures: 'Living paintings', curtains: 'Curtain play',
   shadows: 'Fireplace shadows', rug: 'Musical rug', 'toy-basket': 'Toy basket surprise',
-  recipes: 'Secret recipe shapes', penguin: 'Freezer penguin', magnets: 'Fridge magnets',
+  recipes: 'Secret recipe shapes', magnets: 'Letter magnets',
   spoons: 'Spoon music', steam: 'Rainbow steam', jelly: 'Wobbly jelly', picnic: 'Backyard picnic',
   mirror: 'Foggy mirror', 'bath-duck': 'Wind-up bath duck', 'animal-bubbles': 'Animal bubbles',
-  boat: 'Paper boat', towel: 'Towel turban', laundry: 'Laundry peekaboo',
-  story: 'Pop-up storybook', dream: 'Dream bubbles', projector: 'Star projector',
+  boat: 'Paper boat', towel: 'Bath towels', laundry: 'Laundry peekaboo',
+  story: 'Pop-up storybook', dream: 'Dream bubbles',
   canopy: 'Canopy star', puppets: 'Sock puppets',
   frog: 'Lily-pad frog', fish: 'Pond fish', snail: 'Snail under a stone', acorn: 'Squirrel snack',
   feeder: 'Bird feeder', 'firefly-show': 'Firefly release show', shed: 'Secret shed visitors', flowers: 'Flower visitors',
   puddles: 'Puddle jumps', rainbow: 'Rainbow after the rain', snowman: 'Snow capybara',
   leaves: 'Autumn leaf pile', petals: 'Spring petals', sprinkler: 'Summer sprinkler', owl: 'Nighttime owl',
   mouse: 'Tiny mouse home', greetings: 'Friend greetings',
-  favorites: 'Personal favorites', stickers: 'Secret photo stickers', album: 'Discovery book', visitors: 'Window visitors',
+  favorites: 'Personal favorites', stickers: 'Secret photo stickers', album: 'Discovery book', visitors: 'Window bird',
 } as const
 export type DiscoveryId = keyof typeof DISCOVERIES
 export const DISCOVERY_IDS = Object.keys(DISCOVERIES) as DiscoveryId[]
 
 export const DISCOVERY_STICKERS = {
-  frog: 'secret-frog', penguin: 'secret-penguin', owl: 'secret-owl', mouse: 'secret-mouse',
+  frog: 'secret-frog', owl: 'secret-owl', mouse: 'secret-mouse',
   snail: 'secret-snail', fish: 'secret-fish', shed: 'secret-hedgehog',
 } as const
 

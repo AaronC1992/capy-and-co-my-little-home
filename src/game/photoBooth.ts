@@ -15,7 +15,8 @@ export const DEFAULT_STICKERS = [
   'crown', 'partyhat', 'sunglasses', 'bow', 'butterfly', 'moon', 'sun', 'note',
   'icecream', 'cupcake', 'yuzu', 'leaf', 'bubbles', 'burst',
 ] as const
-export const STICKER_KINDS = [...DEFAULT_STICKERS, ...Object.values(DISCOVERY_STICKERS)] as const
+// Keep the retired penguin valid in photos that already use it.
+export const STICKER_KINDS = [...DEFAULT_STICKERS, ...Object.values(DISCOVERY_STICKERS), 'secret-penguin'] as const
 // Looks laid over the whole picture, and sparkly things drifting across it.
 export const FILTERS = ['none', 'warm', 'cool', 'vintage', 'mono', 'sepia', 'vivid', 'dreamy', 'rose'] as const
 export const EFFECTS = ['none', 'vignette', 'sunbeams', 'bokeh', 'snowfall', 'petals', 'glitter'] as const

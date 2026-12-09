@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent, ReactNode } from 'react'
 import { CHARACTERS } from '../game/model'
 import type { CharacterId, Look, Looks, Spot } from '../game/model'
 import type { BallPose, BallReaction } from '../game/livingBall'
+import { BATH_RINSE_TIME, BATH_SOAP_DELAY, BATH_TOWEL_IDS } from '../game/bath'
+import type { BathRinsePhase, BathTemperature, BathTowelId, BathTowels } from '../game/bath'
+import { puppetHands } from '../game/sockPuppets'
+import type { SockPuppet, SockPuppets } from '../game/sockPuppets'
+import { isBald } from '../game/hairLayout'
 import { DEFAULT_POSITIONS, PLUSHIE_LABELS, roomPosition } from '../game/home'
 import type { BedSide, HomeState, PlushieId, ServedSnack } from '../game/home'
 import type { DanceId } from '../game/dances'
 import { Capybara } from './Capybara'
 import { TuckedIn } from './BedroomRoom'
-import type { BackyardPose, BubbleSide } from './Capybara'
+import type { BackyardPose, BathAppearance, BubbleSide } from './Capybara'
+import type { PuppetAppearance } from './SockPuppetArt'
 import type { BackyardAction, BackyardHolding, BackyardState } from '../game/backyard'
 import { pondLanding } from '../game/backyard'
 import { SwimmingWater } from './BackyardArt'
@@ -30,8 +36,8 @@ const SIDE_MARGIN = 0.04
 
 // Draws the selected friend's live picture, told whether the friend is being carried and which side of their head
 // has room for a speech bubble.
-export type ResidentPicture = (carried: boolean, bubbleSide: BubbleSide, sleeping: boolean, backyard?: BackyardPose, ballPose?: BallPose) => ReactNode
-export type ResidentSurface = BedSide | 'shower' | 'swing' | { pond: Spot } | { yardPlay: YardActivity } | null
+export type ResidentPicture = (carried: boolean, bubbleSide: BubbleSide, sleeping: boolean, backyard?: BackyardPose, ballPose?: BallPose, bath?: BathAppearance, puppets?: PuppetAppearance) => ReactNode
+export type ResidentSurface = BedSide | 'shower' | 'swing' | 'bath' | { pond: Spot } | { yardPlay: YardActivity } | null
 export type PondSwimmers = Partial<Record<CharacterId, Spot>>
 export type Serving = { phase: 'meal'; snack: ServedSnack; beat: number } | { phase: 'shiver'; beat: number }
 export type Servings = Partial<Record<CharacterId, Serving>>
@@ -63,16 +69,18 @@ interface ResidentProps {
   swingRider?: boolean
   swingMoving?: boolean
   pondPosition?: Spot
+  bath?: BathAppearance
+  puppets?: PuppetAppearance
+  onBathRinse?: (id: CharacterId) => void
   onLiftFromSwing?: () => void
   onBackyardAction?: (action: BackyardAction) => void
   play?: FriendPlays[CharacterId]
   ballPose?: BallPose
   dream?: DreamKind
-  onTowelOff?: (id: CharacterId) => void
 }
 
 function RoomResident({ look, name, selected, movable, position, onSelect, onMove, picture, serving, pillow, holding, hugBeat, dance, chosen, onLetGoPlush,
-  backyardHolding, swingRider, swingMoving, pondPosition, onLiftFromSwing, onBackyardAction, play, ballPose, dream, onTowelOff }: ResidentProps) {
+  backyardHolding, swingRider, swingMoving, pondPosition, bath, puppets, onBathRinse, onLiftFromSwing, onBackyardAction, play, ballPose, dream }: ResidentProps) {
   const frame = useRef<HTMLDivElement>(null)
   const hold = useRef<{ id: number; start: Spot; grab: Spot; client: Spot; moved: boolean; fromSeat: boolean; last: { x: number; time: number } } | null>(null)
   const suppressClick = useRef(false)
@@ -80,6 +88,7 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
   const [lean, setLean] = useState(0)
   const [landing, setLanding] = useState(false)
   const [side, setSide] = useState<BubbleSide | null>(null)
+  const [rinse, setRinse] = useState<BathRinsePhase>()
   const settling = useRef<ReturnType<typeof setTimeout> | null>(null)
   const landed = useRef<ReturnType<typeof setTimeout> | null>(null)
   const edgeScroll = useRef<(() => void) | null>(null)
@@ -95,6 +104,30 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
   const tucked = !carried && pillow !== undefined
   const seated = !carried && swingRider === true
   const swimming = !carried && pondPosition !== undefined
+  const bathPose = carried ? undefined : bath?.pose
+  const bathing = bathPose !== undefined
+  const soapyBath = Boolean(onBathRinse) && bathing && look.hair.some(strand => strand.soapy && !isBald(strand.length))
+  const bathRinse = bathing ? rinse : undefined
+  const rinseHair = useEffectEvent(() => onBathRinse?.(look.character))
+  useEffect(() => {
+    if (!soapyBath || rinse) return
+    const timer = setTimeout(() => setRinse('dive'), BATH_SOAP_DELAY)
+    return () => clearTimeout(timer)
+  }, [soapyBath, rinse])
+  useEffect(() => {
+    if (!bathing) {
+      setRinse(undefined)
+      return
+    }
+    if (!rinse) return
+    const timer = setTimeout(() => {
+      if (rinse === 'dive') {
+        rinseHair()
+        setRinse('rise')
+      } else setRinse(undefined)
+    }, BATH_RINSE_TIME[rinse])
+    return () => clearTimeout(timer)
+  }, [bathing, rinse])
   // A bubble on the side of the head nearer the window's edge would be cut off, so it goes on the side facing the
   // middle of what's on screen. Before the friend has been measured, guess from where they stand in the room.
   const bubbleSide: BubbleSide = side ?? (x > 0.5 ? 'left' : 'right')
@@ -108,7 +141,7 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
     if (Math.abs(offset) > SIDE_MARGIN) setSide(offset > 0 ? 'left' : 'right')
     else setSide(current => current ?? (offset > 0 ? 'left' : 'right'))
   }, [])
-  useLayoutEffect(measureSide, [x, y, measureSide])
+  useLayoutEffect(measureSide, [x, y, bathing, measureSide])
   useEffect(() => {
     const view = roomViewOf(frame.current)
     if (!view) return
@@ -126,7 +159,7 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
     follow.current = false
     if (roomViewOf(frame.current)?.querySelector('.bath-supplies [data-held="true"]')) return
     revealInRoom(frame.current)
-  }, [selected, x, y, tucked, seated, swimming, pondPosition])
+  }, [selected, x, y, tucked, seated, swimming, pondPosition, bathing])
 
   // Where the carried friend lands if let go with the finger at `client`.
   function destination(client: Spot, grab: Spot) {
@@ -148,6 +181,13 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
     const element = frame.current!
     const view = roomViewOf(element), bed = view?.querySelector('[data-nap-surface]')?.getBoundingClientRect()
     const inside = (box: DOMRect, at = point) => at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom
+    const tub = view?.querySelector<SVGPathElement>('[data-bath-tub]')
+    const tubMatrix = tub?.getScreenCTM()
+    if (view && tub && tubMatrix && inside(view.getBoundingClientRect()) &&
+      tub.isPointInFill(new DOMPoint(point.x, point.y).matrixTransform(tubMatrix.inverse()))) {
+      onMove(look.character, spot, 'bath')
+      return
+    }
     const pond = view?.querySelector<SVGPathElement>('[data-pond-water]')
     const pondMatrix = pond?.getScreenCTM()
     if (view && pond && pondMatrix && inside(view.getBoundingClientRect())) {
@@ -227,7 +267,7 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
     if (!movable || !event.isPrimary || event.button !== 0 || hold.current || !(event.target instanceof Element)) return
     if (event.target.closest('.resident-tag')) return
     const box = event.currentTarget.getBoundingClientRect()
-    hold.current = { id: event.pointerId, start: { x: event.clientX, y: event.clientY }, grab: { x: event.clientX - box.left, y: event.clientY - box.top }, client: { x: event.clientX, y: event.clientY }, moved: false, fromSeat: tucked || seated || swimming, last: { x: event.clientX, time: event.timeStamp } }
+    hold.current = { id: event.pointerId, start: { x: event.clientX, y: event.clientY }, grab: { x: event.clientX - box.left, y: event.clientY - box.top }, client: { x: event.clientX, y: event.clientY }, moved: false, fromSeat: tucked || seated || swimming || bathing, last: { x: event.clientX, time: event.timeStamp } }
     suppressClick.current = false
     // Hold on to the press so the drag keeps hearing it past the friend's outline. The live canvas usually captures
     // its own presses first; otherwise the friend's button (keeping a tap a click) or the frame does.
@@ -278,7 +318,10 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
   // name tag, so the drag keeps measuring the same box.
   const backyard = backyardHolding ? { holding: backyardHolding, swingSeat: seated, swimming } : undefined
   const playingBall = !carried && !tucked ? ballPose : undefined
-  const art = picture ? picture(carried, bubbleSide, tucked, backyard, playingBall) : <Capybara look={look} graphics="low" carried={carried} sleeping={tucked} backyard={backyard} ballPose={playingBall}
+  const bathArt = bath && { ...bath, pose: bathPose, rinse: bathRinse }
+  const puppetArt = puppets && !tucked && !seated && !swimming && !bathing && !playingBall
+    ? { ...puppets, targets: puppets.targets && !carried } : undefined
+  const art = picture ? picture(carried, bubbleSide, tucked, backyard, playingBall, bathArt, puppetArt) : <Capybara look={look} graphics="low" carried={carried} sleeping={tucked} backyard={backyard} ballPose={playingBall} bath={bathArt} puppets={puppetArt} data-resident-canvas=""
     bubbleSide={bubbleSide} eating={serving?.phase === 'meal' ? serving.snack : undefined} eatBeat={serving?.beat} shivering={serving?.phase === 'shiver'}
     holding={holding} hugBeat={hugBeat} dance={dance} aria-hidden="true" />
   const body = <>
@@ -287,18 +330,30 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
       {tucked ? <TuckedIn pillow={pillow}>{art}</TuckedIn> : art}
       {swimming && <SwimmingWater splash={landing} />}
     </span></span>
-    {landing && !tucked && !swimming && <span className="resident-dust" />}
-    <FriendDiscovery moment={!carried && !tucked ? play : undefined} dream={tucked ? dream ?? 'dream' : undefined}
-      onTowelOff={picture && onTowelOff ? () => onTowelOff(look.character) : undefined} />
+    {bathPose && <svg className="bath-seat-ripples" viewBox="0 0 152 15" aria-hidden="true">
+      <path d="M5 7q15 3 27 0m-13 5q32 3 59 0m-13-6q23 4 47 0m-3 6q17 2 35-1" fill="none" stroke="#e0f4ec" strokeWidth="2" strokeLinecap="round" />
+    </svg>}
+    {bathRinse && <svg key={bathRinse} className="bath-rinse-water" viewBox="0 0 132 48" aria-hidden="true">
+      <ellipse className="bath-rinse-wave" cx="66" cy="33" rx="56" ry="8" fill="none" stroke="#e8fff7" strokeWidth="2" />
+      {bathRinse === 'dive' ? <g className="bath-rinse-bubbles" fill="#dbfcf4" stroke="#84b6ad" strokeWidth="1.4">
+        <circle cx="56" cy="28" r="4.8" /><circle cx="72" cy="26" r="3.5" /><circle cx="82" cy="32" r="2.7" />
+      </g> : <g className="bath-rinse-splash" fill="#d6f9f2" stroke="#86b9b1" strokeWidth="1.3" strokeLinecap="round">
+        <path d="M27 26q-10-10-7-14 3-3 9 11Zm80-2q1-10 6-12 4-1 1 5l-5 7Z" />
+        <path d="M18 34q9-7 19-3m57 0q12-3 21 3" fill="none" stroke="#e8fff7" strokeWidth="2.6" />
+      </g>}
+    </svg>}
+    {landing && !tucked && !swimming && !bathPose && <span className="resident-dust" />}
+    <FriendDiscovery moment={!carried && !tucked ? play : undefined} dream={tucked ? dream ?? 'dream' : undefined} />
   </>
 
   // The frame is only as big as the friend's body and name tag; the picture's empty margins hang outside it, so a
   // friend can reach every edge of the room without leaving it. Split the space around the frame without
   // transforming it: all name tags can layer above all artwork.
   return <div className="resident-slot" data-tucked={tucked} data-on-swing={seated || undefined} data-swing-moving={seated && swingMoving || undefined}
-    data-swimming={swimming || undefined} style={{
+    data-swimming={swimming || undefined} data-bath-pose={bathPose} data-bath-rinse={bathRinse} style={{
       gridTemplate: `${y}fr auto ${1 - y}fr / ${x}fr auto ${1 - x}fr`,
       ...(pondPosition && { '--pond-x': `${pondPosition.x / 15.2}%`, '--pond-y': `${pondPosition.y / 5.2}%` }),
+      ...(bathRinse && { '--bath-rinse-time': `${BATH_RINSE_TIME[bathRinse]}ms` }),
     } as CSSProperties}>
     <div ref={frame} data-resident={look.character} data-selected={selected} data-movable={movable} data-moving={carried} data-landing={landing && !tucked} className="room-resident"
       style={tucked ? { left: `${pillow / 1520 * 100}%` } : undefined}
@@ -308,7 +363,10 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
         // Moving capture from the artwork to this frame ends a poke, not the resident drag.
         if (hold.current?.id === event.pointerId && !event.currentTarget.hasPointerCapture(event.pointerId)) cancel()
       }}
-      onClickCapture={event => { if (suppressClick.current && event.detail) event.stopPropagation() }}>
+      onClickCapture={event => {
+        if (event.target instanceof Element && event.target.closest('.bath-towel-tie, .worn-sock-puppet')) return
+        if (suppressClick.current && event.detail) event.stopPropagation()
+      }}>
       {picture ? <div className="resident-art">{body}</div>
         : <button className="resident-art" aria-label={`Choose ${name} in the room`} onClick={() => onSelect(look.character)}>{body}</button>}
       {/* The held plush's handle sits beside the artwork, not in it, so it can be its own button. */}
@@ -330,6 +388,7 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
         })}
       </div>}
       <button className="resident-tag" aria-description={movable ? tucked ? 'Sleeping. Drag out of bed or press an arrow key to get up.'
+        : bathPose ? 'In the bath. Drag out of the tub or press an arrow key to get out.'
         : swimming ? 'Swimming. Drag out of the pond or press an arrow key to get out.' : 'Tap to choose. Use the arrow keys to move.' : 'Tap to choose. Put down the tool or clip to move.'}
         onClick={() => onSelect(look.character)}
         onKeyDown={event => {
@@ -338,7 +397,7 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
           if (!offset || !movable || !frame.current) return
           event.preventDefault()
           follow.current = true
-          if (tucked || seated || swimming) {
+          if (tucked || seated || swimming || bathPose) {
             if (!event.repeat) onMove(look.character, position, null)
             return
           }
@@ -353,7 +412,7 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
 }
 
 export function RoomResidents({ active, residents, looks, positions, movable, onSelect, onMove, picture, servings, sleepers = [], holdings, hugs, dances, onLetGoPlush,
-  backyard, backyardDropTargets = true, swingRider, swingMoving, pondSwimmers, onLiftFromSwing, onBackyardAction, friendPlays, ballReaction, dreams, onTowelOff }: {
+  backyard, backyardDropTargets = true, swingRider, swingMoving, pondSwimmers, bather, bathTemperature, towels, sockPuppets, draggingPuppet, onTakeOffPuppet, onTakeOffTowel, onBathRinse, onLiftFromSwing, onBackyardAction, friendPlays, ballReaction, dreams }: {
   active: CharacterId | null
   residents: CharacterId[]
   looks: Looks
@@ -374,22 +433,37 @@ export function RoomResidents({ active, residents, looks, positions, movable, on
   swingRider?: CharacterId | null
   swingMoving?: boolean
   pondSwimmers?: PondSwimmers
+  bather?: CharacterId | null
+  bathTemperature?: BathTemperature | null
+  towels?: BathTowels
+  sockPuppets?: SockPuppets
+  draggingPuppet?: boolean
+  onTakeOffPuppet?: (id: SockPuppet) => void
+  onTakeOffTowel?: (id: BathTowelId) => void
+  onBathRinse?: ResidentProps['onBathRinse']
   onLiftFromSwing?: () => void
   onBackyardAction?: ResidentProps['onBackyardAction']
   friendPlays?: FriendPlays
   ballReaction?: BallReaction | null
   dreams?: Partial<Record<CharacterId, DreamKind>>
-  onTowelOff?: ResidentProps['onTowelOff']
 }) {
   const pillows = [620, 796, 708]
-  return <div className="room-residents">{CHARACTERS.filter(friend => residents.includes(friend.id)).map(friend =>
-    <RoomResident key={friend.id} name={friend.name} selected={friend.id === active} movable={movable}
+  return <div className="room-residents">{CHARACTERS.filter(friend => residents.includes(friend.id)).map(friend => {
+    const hairTowel = BATH_TOWEL_IDS.find(id => towels?.[id]?.recipient === friend.id && towels[id].area === 'hair')
+    const bodyTowel = BATH_TOWEL_IDS.find(id => towels?.[id]?.recipient === friend.id && towels[id].area === 'body')
+    const pose = bather === friend.id ? bathTemperature ?? 'still' : undefined
+    const hands = sockPuppets ? puppetHands(sockPuppets, friend.id) : {}
+    return <RoomResident key={friend.id} name={friend.name} selected={friend.id === active} movable={movable}
       position={positions?.[friend.id] ?? DEFAULT_POSITIONS[friend.id]} look={looks[friend.id]} onSelect={onSelect} onMove={onMove}
       picture={friend.id === active ? picture : undefined} serving={servings?.[friend.id]} pillow={pillows[sleepers.indexOf(friend.id)]}
       backyardHolding={backyard && (backyardDropTargets || backyard.jar?.friend === friend.id || backyard.bouquets[friend.id]?.left?.length || backyard.bouquets[friend.id]?.right?.length)
         ? { bouquets: backyard.bouquets[friend.id], jarSide: backyard.jar?.friend === friend.id ? backyard.jar.side : undefined, fireflies: backyard.fireflies } : undefined}
       swingRider={swingRider === friend.id} swingMoving={swingMoving} onLiftFromSwing={onLiftFromSwing} onBackyardAction={onBackyardAction}
       pondPosition={pondSwimmers?.[friend.id]} play={friendPlays?.[friend.id]} ballPose={ballReaction?.friend === friend.id ? ballReaction : undefined}
-      dream={dreams?.[friend.id]} onTowelOff={onTowelOff}
-      holding={holdings?.[friend.id]} hugBeat={hugs?.[friend.id]} dance={dances?.[friend.id]} chosen={active} onLetGoPlush={onLetGoPlush} />)}</div>
+      bath={pose || hairTowel || bodyTowel ? { pose, hairTowel, bodyTowel, onTakeOffTowel } : undefined}
+      puppets={hands.left || hands.right || draggingPuppet ? { hands, targets: Boolean(draggingPuppet), onTakeOff: onTakeOffPuppet } : undefined}
+      onBathRinse={onBathRinse}
+      dream={dreams?.[friend.id]}
+      holding={holdings?.[friend.id]} hugBeat={hugs?.[friend.id]} dance={dances?.[friend.id]} chosen={active} onLetGoPlush={onLetGoPlush} />
+  })}</div>
 }

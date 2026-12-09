@@ -33,9 +33,14 @@ import type { GraphicsQuality } from '../game/performance'
 import type { BackyardHolding } from '../game/backyard'
 import { BackyardPawArt, SwimmingPaws, SwingPaws } from './BackyardArt'
 import type { BallPose } from '../game/livingBall'
+import type { BathPose, BathRinsePhase, BathTowelId } from '../game/bath'
+import { WornTowelArt } from './BathTowelArt'
 import { BallPaws } from './LivingBallArt'
+import { PuppetPlay } from './SockPuppetArt'
+import type { PuppetAppearance } from './SockPuppetArt'
 
 export type BackyardPose = { holding?: BackyardHolding; swingSeat: boolean; swimming: boolean }
+export type BathAppearance = { pose?: BathPose; rinse?: BathRinsePhase; hairTowel?: BathTowelId; bodyTowel?: BathTowelId; onTakeOffTowel?: (id: BathTowelId) => void }
 
 interface CapybaraProps extends SVGProps<SVGSVGElement> {
   look: Look
@@ -65,6 +70,8 @@ interface CapybaraProps extends SVGProps<SVGSVGElement> {
   bubbleSide?: BubbleSide
   backyard?: BackyardPose
   ballPose?: BallPose
+  bath?: BathAppearance
+  puppets?: PuppetAppearance
 }
 
 export type BubbleSide = 'left' | 'right'
@@ -335,7 +342,7 @@ function ReactionArt({ reaction }: { reaction: Reaction }) {
   </g>
 }
 
-export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', portrait = false, graphics = 'high', hairOffsets, airflow, spray, lifted, beat = 0, eating, eatBeat = 0, shivering = false, carried = false, sleeping = false, holding, hugBeat, dance, bubbleSide = 'right', backyard, ballPose, className, children, ...props }: CapybaraProps) {
+export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', portrait = false, graphics = 'high', hairOffsets, airflow, spray, lifted, beat = 0, eating, eatBeat = 0, shivering = false, carried = false, sleeping = false, holding, hugBeat, dance, bubbleSide = 'right', backyard, ballPose, bath, puppets, className, children, ...props }: CapybaraProps) {
   const id = useId().replace(/:/g, '')
   const friend = CHARACTERS.find((c) => c.id === look.character)!
   const ear = <>
@@ -346,13 +353,18 @@ export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', po
   const carrying = sleeping ? undefined : holding
   const onSwing = backyard?.swingSeat === true
   const swimming = backyard?.swimming === true
+  const { pose: bathPose, rinse: bathRinse, hairTowel, bodyTowel, onTakeOffTowel } = bath ?? {}
+  const leftPuppet = puppets?.hands.left
+  const rightPuppet = puppets?.hands.right
+  const freePaw = leftPuppet ? 'Right fingers' : rightPuppet ? 'Left fingers' : undefined
   const hugging = carrying !== undefined && hugBeat !== undefined
-  const visualMood: Face = sleeping ? 'asleep' : mood !== 'calm' ? mood : carried ? 'wheee' : shivering ? 'chilly'
-    : eating || hugging || onSwing || swimming || ballPose ? 'happy' : 'calm'
+  const visualMood: Face = sleeping ? 'asleep' : bathRinse ? bathRinse === 'dive' ? 'squint' : 'happy' : mood !== 'calm' ? mood : carried ? 'wheee'
+    : bathPose === 'hot' ? 'surprised' : bathPose === 'cold' || shivering ? 'chilly'
+    : bathPose === 'warm' || eating || hugging || onSwing || swimming || ballPose || leftPuppet || rightPuppet ? 'happy' : 'calm'
   const glad = visualMood === 'happy' || visualMood === 'giggle' || visualMood === 'breeze' || visualMood === 'boop' || visualMood === 'ticklish' || visualMood === 'wheee'
-  const reaction = !sleeping && isReaction(mood) ? mood : null
+  const reaction = !sleeping && !bathRinse && isReaction(mood) ? mood : null
   const drinking = typeof eating === 'string' ? isDrink(eating) : eating?.kind === 'drink'
-  const dancing = dance !== undefined && !carried && !sleeping && !ballPose
+  const dancing = dance !== undefined && !carried && !sleeping && !ballPose && !bathPose
   // Body reactions take turns between two copies of their animation, so the same reaction can start over.
   const classes = [className, visualMood !== 'calm' && `mood-${visualMood}`, reaction && `beat-${beat % 2}`, eating && 'eating', eating && `eat-beat-${eatBeat % 2}`, carried && 'carried', dancing && `dance dance-${dance}`].filter(Boolean).join(' ') || undefined
   return <svg xmlns="http://www.w3.org/2000/svg" viewBox={portrait ? '80 55 340 355' : '0 0 500 520'} ref={svgRef} className={classes} {...props}>
@@ -361,14 +373,15 @@ export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', po
       <radialGradient id={`${id}-cheek`}><stop stopColor="#d88879" stopOpacity=".65" /><stop offset="1" stopColor="#d88879" stopOpacity="0" /></radialGradient>
     </defs>
     {/* Off the ground, the friend's shadow stays on the floor below them instead of travelling with their feet. */}
-    {!carried && !sleeping && !onSwing && !swimming && <ellipse cx="250" cy="483" rx="126" ry="15" fill="#6c6850" opacity=".1" pointerEvents="none" />}
+    {!carried && !sleeping && !onSwing && !swimming && !bathPose && <ellipse cx="250" cy="483" rx="126" ry="15" fill="#6c6850" opacity=".1" pointerEvents="none" />}
     <OutfitBack outfit={look.outfit} id={id} fur={friend.fur} light={friend.light} />
     <Paws fur={friend.fur} />
     <StyledPaws nails={look.nails} fur={friend.fur} light={friend.light} feet />
     {look.shoes && look.shoes !== 'none' && <WornShoes pair={look.shoes} />}
     <OutfitFront outfit={look.outfit} id={id} fur={friend.fur} light={friend.light} />
-    {!onSwing && !swimming && ballPose?.kind !== 'catch' && <StyledPaws nails={look.nails} fur={friend.fur} light={friend.light}
-      only={ballPose ? ballPose.side < 0 ? 'Right fingers' : 'Left fingers' : undefined} skip={carrying ? HELD_PAW : undefined} />}
+    {bodyTowel && <WornTowelArt id={bodyTowel} area="body" onTakeOff={onTakeOffTowel && (() => onTakeOffTowel(bodyTowel))} />}
+    {!onSwing && !swimming && ballPose?.kind !== 'catch' && !(leftPuppet && rightPuppet) && <StyledPaws nails={look.nails} fur={friend.fur} light={friend.light}
+      only={ballPose ? ballPose.side < 0 ? 'Right fingers' : 'Left fingers' : freePaw} skip={carrying ? HELD_PAW : undefined} />}
     <Jewelry look={look} lifted={lifted} />
     <g className="ear ear-left">{ear}</g>
     <g className="ear ear-right"><g transform="translate(500 0) scale(-1 1)">{ear}</g></g>
@@ -394,30 +407,41 @@ export const Capybara = memo(function Capybara({ look, svgRef, mood = 'calm', po
     </g>}
     <g fill="#ac805e" opacity=".7"><circle cx="191" cy="305" r="2" /><circle cx="199" cy="316" r="2" /><circle cx="309" cy="305" r="2" /><circle cx="301" cy="316" r="2" /></g>
     <FaceWear look={look} lifted={lifted} />
-    <ScalpCap look={look} id={id} />
-    {/* Mitred joins paint far faster than round ones and look the same on hair this smooth. */}
-    <g className="hair" fill="none" strokeLinecap="round" strokeLinejoin="miter">
-      {look.hair.map((strand, index) => isBald(strand.length) ? null : <HairStrand key={index} strand={strand} index={index} offsets={hairOffsets?.[index]} paintId={`${id}-dye-${index}`} graphics={graphics} />)}
-    </g>
-    <SoapFoam look={look} offsets={hairOffsets} graphics={graphics} />
-    <HairWear look={look} offsets={hairOffsets} lifted={lifted} />
+    {hairTowel ? <WornTowelArt id={hairTowel} area="hair" onTakeOff={onTakeOffTowel && (() => onTakeOffTowel(hairTowel))} /> : <>
+      <ScalpCap look={look} id={id} />
+      {/* Mitred joins paint far faster than round ones and look the same on hair this smooth. */}
+      <g className="hair" fill="none" strokeLinecap="round" strokeLinejoin="miter">
+        {look.hair.map((strand, index) => isBald(strand.length) ? null : <HairStrand key={index} strand={strand} index={index} offsets={hairOffsets?.[index]} paintId={`${id}-dye-${index}`} graphics={graphics} />)}
+      </g>
+      <SoapFoam look={look} offsets={hairOffsets} graphics={graphics} />
+      <HairWear look={look} offsets={hairOffsets} lifted={lifted} />
+    </>}
     {carrying && <HeldPlush plush={carrying} fur={friend.fur} light={friend.light} nails={look.nails} hugBeat={hugging ? hugBeat : undefined} />}
     {onSwing ? <SwingPaws fur={friend.fur} light={friend.light} />
       : swimming ? <SwimmingPaws fur={friend.fur} light={friend.light} />
       : backyard?.holding && <BackyardPawArt holding={backyard.holding} fur={friend.fur} light={friend.light} holdingPlush={carrying !== undefined} />}
     {ballPose && <BallPaws pose={ballPose} fur={friend.fur} light={friend.light} />}
+    {puppets && <PuppetPlay {...puppets} fur={friend.fur} light={friend.light} />}
     {hugging && !eating && <g key={`kiss-bubble-${hugBeat}`} className="kiss-bubble" pointerEvents="none" aria-hidden="true"><SpeechBubble words="Mwah!" side={bubbleSide} /></g>}
     {eating && <g key={eatBeat} className="eating-art" data-eating={typeof eating === 'string' ? eating : eating.kind} pointerEvents="none" aria-hidden="true">
       <KitchenServing snack={eating} />
       <SpeechBubble words={drinking ? 'Aah!' : 'Yum!'} side={bubbleSide} />
     </g>}
-    {visualMood === 'chilly' && <g className="smoothie-reaction" data-reaction="smoothie-shiver" pointerEvents="none" aria-hidden="true">
+    {visualMood === 'chilly' && shivering && <g className="smoothie-reaction" data-reaction="smoothie-shiver" pointerEvents="none" aria-hidden="true">
       <g className="smoothie-frost" fill="none" stroke="#83b5d0" strokeWidth="3" strokeLinecap="round">
         {FROST_FLAKES.map(([x, y, size]) => <path key={x} transform={`translate(${x} ${y}) scale(${size})`}
           d="M0-12v24m-10-18 20 12m-20 0 20-12M-4-9l4 4 4-4m-8 18 4-4 4 4" />)}
       </g>
       <g transform="translate(0 -68)"><SpeechBubble words="Brrr!" side={bubbleSide} /></g>
     </g>}
+    {!bathRinse && bathPose === 'cold' && <g className="bath-chill-art" fill="none" stroke="#6da8c9" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" aria-hidden="true">
+      <path d="m139 247-10 8 7 8-10 8m242-20 10 7-6 7 11 6m-247 15-11 7 7 7-9 7m235-19 10 7-6 7 10 6" />
+    </g>}
+    {!bathRinse && bathPose === 'hot' && <g className="bath-surprise-art" fill="none" stroke="#cc785d" strokeWidth="5" strokeLinecap="round" pointerEvents="none" aria-hidden="true">
+      <path d="m364 231 12-15m-5 30 18-6m-17 19 17 3" />
+    </g>}
+    {!bathRinse && bathPose === 'warm' && <path className="bath-heart" d="M379 227c-4-8-16-8-17 2-1 8 9 17 17 22 8-5 18-14 17-22-1-10-13-10-17-2Z"
+      fill="#efa498" stroke="#b97669" strokeWidth="2.5" pointerEvents="none" aria-hidden="true" />}
     {airflow && <AirStream jet={airflow} id={id} graphics={graphics} />}
     {spray && <SprayStream jet={spray} id={id} graphics={graphics} />}
     {mood === 'shake' && graphics !== 'low' && <g className="shake-drops" fill="#cdeef8" stroke="#5f9fbd" strokeWidth="2">

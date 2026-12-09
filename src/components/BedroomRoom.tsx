@@ -128,13 +128,20 @@ function StoryNook({ outside }: { outside: OutsideConditions }) {
     <path d="M1063 95q4 35-2 64m20-63q-1 31-15 60m226-61q-4 35 2 64m-20-63q1 31 15 60" fill="none" stroke="#c69eac" strokeWidth="2" />
     <path d="m1049 163 22 2m213 0 22-2" stroke="#ddbf91" strokeWidth="4" /><path d="M1040 91h275" stroke="#ae8e77" strokeWidth="5" strokeLinecap="round" />
     <path d="M1052 384h12l-3 27h-10Zm244 0h12v27h-10Z" fill="#a98774" /><rect x="1046" y="328" width="268" height="67" rx="7" fill="#cfad96" />
-    {[1055, 1141, 1227].map(x => <g key={x}><rect x={x} y="344" width="77" height="43" rx="3" fill="#e4c9ad" /><path d={`M${x + 29} 355h19`} stroke="#b39373" strokeWidth="3.5" strokeLinecap="round" /></g>)}
+    <rect x="1055" y="344" width="163" height="43" rx="4" fill="#9b7669" />
+    <path d="M1062 350v24m149-24v24" stroke="#b5927a" strokeWidth="4" strokeLinecap="round" />
+    <g className="puppet-drawer-tray">
+      <path d="M1065 328h143l10 18h-163Z" fill="#c8a58a" stroke="#ae8870" strokeWidth="1.6" />
+      <path d="M1071 333h132l6 11h-144Z" fill="#b2937a" />
+      <rect x="1055" y="344" width="163" height="43" rx="4" fill="#e4c9ad" stroke="#bc9a7f" strokeWidth="1.5" />
+      <path d="M1061 350h151" stroke="#f0dbc2" strokeWidth="2.3" strokeLinecap="round" />
+      <path d="M1124 359q13 5 25 0" fill="none" stroke="#af886b" strokeWidth="4" strokeLinecap="round" />
+    </g>
+    <rect x="1227" y="344" width="77" height="43" rx="3" fill="#e4c9ad" /><path d="M1256 355h19" stroke="#b39373" strokeWidth="3.5" strokeLinecap="round" />
     <rect x="1044" y="317" width="272" height="21" rx="10" fill="#9eb4ab" /><path d="M1052 332h255" stroke="#819f98" strokeWidth="2" />
     <rect x="1060" y="277" width="61" height="40" rx="10" transform="rotate(-6 1090 298)" fill="#e5c99f" />
     <path d="m1089 282 4 8 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1Z" fill="#f7e6bd" />
     <path d="M1261 315h33l3 44-5 3-5-3-5 3-5-3-5 3-8-3Z" fill="#bdacbe" /><path d="m1266 347 26-1m-25 6 26-1" stroke="#e4d7df" strokeWidth="2" />
-    <path d="M1142 310q14-6 32 0 14-9 31-8l9 12q-19-1-39 6-14-6-37-4Z" fill="#ad8c83" />
-    <path d="M1143 307q17-6 31 1 17-11 30-10l7 13q-19 0-36 7-14-8-36-5Z" fill="#fff1d7" /><path d="m1174 308 1 9m-29-8q11-3 20 1m16 0q8-5 17-5" fill="none" stroke="#d4bda1" strokeWidth="1.5" />
 
     <path d="M1351 387h127l-3 24h-10l-2-11h-99l-3 11h-9Z" fill="#ae8b77" /><rect x="1345" y="238" width="138" height="158" rx="5" fill="#c3a08a" />
     <rect x="1354" y="248" width="120" height="66" rx="2" fill="#a98c80" /><rect x="1354" y="324" width="120" height="63" rx="2" fill="#b39786" />

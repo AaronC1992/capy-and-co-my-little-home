@@ -6,11 +6,11 @@ import { droopChain, droopOffsets, soakedOffsets } from './hairDroop'
 import type { DroopChain } from './hairDroop'
 import type { HairAirEdit, Look } from './model'
 
-// A full rinse removes lather and dye and leaves the same hanging pose whether it came from the shower or the sprayer.
-export function wholeHeadRinse(look: Look): HairAirEdit[] {
+// Both rinses leave the hair hanging wet. The bath dunk washes lather off without resetting the style.
+export function wholeHeadRinse(look: Look, rinse: 'all' | 'soap' = 'all'): HairAirEdit[] {
   return look.hair.flatMap((strand, index) => isBald(strand.length) ? [] : [{
-    index, rinse: true, wetness: 1,
-    shape: addShape(strand.shape, soakedOffsets(strandPoints(strand.curl ? { ...strand, curl: 0 } : strand, index))) ?? null,
+    index, wetness: 1, ...(rinse === 'soap' ? { clearSoap: true } : { rinse: true }),
+    shape: addShape(strand.shape, soakedOffsets(strandPoints(rinse === 'all' && strand.curl ? { ...strand, curl: 0 } : strand, index))) ?? null,
   }])
 }
 

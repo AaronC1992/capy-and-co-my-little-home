@@ -53,6 +53,7 @@ interface Props {
   room: RoomId
   outside?: OutsideConditions
   fireplaceOn?: boolean
+  onWindowBird?: () => void
   dance?: DanceId
   holding?: PlushieId
   hugBeat?: number
@@ -133,7 +134,7 @@ interface Feeling {
   busy: boolean
 }
 
-export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, canUndo, graphics = 'high', fps = 60, active = true, room, outside, fireplaceOn, dance, holding, hugBeat, serving, shampooBeat = 0, rinsing, shelfFlutter, renderResidents }: Props) {
+export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, canUndo, graphics = 'high', fps = 60, active = true, room, outside, fireplaceOn, onWindowBird, dance, holding, hugBeat, serving, shampooBeat = 0, rinsing, shelfFlutter, renderResidents }: Props) {
   const decorating = room === 'bedroom'
   const stylingHair = room === 'bathroom'
   const panelRef = useRef<HTMLElement>(null)
@@ -707,8 +708,8 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
       <button className="round-button" aria-label="Undo last change" disabled={!canUndo} onClick={() => restore({ type: 'undo' })}><Icon name="undo" /></button>
       <button className="round-button" aria-label={decorating ? 'Reset clothes and accessories' : 'Reset hair, makeup and nails'} onClick={() => restore({ type: 'reset', room })}><Icon name="reset" /></button>
     </div>}
-    <RoomView room={room} outside={outside} fireplaceOn={fireplaceOn} stageRef={stageRef}>
-      {renderResidents((pickedUp, bubbleSide, sleeping, backyard, ballPose) => <Capybara
+    <RoomView room={room} outside={outside} fireplaceOn={fireplaceOn} onWindowBird={onWindowBird} stageRef={stageRef}>
+      {renderResidents((pickedUp, bubbleSide, sleeping, backyard, ballPose, bath, puppets) => <Capybara
         look={look}
         graphics={graphics}
         svgRef={svgRef}
@@ -723,6 +724,9 @@ export function Studio({ look, tool, color, clip, dispatch, onStyle, onPutDown, 
         sleeping={sleeping}
         backyard={backyard}
         ballPose={ballPose}
+        bath={bath}
+        puppets={puppets}
+        data-resident-canvas=""
         bubbleSide={bubbleSide}
         data-testid={stylingHair || decorating ? 'styling-canvas' : 'resident-canvas'}
         role="group"

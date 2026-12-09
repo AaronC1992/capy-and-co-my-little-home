@@ -2,41 +2,17 @@ import { useState } from 'react'
 import type { Picnic } from '../game/discoveries'
 import type { Ingredient } from '../game/kitchen'
 import { PlayIcon } from './DiscoveryArt'
-import { PlayMoment, PlayTarget, SingleSurprise, useMoment } from './DiscoveryPlay'
+import { PlayMoment, PlayTarget, useMoment } from './DiscoveryPlay'
 import type { Discover } from './DiscoveryPlay'
-import type { Compartment } from './ColdStorage'
 import type { PlayNotes } from './IndoorDiscoveries'
-import { ShelfItem } from './ShelfItems'
 
-export function KitchenDiscoveries({ cold, batter, picnic, discover, notes, make, pack }: {
-  cold: Compartment | null; batter: Ingredient | null; picnic: Picnic | undefined
+export function KitchenDiscoveries({ batter, picnic, discover, notes, make, pack }: {
+  batter: Ingredient | null; picnic: Picnic | undefined
   discover: Discover; notes: PlayNotes; make: (kind: 'make-jelly' | 'warm-drink', ingredient?: Ingredient) => void; pack: () => void
 }) {
-  const [ducks, setDucks] = useState(false)
   const [bowl, setBowl] = useState(0)
   const song = useMoment()
-  const magnets = useMoment()
-  function flock() {
-    setDucks(true)
-    magnets.play()
-    discover('magnets', 'quack')
-  }
   return <>
-    {cold === 'freezer' && <SingleSurprise id="penguin" box={[993, 125, 46, 39]} effectBox={[985, 128, 55, 59]}
-      motion="dash" travel={-130} discover={discover}><svg viewBox="-24 -24 48 48" aria-hidden="true">
-        <path d="M-10 11q-4-20 9-21 13 0 13 18" fill="#849caf" opacity=".8" /><circle cx="-3" cy="1" r="2" fill="#293c41" />
-        <circle cx="5" cy="1" r="2" fill="#293c41" />
-      </svg></SingleSurprise>}
-    {cold !== 'fridge' && <>
-      <PlayTarget box={[960, 307, 68, 56]} label="Put the duckling beside the mother duck" dropZone="duck-magnet"
-        onTap={flock}><PlayIcon kind="bath-duck" /></PlayTarget>
-      <ShelfItem id="duckling-magnet" label="Duckling fridge magnet" className="discovery-shelf fridge-magnet"
-        base={[ducks ? 1030 : 1060, ducks ? 360 : 382]} active={null} enabled onToggle={flock}
-        onDropTarget={target => { if (target?.closest('[data-discovery-zone="duck-magnet"]')) flock() }}>
-        <PlayIcon kind="magnets" />
-      </ShelfItem>
-      {magnets.beat !== null && <PlayMoment key={magnets.beat} area={[995, 315, 53, 47]} kind="magnets" motion="dash" travel={-155} />}
-    </>}
     {[1164, 1210, 1256].map((x, index) => <PlayTarget key={x} box={[x, 192, 43, 47]} label={'Tap spoon on dish ' + (index + 1)}
       onTap={() => {
         setBowl(index)

@@ -287,14 +287,14 @@ describe('living-room radio', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(url)))
     const audio = new SalonAudio()
     const loading = audio.startRoomLoop('weather-rain', { volume: 0, cutoff: 1150 })
-    audio.setRoomLoopMix('weather-rain', { volume: .55, cutoff: 1150 })
+    audio.setRoomLoopMix('weather-rain', { volume: .18, cutoff: 1150 })
     await loading
 
     const context = FakeAudioContext.last
     expect(context.started[0]).toMatch(/loop .*outside\/rain.*\.mp3/)
     expect(context.filters[0].type).toBe('lowpass')
     expect(context.filters[0].frequency.value).toBe(1150)
-    expect(context.gains[0].gain.levels.at(-1)).toBeCloseTo(.49 * .55)
+    expect(context.gains[0].gain.levels.at(-1)).toBeCloseTo(.49 * .18)
 
     context.currentTime = 3
     audio.setRoomLoopMix('weather-rain', { volume: 1, cutoff: 18000 })

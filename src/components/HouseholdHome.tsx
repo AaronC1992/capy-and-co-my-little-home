@@ -3,6 +3,7 @@ import { servingName } from '../game/kitchen'
 import type { HomeState, RoomId } from '../game/home'
 import { CHARACTERS } from '../game/model'
 import type { CharacterId } from '../game/model'
+import { useTouchTap } from './useTouchTap'
 
 export const ROOM_LABELS: Record<RoomId, string> = {
   'living-room': 'Living room',
@@ -18,18 +19,16 @@ export const ROOM_ICONS: Record<RoomId, string> = {
 
 export function RoomNavigation({ room, onRoom }: { room: RoomId; onRoom: (room: RoomId) => void }) {
   return <nav className="room-navigation" aria-label="Rooms in the house">
-    {ROOMS.map((item) => <button
-      type="button"
-      key={item}
-      className="room-button"
-      aria-current={room === item ? 'page' : undefined}
-      aria-pressed={room === item}
-      onClick={() => onRoom(item)}
-    >
-      <span className="room-button-icon" aria-hidden="true">{ROOM_ICONS[item]}</span>
-      <span>{ROOM_LABELS[item]}</span>
-    </button>)}
+    {ROOMS.map(item => <RoomButton key={item} room={item} current={room === item} onRoom={onRoom} />)}
   </nav>
+}
+
+function RoomButton({ room, current, onRoom }: { room: RoomId; current: boolean; onRoom: (room: RoomId) => void }) {
+  const tap = useTouchTap(() => onRoom(room))
+  return <button type="button" className="room-button" aria-current={current ? 'page' : undefined} aria-pressed={current} {...tap}>
+    <span className="room-button-icon" aria-hidden="true">{ROOM_ICONS[room]}</span>
+    <span>{ROOM_LABELS[room]}</span>
+  </button>
 }
 
 export function ActivityStatus({ home, resident, rinseMessage }: {

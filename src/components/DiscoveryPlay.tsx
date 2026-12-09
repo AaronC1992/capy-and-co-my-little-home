@@ -6,6 +6,9 @@ import type { Sound } from '../game/audio'
 import { PlayDrawing, PlayIcon } from './DiscoveryArt'
 import type { PlayArt } from './DiscoveryArt'
 import { useTouchTap } from './useTouchTap'
+import { WindowBirdFlight } from './WindowBird'
+import { CuckooClockArt } from './CuckooClockArt'
+import { STORY_PAGES, StorybookArt } from './StorybookArt'
 
 export type Discover = (id: DiscoveryId, sound?: Sound) => void
 export type PlayBox = readonly [x: number, y: number, width: number, height: number]
@@ -32,21 +35,25 @@ export function PlayTarget({ box, label, onTap, children, clue, pressed, dropZon
   const tap = useTouchTap(onTap)
   return <button type="button" className={'discovery-target ' + className} style={playArea(box)} aria-label={label}
     aria-pressed={pressed} data-discovery-zone={dropZone} {...tap}>
-    {children}{clue && <svg viewBox="0 0 24 24" className="discovery-clue" aria-hidden="true">
-      <path d="M10 2v6M2 10h6m10 0h4M10 13v5" fill="none" stroke="#a28363" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="10" cy="10" r="2.2" fill="#ffe9a6" />
+    {children}{clue && <svg viewBox="0 0 16 16" className="discovery-clue" aria-hidden="true" focusable="false">
+      <path d="M8 1.2Q8.9 7.1 14.8 8 8.9 8.9 8 14.8 7.1 8.9 1.2 8 7.1 7.1 8 1.2Z"
+        fill="#fff1c3" stroke="#b59767" strokeWidth=".8" strokeLinejoin="round" />
     </svg>}
   </button>
 }
 
-export type PlayMotion = 'hop' | 'peek' | 'float' | 'dash' | 'crawl' | 'twirl' | 'bounce' | 'flash' | 'loop' | 'fall'
+export type PlayMotion = 'hop' | 'peek' | 'float' | 'dash' | 'crawl' | 'scurry' | 'twirl' | 'bounce' | 'flash' | 'loop' | 'fall'
 
-export function PlayMoment({ area, kind, motion = 'peek', tone, travel, children }: {
-  area: PlayBox; kind?: PlayArt; motion?: PlayMotion; tone?: string; travel?: number; children?: ReactNode
+export function PlayMoment({ area, kind, motion = 'peek', tone, travel, drop, children }: {
+  area: PlayBox; kind?: PlayArt; motion?: PlayMotion; tone?: string; travel?: number; drop?: number; children?: ReactNode
 }) {
-  const style = { ...playArea(area), ...(travel !== undefined && { '--play-travel': travel + '%' }) } as CSSProperties
+  const style = {
+    ...playArea(area),
+    ...(travel !== undefined && { '--play-travel': travel + '%' }),
+    ...(drop !== undefined && { '--play-drop': drop + '%' }),
+  } as CSSProperties
   return <div className={'play-moment play-' + motion} style={style} aria-hidden="true">
-    {kind && <PlayIcon kind={kind} tone={tone} />}{children}
+    {kind && <PlayIcon kind={kind} tone={tone} className={motion === 'scurry' && (travel ?? 0) < 0 ? 'scurry-left' : undefined} />}{children}
   </div>
 }
 
@@ -66,38 +73,52 @@ export function SingleSurprise({ id, box, effectBox = box, kind, motion, label, 
 }
 
 const REPLAY_ART: Partial<Record<DiscoveryId, PlayArt>> = {
-  cushions: 'mouse-animal', 'toy-basket': 'train', story: 'butterfly', curtains: 'curtains',
+  cushions: 'mouse-animal', 'toy-basket': 'train', curtains: 'curtains',
   recipes: 'bunny', 'firefly-show': 'firefly-show', album: 'star',
 }
 const REPLAY_MOTION: Partial<Record<DiscoveryId, PlayMotion>> = {
-  cushions: 'dash', clock: 'peek', pictures: 'dash', shadows: 'float', rug: 'float', 'toy-basket': 'loop',
-  penguin: 'dash', magnets: 'dash', spoons: 'float', steam: 'float', picnic: 'peek',
+  cushions: 'dash', pictures: 'dash', shadows: 'float', rug: 'float', 'toy-basket': 'loop',
+  magnets: 'bounce', spoons: 'float', steam: 'float', picnic: 'peek',
   'bath-duck': 'bounce', 'animal-bubbles': 'flash', boat: 'dash', laundry: 'peek',
-  story: 'peek', dream: 'float', projector: 'twirl', canopy: 'fall', puppets: 'peek',
+  dream: 'float', canopy: 'fall', puppets: 'peek',
   frog: 'hop', fish: 'hop', snail: 'crawl', acorn: 'peek', feeder: 'hop',
   'firefly-show': 'float', shed: 'dash', flowers: 'float', puddles: 'flash', rainbow: 'peek',
-  leaves: 'hop', petals: 'fall', sprinkler: 'flash', owl: 'peek', mouse: 'dash', visitors: 'dash',
+  leaves: 'hop', petals: 'fall', sprinkler: 'flash', owl: 'peek', mouse: 'dash',
 }
+const RETIRED_DISCOVERIES = new Set<DiscoveryId>(['bath-duck', 'animal-bubbles', 'boat', 'laundry'])
 
-export function DiscoveryBook({ found, onPlay }: { found: readonly DiscoveryId[]; onPlay: () => void }) {
-  const [replay, setReplay] = useState<{ id: DiscoveryId; beat: number } | null>(null)
+export function DiscoveryBook({ found, onPlay }: { found: readonly DiscoveryId[]; onPlay: (sound: Sound) => void }) {
+  const [replay, setReplay] = useState<{ id: DiscoveryId; beat: number; storyPage: number } | null>(null)
   return <div className="discovery-book">
     <div className="discovery-replay" role="img" aria-label={replay ? DISCOVERIES[replay.id] : 'Pictures of your discoveries'}>
       <svg viewBox="0 0 200 86" aria-hidden="true">
         <path d="M0 65q42-22 100-6 61-19 100 4v23H0Z" fill="#dce2bb" />
-        <g key={replay?.beat} className={'album-picture play-' + (replay ? REPLAY_MOTION[replay.id] ?? 'bounce' : 'still')}>
-          <g transform="translate(100 44) scale(1.15)" stroke="#846957" strokeWidth="1.7" strokeLinejoin="round">
-            <PlayDrawing kind={replay ? REPLAY_ART[replay.id] ?? replay.id : 'album'} />
+        {replay?.id === 'visitors'
+          ? <svg key={replay.beat} width="200" height="86" viewBox="0 0 240 150" preserveAspectRatio="none" overflow="hidden">
+            <WindowBirdFlight aspectCorrection={(200 / 240) / (86 / 150)} />
+          </svg>
+          : replay?.id === 'clock'
+          ? <g key={replay.beat} transform="translate(75 3) scale(.5)"><CuckooClockArt chime={replay.beat} /></g>
+          : replay?.id === 'story'
+          ? <g key={replay.beat} transform="translate(40 3) scale(.7)">
+            <StorybookArt page={STORY_PAGES[replay.storyPage]} animated />
           </g>
-        </g>
+          : <g key={replay?.beat} className={'album-picture play-' + (replay ? REPLAY_MOTION[replay.id] ?? 'bounce' : 'still')}>
+            <g transform="translate(100 44) scale(1.15)" stroke="#846957" strokeWidth="1.7" strokeLinejoin="round">
+              <PlayDrawing kind={replay ? REPLAY_ART[replay.id] ?? replay.id : 'album'} />
+            </g>
+          </g>}
         {replay?.id === 'firefly-show' && <path className="album-picture play-flash" d="M100 60q-61-36-24-39 14 0 24 14 23-28 36-12 13 15-36 37Z" fill="none" stroke="#eed58b" strokeWidth="4" strokeDasharray="1 5" strokeLinecap="round" />}
       </svg>
     </div>
     <div className="discovery-tiles">
-      {DISCOVERY_IDS.map(id => <button key={id} type="button" className="discovery-tile" disabled={!found.includes(id)}
+      {DISCOVERY_IDS.filter(id => !RETIRED_DISCOVERIES.has(id) || found.includes(id)).map(id => <button key={id} type="button" className="discovery-tile" disabled={!found.includes(id)}
         aria-label={found.includes(id) ? 'Replay ' + DISCOVERIES[id] : 'Undiscovered picture'} onClick={() => {
-          setReplay(previous => ({ id, beat: (previous?.beat ?? 0) + 1 }))
-          onPlay()
+          setReplay(previous => ({
+            id, beat: (previous?.beat ?? 0) + 1,
+            storyPage: id === 'story' && previous?.id === 'story' ? (previous.storyPage + 1) % STORY_PAGES.length : 0,
+          }))
+          if (id !== 'puppets') onPlay(id === 'clock' ? 'cuckoo' : 'chime')
         }}><PlayIcon kind={found.includes(id) ? REPLAY_ART[id] ?? id : 'star'} /></button>)}
     </div>
   </div>

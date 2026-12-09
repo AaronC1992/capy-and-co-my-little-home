@@ -11,7 +11,7 @@ import { fairOutside, firefliesOutside } from '../game/weather'
 import type { OutsideConditions, WeatherControl } from '../game/weather'
 import { BackyardSquirrel, FireflyJar, FlowerBundle, FLOWER_COLORS, FlowerHead } from './BackyardArt'
 import { BackyardDuck } from './BackyardRoom'
-import { YARD_CLOUDS, YARD_ORB } from './OutsideArt'
+import { skyOrbs, YARD_CLOUDS, YARD_ORB, YARD_SKYLINE } from './OutsideArt'
 import { PlayDrawing } from './DiscoveryArt'
 import { PlayMoment, useMoment } from './DiscoveryPlay'
 import type { Discover } from './DiscoveryPlay'
@@ -339,7 +339,7 @@ export function BackyardItems({ yard, outside, active, rider, swinging, acorn, o
   const swingTap = useTouchTap(onSwing)
   const skyTap = useTouchTap(() => onOutside('day-night'))
   const night = outside.phase === 'night'
-  const [sunX, sunY] = YARD_ORB
+  const { sun, moon } = skyOrbs(outside.phase, YARD_ORB, YARD_SKYLINE)
   const vaseTap = useTouchTap(() => {
     if (canPicked) water('vase')
     else if (selectedFlower !== null) placeFlower(selectedFlower, 'vase')
@@ -431,8 +431,10 @@ export function BackyardItems({ yard, outside, active, rider, swinging, acorn, o
       {squirrel && <SquirrelDash {...squirrel} onFinish={finishSquirrel} />}
       {acorn.kind === 'foraging' && <SquirrelForage forage={acorn} onFinish={() => onAcorn({ kind: 'eaten' })} />}
       {(['pond', 'swing', 'shed'] as const).map(tree => <SquirrelTreeButton key={tree} tree={tree} onTap={tapTree} />)}
-      <button type="button" className="backyard-control yard-sky-switch" style={area(sunX - 49, sunY - 49, 98, 98)}
-        aria-label={night ? 'Moon, bring back daytime' : 'Sun, make it nighttime'} {...skyTap} />
+      <button type="button" className="backyard-control yard-sky-switch" style={area(sun.x - 49, sun.y - 49, 98, 98)}
+        aria-label="Sun, make it nighttime" disabled={night} aria-hidden={night || undefined} {...skyTap} />
+      <button type="button" className="backyard-control yard-sky-switch" style={area(moon.x - 49, moon.y - 49, 98, 98)}
+        aria-label="Moon, bring back daytime" disabled={!night} aria-hidden={!night || undefined} {...skyTap} />
       {YARD_CLOUDS.map((box, index) => <WeatherCloud key={box[0]} box={box} primary={index === 1} onTap={() => onOutside('weather')} />)}
       <button type="button" className="backyard-control backyard-ducks" style={area(63, 318, 286, 98)}
         aria-label="Play with the ducks" {...duckTap}><DuckFamily east={ducksEast} /></button>

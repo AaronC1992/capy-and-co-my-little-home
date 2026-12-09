@@ -15,18 +15,20 @@ export const SPRING_MORNING: OutsideConditions = { season: 'spring', weather: 'c
 export interface WeatherClock {
   since: number
   offset: number
+  dayOffset?: number
   override?: Weather
   paused?: boolean
 }
 
-export type WeatherControl = 'day-night' | 'weather'
+export type WeatherControl = 'day-night' | 'morning' | 'weather'
 
-const DAY = 120_000
-const SLOT = DAY / 2
-const DUSK = 73_000
-const NIGHT = 86_000
-const DAYLIGHT = 16_000
-const SEASON = DAY * 3
+const LEGACY_DAY = 120_000
+const DAY = 15 * 60_000
+const SLOT = 10 * 60_000
+const DAYLIGHT = 120_000
+const DUSK = 547_500
+const NIGHT = 645_000
+const SEASON = SLOT * 6
 const YEAR = SEASON * SEASONS.length
 const FORECAST = {
   spring: ['clear', 'rain', 'cloudy', 'rain', 'storm', 'clear'],
@@ -37,37 +39,68 @@ const FORECAST = {
 const WEATHER_OPTIONS = ['clear', 'cloudy', 'rain', 'storm', 'snow'] as const
 
 export function newWeatherClock(now: number, wasNight = false): WeatherClock {
-  return { since: now, offset: wasNight ? NIGHT : 0, ...(wasNight ? { override: 'clear' } : {}) }
+  return { since: now, offset: 0, dayOffset: wasNight ? NIGHT : 0 }
 }
 
 export function isWeatherClock(value: unknown): value is WeatherClock {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const { since, offset, override, paused } = value as Partial<WeatherClock>
+  const { since, offset, dayOffset, override, paused } = value as Partial<WeatherClock>
   return typeof since === 'number' && Number.isSafeInteger(since) && since >= 0
     && typeof offset === 'number' && Number.isSafeInteger(offset) && offset >= 0 && offset < YEAR
+    && (dayOffset === undefined || (Number.isSafeInteger(dayOffset) && dayOffset >= 0 && dayOffset < DAY))
     && (override === undefined || WEATHER_OPTIONS.some(weather => weather === override))
     && (paused === undefined || typeof paused === 'boolean')
 }
 
-function elapsedAt(clock: WeatherClock, now: number) {
-  return clock.offset + (clock.paused ? 0 : Math.max(0, now - clock.since))
+function passedSinceAnchor(clock: WeatherClock, now: number) {
+  return clock.paused ? 0 : Math.max(0, now - clock.since)
+}
+
+function scaleLegacyTime(elapsed: number) {
+  return Math.floor(elapsed % LEGACY_DAY * DAY / LEGACY_DAY)
+}
+
+function timeOfDay(clock: WeatherClock, now: number) {
+  return ((clock.dayOffset ?? scaleLegacyTime(clock.offset)) + passedSinceAnchor(clock, now)) % DAY
 }
 
 function activeOverride(clock: WeatherClock, elapsed: number) {
   return Math.floor(elapsed / SLOT) === Math.floor(clock.offset / SLOT) ? clock.override : undefined
 }
 
+function rebaseClock(clock: WeatherClock, now: number): WeatherClock {
+  const elapsed = clock.offset + passedSinceAnchor(clock, now)
+  const override = activeOverride(clock, elapsed)
+  return {
+    since: Math.max(now, clock.since),
+    offset: elapsed % YEAR,
+    dayOffset: timeOfDay(clock, now),
+    ...(override && { override }),
+    ...(clock.paused && { paused: true }),
+  }
+}
+
+export function migrateWeatherClock(clock: WeatherClock, now: number, shortForecast: boolean): WeatherClock {
+  const elapsed = clock.offset + passedSinceAnchor(clock, now)
+  const current = { ...rebaseClock(clock, now), dayOffset: scaleLegacyTime(elapsed) }
+  if (!shortForecast) return current
+  const oldSlotLength = LEGACY_DAY / 2
+  const oldSlot = Math.floor(elapsed / oldSlotLength)
+  current.offset = (oldSlot % (YEAR / SLOT)) * SLOT + elapsed % LEGACY_DAY
+  delete current.override
+  if (oldSlot === Math.floor(clock.offset / oldSlotLength) && clock.override) current.override = clock.override
+  return current
+}
+
 export function pauseWeather(clock: WeatherClock, paused: boolean, now: number): WeatherClock {
   if (Boolean(clock.paused) === paused) return clock
-  const elapsed = elapsedAt(clock, now)
-  const override = activeOverride(clock, elapsed)
-  return { since: now, offset: elapsed % YEAR, ...(override && { override }), ...(paused && { paused }) }
+  return { ...rebaseClock(clock, now), paused }
 }
 
 export function outsideAt(clock: WeatherClock, now: number): OutsideConditions & { nextChangeAt: number | null } {
-  const elapsed = elapsedAt(clock, now)
+  const elapsed = clock.offset + passedSinceAnchor(clock, now)
   const withinYear = elapsed % YEAR
-  const withinDay = withinYear % DAY
+  const withinDay = timeOfDay(clock, now)
   const season = SEASONS[Math.floor(withinYear / SEASON)]
   const phase = withinDay < DAYLIGHT ? 'morning' : withinDay < DUSK ? 'day' : withinDay < NIGHT ? 'dusk' : 'night'
   const nextPhase = phase === 'morning' ? DAYLIGHT : phase === 'day' ? DUSK : phase === 'dusk' ? NIGHT : DAY
@@ -77,21 +110,20 @@ export function outsideAt(clock: WeatherClock, now: number): OutsideConditions &
 }
 
 export function changeOutside(clock: WeatherClock, control: WeatherControl, now: number): WeatherClock {
-  const offset = elapsedAt(clock, now) % YEAR
   const conditions = outsideAt(clock, now)
-  const base = { since: now, ...(clock.paused && { paused: true }) }
+  const base = rebaseClock(clock, now)
+  if (control === 'morning') {
+    return conditions.phase === 'night' || conditions.phase === 'dusk' ? { ...base, dayOffset: 0 } : clock
+  }
   if (control === 'day-night') {
-    const startOfDay = offset - offset % DAY
-    if (conditions.phase !== 'night') return { ...base, offset: startOfDay + NIGHT, override: conditions.weather }
-    const nextDay = (startOfDay + DAY) % YEAR
-    return { ...base, offset: nextDay, ...(clock.paused || nextDay % SEASON ? { override: conditions.weather } : {}) }
+    return { ...base, dayOffset: conditions.phase === 'night' ? 0 : NIGHT }
   }
   const weather = WEATHER_OPTIONS[(WEATHER_OPTIONS.indexOf(conditions.weather) + 1) % WEATHER_OPTIONS.length]
-  if (weather !== 'clear') return { ...base, offset, override: weather }
+  if (weather !== 'clear') return { ...base, override: weather }
 
   // When the cloud cycle wraps past snow, start the next season at the same time of day.
-  const nextSeason = (offset - offset % SEASON + SEASON) % YEAR
-  return { ...base, offset: nextSeason + offset % DAY, override: weather }
+  const nextSeason = (base.offset - base.offset % SEASON + SEASON) % YEAR
+  return { ...base, offset: nextSeason, override: weather }
 }
 
 export function fairOutside(conditions: OutsideConditions) {

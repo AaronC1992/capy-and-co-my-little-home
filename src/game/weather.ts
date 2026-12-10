@@ -1,6 +1,7 @@
 export const SEASONS = ['spring', 'summer', 'fall', 'winter'] as const
 export type Season = typeof SEASONS[number]
-export type Weather = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow'
+const WEATHER_OPTIONS = ['clear', 'cloudy', 'rain', 'storm'] as const
+export type Weather = typeof WEATHER_OPTIONS[number]
 export type DayPhase = 'morning' | 'day' | 'dusk' | 'night'
 
 export interface OutsideConditions {
@@ -34,9 +35,13 @@ const FORECAST = {
   spring: ['clear', 'rain', 'cloudy', 'rain', 'storm', 'clear'],
   summer: ['clear', 'cloudy', 'clear', 'storm', 'clear', 'rain'],
   fall: ['cloudy', 'rain', 'clear', 'storm', 'rain', 'cloudy'],
-  winter: ['snow', 'snow', 'clear', 'cloudy', 'snow', 'clear'],
+  winter: ['rain', 'rain', 'clear', 'cloudy', 'rain', 'clear'],
 } as const satisfies Record<Season, readonly Weather[]>
-const WEATHER_OPTIONS = ['clear', 'cloudy', 'rain', 'storm', 'snow'] as const
+
+export function outsidePrecipitation({ season, weather }: OutsideConditions): 'rain' | 'snow' | null {
+  if (weather === 'clear' || weather === 'cloudy') return null
+  return season === 'winter' ? 'snow' : 'rain'
+}
 
 export function newWeatherClock(now: number, wasNight = false): WeatherClock {
   return { since: now, offset: 0, dayOffset: wasNight ? NIGHT : 0 }

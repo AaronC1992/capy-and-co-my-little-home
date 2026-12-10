@@ -67,16 +67,30 @@ describe('local persistence', () => {
     const now = 1_790_000_000_000
     vi.spyOn(Date, 'now').mockReturnValue(now)
     const data = freshSave()
-    data.home.weatherClock = { since: now - 10_000, offset: 1_035_000, override: 'snow' }
+    data.home.weatherClock = { since: now - 10_000, offset: 1_035_000, override: 'rain' }
     storage.setItem(STORAGE_KEY, JSON.stringify({ ...data, version: 17 }))
     const loaded = loadGame(storage)
     expect(loaded.error).toBeNull()
     expect(loaded.data.version).toBe(SAVE_VERSION)
     const clock = loaded.data.home.weatherClock!
-    expect(outsideAt(clock, now)).toMatchObject({ season: 'fall', phase: 'dusk', weather: 'snow' })
-    expect(outsideAt(clock, now + 120_000)).toMatchObject({ season: 'fall', phase: 'night', weather: 'snow' })
+    expect(outsideAt(clock, now)).toMatchObject({ season: 'fall', phase: 'dusk', weather: 'rain' })
+    expect(outsideAt(clock, now + 120_000)).toMatchObject({ season: 'fall', phase: 'night', weather: 'rain' })
     expect(saveGame(storage, loaded.data)).toBeNull()
     expect(loadGame(storage)).toEqual(loaded)
+  })
+
+  it('drops an old manual snow override while keeping the saved season and room', () => {
+    const storage = memoryStorage()
+    const now = 1_790_000_000_000
+    const data = freshSave()
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...data, home: { ...data.home, room: 'backyard',
+      weatherClock: { since: now, offset: 3_600_000, dayOffset: 710_000, paused: true, override: 'snow' },
+    } }))
+    const loaded = loadGame(storage)
+    expect(loaded.error).toBeNull()
+    expect(loaded.data.home.room).toBe('backyard')
+    expect(loaded.data.home.weatherClock?.override).toBeUndefined()
+    expect(outsideAt(loaded.data.home.weatherClock!, now)).toMatchObject({ season: 'summer', phase: 'night', weather: 'clear' })
   })
 
   it('keeps the phase and forecast of a paused save from before the fifteen-minute day', () => {

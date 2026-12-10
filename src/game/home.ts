@@ -2,8 +2,10 @@ import { CHARACTERS } from './model'
 import type { CharacterId, Spot } from './model'
 import { EMPTY_KITCHEN, isKitchenState, isPreparedServing, migrateKitchen, prepareKitchen, takeServingPiece } from './kitchen'
 import type { KitchenState, PrepAction, PreparedServing } from './kitchen'
-import { BACKYARD_BEDS, backyardState, isBackyardState, updateBackyard } from './backyard'
-import type { BackyardAction, BackyardBed, BackyardState } from './backyard'
+import { backyardState, isBackyardState, updateBackyard, yardVases } from './backyard'
+import type { BackyardAction, BackyardState } from './backyard'
+import { LEGACY_FLOWERS } from './garden'
+import type { LegacyFlower } from './garden'
 import { isWeatherClock } from './weather'
 import type { WeatherClock } from './weather'
 import { DISCOVERY_IDS, MOUSE_TRAIL, SECRET_RECIPE_IDS } from './discoveries'
@@ -70,7 +72,7 @@ export interface HomeState {
   letterMagnets?: readonly MagnetPlacement[]
   fireplaceOn?: boolean
   curtainsClosed?: boolean
-  backyardFlowers?: BackyardBed[]
+  backyardFlowers?: LegacyFlower[]
   backyard?: BackyardState
   weatherClock?: WeatherClock
   discoveries?: readonly DiscoveryId[]
@@ -125,7 +127,7 @@ export type HomeAction =
   | { type: 'feed'; snack: Snack }
   | { type: 'prepare'; action: PrepAction }
   | { type: 'serve'; id: number; piece?: number }
-  | { type: 'backyard'; action: BackyardAction; firefliesOut?: boolean }
+  | { type: 'backyard'; action: BackyardAction; firefliesOut?: boolean; playTime?: number }
 
 const MAX_NEED = 5
 
@@ -167,7 +169,7 @@ export function isHomeState(value: unknown): value is HomeState {
   if (home.mouseTrail !== undefined && (typeof home.mouseTrail !== 'number' || !Number.isInteger(home.mouseTrail) || home.mouseTrail < 0 || home.mouseTrail > MOUSE_TRAIL.length)) return false
   if (home.picnic !== undefined && !isPicnic(home.picnic)) return false
   if (home.backyardFlowers !== undefined && (!Array.isArray(home.backyardFlowers)
-    || !home.backyardFlowers.every(bed => BACKYARD_BEDS.some(valid => valid === bed))
+    || !home.backyardFlowers.every(bed => LEGACY_FLOWERS.some(valid => valid === bed))
     || new Set(home.backyardFlowers).size !== home.backyardFlowers.length)) return false
   if (home.kitchen !== undefined && !isKitchenState(home.kitchen)) return false
   if (home.letterMagnets !== undefined && !isMagnetLayout(home.letterMagnets)) return false
@@ -262,12 +264,23 @@ export function homeReducer(home: HomeState, action: HomeAction, resident: Chara
   if (action.type === 'curtains') return home.room === 'living-room' ? { ...home, curtainsClosed: !home.curtainsClosed } : home
   if (action.type === 'room') return home.room === action.room ? home : { ...home, room: action.room, musicPlaying: action.room === 'living-room' && home.musicPlaying, activity: null }
   if (action.type === 'backyard') {
-    const carried = action.action.type === 'set-down-jar' || action.action.type === 'set-down-can'
-      || (action.action.type === 'hold-can' && home.backyard?.wateringCan)
-      || (action.action.type === 'take-flower' && action.action.source !== 'vase')
-    if (home.room !== 'backyard' && !carried) return home
+    const interaction = action.action
     const previous = backyardState(home.backyard, home.backyardFlowers)
-    const backyard = updateBackyard(previous, action.action, action.firefliesOut)
+    if (interaction.type === 'move-vase') {
+      const source = yardVases(previous)[interaction.id]?.location
+      if (!source || ('room' in source && source.room !== home.room)
+        || ('room' in interaction.location && interaction.location.room !== home.room)) return home
+    } else if (interaction.type === 'discard-flower' && 'target' in interaction.source) {
+      const target = interaction.source.target
+      if (typeof target !== 'object') {
+        const location = yardVases(previous)[target === 'vase' ? 0 : target]?.location
+        if (!location || ('room' in location && location.room !== home.room)) return home
+      }
+    } else if (home.room !== 'backyard' && interaction.type !== 'set-down-jar' && interaction.type !== 'set-down-can'
+      && !(interaction.type === 'hold-can' && previous.wateringCan)
+      && !(interaction.type === 'release-fireflies' && previous.jar)
+      && !(interaction.type === 'take-flower' && typeof interaction.source === 'object')) return home
+    const backyard = updateBackyard(previous, interaction, action.firefliesOut, action.playTime)
     return backyard === previous ? home : { ...home, backyard }
   }
   if (action.type === 'prepare') {

@@ -48,7 +48,9 @@ nav { display: flex; align-items: center; gap: 22px; }
 .dresser-door { clip-path: polygon(20% 27%, 22% 16%, 29% 6%, 40% 1%, 50% 0, 60% 1%, 71% 6%, 78% 16%, 80% 27%, 80% 72%, 100% 77%, 100% 100%, 0 100%, 0 77%, 20% 72%); }
 .shelf-item { position: absolute; translate: -50% -100%; width: max(44px, 3.8%); padding: 0; border-radius: 8px; background: transparent; touch-action: none; pointer-events: auto; cursor: grab; }
 .kitchen-stock, .backyard-items { z-index: 0; }
-.room-stage:has(.kitchen-stock, .backyard-items, .living-stock) > .room-residents { z-index: 1; }
+/* Keep the layers of yard objects together beneath the characters. */
+.backyard-furniture { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.room-stage:has(.kitchen-stock, .backyard-furniture, .living-stock) > .room-residents { z-index: 1; }
 .living-ball-layer { z-index: 3; }
 .living-ball-control { position: absolute; translate: -50% -50%; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
   border-radius: 50%; background: transparent; pointer-events: auto; touch-action: none; cursor: grab; }
@@ -107,12 +109,27 @@ nav { display: flex; align-items: center; gap: 22px; }
 .yard-firefly { border-radius: 50%; z-index: 1; }
 .yard-firefly-glow { animation: yard-firefly 2.4s ease-in-out infinite; }
 .yard-jar-firefly { animation: yard-firefly 2s ease-in-out infinite; }
-.yard-vase { z-index: 2; }
+.room-vases { z-index: 0; }
+.yard-vase { width: max(44px, 5.13%); z-index: 2; }
+.yard-vase > svg { width: min(100%, calc(100cqh * 78 / 520)); margin-inline: auto; }
+.held-vase-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.held-flower-vase { width: clamp(34px, 48%, 69px); }
+.room-resident[data-moving="true"] .held-flower-vase { pointer-events: none; }
+.backyard-bed { touch-action: none; }
+.backyard-bed[data-blooming="true"] { cursor: grab; }
+.backyard-bed[data-flower-pull] { cursor: grabbing; }
+.yard-flower-snap { animation: yard-flower-snap .27s ease-out both; }
+[data-plot-flower][data-wilted="true"], [data-flower-stem][data-wilted="true"] { filter: saturate(.36) sepia(.34) brightness(.9); }
+@keyframes yard-flower-snap { to { translate: 0 -9px; opacity: 0; } }
 .yard-flower, .yard-jar { width: max(44px, 3.55%); min-height: 44px; display: grid; align-items: end; z-index: 2; }
-.yard-jar-lid { position: absolute; width: max(44px, 3.55%); aspect-ratio: 62 / 64; translate: -50% -100%; pointer-events: none; z-index: 3; }
-.yard-release { left: 50%; top: 29%; width: 82%; translate: -50% -100%; }
+.yard-flower > svg { width: min(100%, calc(100cqh * 54 / 520)); margin-inline: auto; }
+.firefly-lid-opening { transform-box: fill-box; transform-origin: right bottom; animation: firefly-lid-open 3.6s ease-in-out both; }
+@keyframes firefly-lid-open { 12%, 86% { transform: translate(5px, -5px) rotate(43deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .firefly-lid-opening { animation: none; transform: translate(5px, -5px) rotate(43deg); }
+}
 .yard-flower[aria-pressed="true"], .backyard-items:has(.yard-flower[aria-pressed="true"]) .yard-vase,
-.backyard-items:has(.yard-flower[data-held="true"], .backyard-watering-can[data-held="true"], .backyard-watering-can[aria-pressed="true"]) .yard-vase {
+.backyard-items:has(.yard-flower[data-held="true"], .backyard-bed[data-flower-pull="snapped"], .backyard-watering-can[data-held="true"], .backyard-watering-can[aria-pressed="true"]) .yard-vase {
   outline: 2px dashed #668a70;
   outline-offset: 1px;
   background: #fff2c555;
@@ -142,9 +159,8 @@ nav { display: flex; align-items: center; gap: 22px; }
 .yard-acorn-placement { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent;
   pointer-events: auto; touch-action: pan-x; cursor: crosshair; }
 .backyard-pennant { transform-box: fill-box; transform-origin: center top; animation: backyard-flag-flutter 3.4s ease-in-out infinite alternate; }
-.backyard-garden-area { position: absolute; left: 57%; top: 52%; width: 25%; height: 24%; }
 .backyard-watering-can { width: max(44px, 4.3%); min-height: 44px; display: grid; align-items: end; }
-.backyard-watering-can[aria-pressed="true"], .backyard-garden[data-can-picked="true"] .backyard-bed,
+.backyard-watering-can[aria-pressed="true"], .backyard-bed[data-can-picked="true"],
 .backyard-items:has(.backyard-watering-can[data-held="true"]) .backyard-bed { outline: 2px dashed #668a70; background: #f7f9d855; }
 .backyard-watering { animation: backyard-watering 1.05s ease-out both; }
 .backyard-can-tilt { transform-origin: 36px 23px; transform: rotate(-34deg); }
@@ -410,6 +426,11 @@ nav { display: flex; align-items: center; gap: 22px; }
 .bath-supplies .storage-shelf .shelf-item { width: calc(100% * 46 / 1520); }
 .bath-supplies .shelf-item::after { content: ''; position: absolute; bottom: 0; left: 50%; translate: -50% 0; min-width: 44px; min-height: 44px; width: 100%; height: 100%; }
 .bath-supplies .shelf-item[aria-pressed="true"] { outline: 2px solid #76968b; background: #e9f8ed99; }
+.bath-supplies .shelf-item.bath-soap-slot { width: max(60px, calc(100% * 60 / 1520)); min-height: 54px; display: grid; place-items: end center; }
+.bath-supplies .shelf-item.bath-soap-slot::after { content: none; }
+.bath-supplies .bath-soap-slot > svg { width: min(100%, calc(100cqh * 50 / 520)); }
+.carried-bath-soap { position: absolute; translate: -50% -50%; width: min(100%, 56px); }
+.carried-bath-soap > svg { display: block; width: 100%; }
 /* The tool and bottle resting in the beauty cabinet's dishes are small, so their drag handle is the dish-sized item itself. */
 .bath-supplies .shelf-item.beauty-slot { width: calc(100% * 34 / 1520); filter: drop-shadow(0 1.5px 1px #644b3740); }
 /* The brush art fills a third of its square icon, so it needs a wider box to stand tall; the bottle art fills nearly all of its box. */
@@ -711,7 +732,9 @@ svg[data-applying] .makeup-tool { animation: makeup-dab .32s ease-in-out infinit
 .yard-paw-button[data-side="right"], .yard-paw-target[data-side="right"] { left: 69%; }
 .yard-paw-layer[data-with-plush="true"] .yard-paw-button[data-side="right"] { left: 55.4%; }
 .yard-paw-button { pointer-events: auto; }
-.room-stage:has(.yard-flower[data-held="true"], .yard-jar[data-held="true"]) .yard-paw-layer :is(.yard-paw-target, .yard-paw-button) {
+.yard-paw-button[data-jar-held="true"] { top: 75%; height: max(52px, 15%); }
+.yard-paw-button[data-wilted-paw="true"] { width: 62px; height: 64px; top: 81%; translate: -50% -90%; }
+.room-stage:has(.yard-flower[data-held="true"], .backyard-bed[data-flower-pull="snapped"], .yard-jar[data-held="true"]) .yard-paw-layer :is(.yard-paw-target, .yard-paw-button) {
   pointer-events: auto;
   outline: 2px dashed #668a70;
   background: #fff2c530;

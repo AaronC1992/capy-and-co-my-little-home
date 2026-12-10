@@ -39,7 +39,7 @@ const MIRROR = { x: 965, y: 73, width: 133, height: 161 }
 const pressBox = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }): CSSProperties =>
   ({ left: `${x / 1520 * 100}%`, top: `${y / 520 * 100}%`, width: `${width / 1520 * 100}%`, height: `${height / 520 * 100}%` })
 
-interface Carry {
+export interface Carry {
   id: number
   pointerType: string
   room: HTMLElement
@@ -55,22 +55,27 @@ interface Carry {
 
 // A tool can also be let go of anywhere in the room (`onDrop`, with its base in picture units) instead of being used on a friend.
 // `onLetGo` instead hears every carry that moved, with the friend it ended on (or null), for things a friend can hold.
-export function ShelfItem({ id, label, base: [x, y], active, enabled = active !== null, onUse, onToggle, onDrop, onDropTarget, onLetGo, onSettle, onDragChange, pressed, className, motion, dropZone, dropUses = true, children, renderCarry }: {
+export function ShelfItem({ id, label, base: [x, y], active, enabled = active !== null, onUse, onToggle, onDrop, onDropTarget, onLetGo, onSettle, onDragChange, onCarry, pressed, className, motion, dropZone, dropUses = true, children, renderCarry }: {
   id: string; label: string; base: [number, number]; active: CharacterId | null
   children: ReactNode; enabled?: boolean; pressed?: boolean; renderCarry?: (carry: Carry) => ReactNode
-  className?: string; motion?: CSSProperties; onDrop?: (base: Spot, recipient: CharacterId | null, target: Element | null) => void; onLetGo?: (recipient: CharacterId | null) => void; onSettle?: () => void
+  className?: string; motion?: CSSProperties; onDrop?: (base: Spot, recipient: CharacterId | null, target: Element | null, client: Spot) => void
+  onLetGo?: (recipient: CharacterId | null) => void; onSettle?: () => void
   onDropTarget?: (target: Element | null, point: Spot) => void
   onDragChange?: (dragging: boolean) => void
+  onCarry?: (carry: Carry | null) => void
   dropZone?: string
   // Hands-on tools finish their work while held on a friend, so letting go on one must not use them up; only the keyboard path does.
   dropUses?: boolean
-} & ({ onUse: (recipient: CharacterId) => void; onToggle?: () => void } | { onUse?: never; onToggle: () => void })) {
+} & ({ onUse: (recipient: CharacterId) => void; onToggle?: (point?: Spot) => void } | { onUse?: never; onToggle: (point?: Spot) => void })) {
   const held = useRef<Carry | null>(null)
   const [preview, setPreview] = useState<Carry | null>(null)
   useEffect(() => () => { held.current?.stop() }, [])
 
   function putBack() {
-    if (held.current?.moved) onDragChange?.(false)
+    if (held.current?.moved) {
+      onDragChange?.(false)
+      onCarry?.(null)
+    }
     held.current?.stop()
     held.current = null
     setPreview(null)
@@ -94,10 +99,15 @@ export function ShelfItem({ id, label, base: [x, y], active, enabled = active !=
     button.setPointerCapture(event.pointerId)
     // A reachable drop target or an in-progress makeup application should stay put at the room's edge.
     let panningPaused = false
-    const canPan = ({ x, y }: Spot) => !panningPaused && (!onDropTarget || !document.elementFromPoint(x, y)?.closest('[data-drop-zone]'))
+    const canPan = ({ x, y }: Spot) => !panningPaused && (!!onCarry || !onDropTarget || !document.elementFromPoint(x, y)?.closest('[data-drop-zone]'))
     const carry = { id: event.pointerId, pointerType: event.pointerType, room: view, start, client: start, moved: false, offset: { x: start.x - box.left, y: start.y - box.top },
       pausePanning: (paused: boolean) => { panningPaused = paused },
-      width: box.width, height: box.height, stop: trackRoomEdge(view, () => held.current, undefined, canPan) }
+      width: box.width, height: box.height, stop: trackRoomEdge(view, () => held.current, () => {
+        if (onCarry && held.current?.moved) {
+          onCarry(held.current)
+          setPreview({ ...held.current })
+        }
+      }, canPan) }
     held.current = carry
     setPreview(carry)
   }
@@ -111,6 +121,7 @@ export function ShelfItem({ id, label, base: [x, y], active, enabled = active !=
     const recipient = target && roomViewOf(target) === carry.room
       ? CHARACTERS.find(friend => friend.id === target.dataset.resident) : undefined
     const stock = event.currentTarget.closest<HTMLElement>('.shelf-stock')
+    if (carry.moved) onCarry?.({ ...carry, client: { x: event.clientX, y: event.clientY } })
     putBack()
     if (onDropTarget && carry.moved) onDropTarget(roomViewOf(hit) === carry.room ? hit : null, { x: event.clientX, y: event.clientY })
     else if (onLetGo) { if (carry.moved) onLetGo(recipient?.id ?? null) }
@@ -121,10 +132,11 @@ export function ShelfItem({ id, label, base: [x, y], active, enabled = active !=
       if (shelf && inside) {
         const unit = shelf.width / 1520
         onDrop({ x: (event.clientX - carry.offset.x + carry.width / 2 - shelf.left) / unit, y: (event.clientY - carry.offset.y + carry.height - shelf.top) / unit },
-          recipient?.id ?? null, roomViewOf(hit) === carry.room ? hit : null)
+          recipient?.id ?? null, roomViewOf(hit) === carry.room ? hit : null, { x: event.clientX, y: event.clientY })
       }
-    } else if (recipient) { if (dropUses) onUse?.(recipient.id) }
-    else if (onToggle && !carry.moved && hit === event.currentTarget && Math.hypot(event.clientX - carry.start.x, event.clientY - carry.start.y) < 6) onToggle()
+    } else if (onToggle && !carry.moved && hit === event.currentTarget && Math.hypot(event.clientX - carry.start.x, event.clientY - carry.start.y) < 6) {
+      onToggle({ x: event.clientX, y: event.clientY })
+    } else if (recipient && dropUses) onUse?.(recipient.id)
   }
 
   return <>
@@ -140,6 +152,7 @@ export function ShelfItem({ id, label, base: [x, y], active, enabled = active !=
         if (carry.moved && !held.current.moved) onDragChange?.(true)
         held.current = carry
         setPreview(carry)
+        if (carry.moved) onCarry?.(carry)
       }}
       onPointerUp={drop}
       onLostPointerCapture={event => { if (held.current?.id === event.pointerId) putBack() }}
@@ -218,8 +231,11 @@ export function BathSupplies({ active, onWork, onFlutter, looks, graphics, fps, 
           onToggle={() => onToggle(id)} pressed={heldTool === id} renderCarry={carryTool(id, art)}>{art}</ShelfItem>
       })}
     </div>
-    <ShelfItem id="soap-bar" label="Soap bar" base={[738, 281]} active={active} onToggle={() => onToggle('soap-bar')} pressed={heldTool === 'soap-bar'}
-      renderCarry={carryTool('soap', <SoapBar />, true)}><SoapBar /></ShelfItem>
+    <ShelfItem id="soap-bar" label="Soap bar" base={[738, 281]} active={active} enabled className="bath-soap-slot"
+      onToggle={() => onToggle('soap-bar')} pressed={heldTool === 'soap-bar'}
+      renderCarry={carry => <div className="carried-bath-soap" style={{ left: carry.offset.x, top: carry.offset.y }}>
+        {carryTool('soap', <SoapBar />, true)(carry)}
+      </div>}><SoapBar /></ShelfItem>
     <ShelfItem id="wash" label="Water spray bottle" base={[916, 295]} active={active} onToggle={() => onToggle('wash')} pressed={heldTool === 'wash'}
       renderCarry={carryTool('wash', <SinkBottle />)}>
       <SinkBottle />

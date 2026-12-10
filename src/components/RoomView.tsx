@@ -3,6 +3,7 @@ import type { PointerEvent, ReactNode, Ref } from 'react'
 import type { RoomId } from '../game/home'
 import type { Spot } from '../game/model'
 import type { OutsideConditions } from '../game/weather'
+import { outsidePrecipitation } from '../game/weather'
 import { SalonRoom } from './SalonRoom'
 import { WeatherParticles } from './OutsideArt'
 
@@ -14,7 +15,12 @@ const GLIDE_FRICTION = 0.94
 const GLIDE_STOP = 0.02
 const GLIDE_MAX = 4
 const PHASE_LABELS = { morning: 'Morning', day: 'Daytime', dusk: 'Dusk', night: 'Night' } as const
-const WEATHER_LABELS = { clear: 'clear skies', cloudy: 'cloudy', rain: 'rain', storm: 'a storm', snow: 'snow' } as const
+const WEATHER_LABELS = { clear: 'clear skies', cloudy: 'cloudy skies', rain: 'rain', storm: 'a storm' } as const
+
+function outsideWeatherLabel(outside: OutsideConditions) {
+  if (outsidePrecipitation(outside) === 'snow') return outside.weather === 'storm' ? 'a snowstorm' : 'snow'
+  return WEATHER_LABELS[outside.weather]
+}
 
 function reducedMotion() {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -171,7 +177,7 @@ export function RoomView({ room, outside, fireplaceOn = true, onWindowBird, stag
     onClickCapture={event => {
       if (suppressDoorClick.current && event.detail && event.target instanceof Element && event.target.closest('.wardrobe-door, [data-pan-surface]')) event.stopPropagation()
     }}>
-    {outside && <span className="sr-only" role="status">{PHASE_LABELS[outside.phase]} in {outside.season}, with {WEATHER_LABELS[outside.weather]}.</span>}
+    {outside && <span className="sr-only" role="status">{PHASE_LABELS[outside.phase]} in {outside.season}, with {outsideWeatherLabel(outside)}.</span>}
     <div ref={stageRef} className="room-stage" onAnimationStart={onWindowBird && (event => {
       if (event.animationName === 'window-bird-flight') onWindowBird()
     })}>

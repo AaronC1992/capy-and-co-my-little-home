@@ -1,17 +1,61 @@
-import type { BackyardBed, BackyardHolding } from '../game/backyard'
+import type { BackyardHolding } from '../game/backyard'
+import { flowerGrownAt, flowerKind, flowerWilted, GARDEN_FLOWERS } from '../game/garden'
+import type { CutFlower, FlowerId } from '../game/garden'
+import type { Spot } from '../game/model'
 import { GardenFlower } from './BackyardRoom'
 
-export const FLOWER_COLORS = {
-  daisies: { petal: '#fff3cf', center: '#e6ac59', label: 'Daisy' },
-  tulips: { petal: '#eaa6a9', center: '#edbe76', label: 'Tulip' },
-  sunflowers: { petal: '#f4ce73', center: '#aa7955', label: 'Sunflower' },
-} as const
-
-export function FlowerHead({ bed }: { bed: BackyardBed }) {
-  const { petal, center } = FLOWER_COLORS[bed]
-  return bed === 'tulips'
-    ? <path d="M-10-8q4 0 6 6 2-7 4-9 2 1 5 9 1-5 6-6 1 16-10 16T-10-8Z" fill={petal} stroke="#b58082" strokeWidth="1.7" />
-    : <GardenFlower petal={petal} center={center} />
+export function FlowerHead({ flower }: { flower: FlowerId }) {
+  const { shape, petal, center } = GARDEN_FLOWERS[flower]
+  switch (shape) {
+    case 'daisy':
+      return <GardenFlower petal={petal} center={center} />
+    case 'tulip':
+      return <g stroke={center} strokeWidth="1.4" strokeLinejoin="round">
+        <path d="M-10-8q4 0 6 5l4-9 5 9q1-4 5-6C13 4 7 9 0 9S-12 4-10-8Z" fill={petal} />
+        <path d="M-8-4Q-2 6 5 6" fill="none" stroke="#fff0cf" strokeLinecap="round" />
+      </g>
+    case 'sunflower':
+      return <g stroke="#b6884d" strokeWidth=".85">
+        {Array.from({ length: 12 }, (_, i) => <path key={i} d="M0-15Q6-11 2-5h-4Q-6-11 0-15Z" fill={petal} transform={`rotate(${i * 30})`} />)}
+        <circle r="7.4" fill={center} />
+        <path d="M-3-2h.1m3-2h.1m3 3h.1m-5 3h.1m4 1h.1" stroke="#e5bb78" strokeWidth="1.7" strokeLinecap="round" />
+      </g>
+    case 'pansy':
+      return <g stroke={center} strokeWidth="1.2">
+        <circle cx="-5" cy="-5" r="6.5" fill={petal} /><circle cx="5" cy="-5" r="6.5" fill={petal} />
+        <path d="M0-3q-11-3-11 4 0 5 6 5 1 5 5 5t5-5q6 0 6-5 0-7-11-4Z" fill="#cfb9eb" />
+        <path d="M-6 0 0 4 6 0M0 4v3" fill="none" strokeLinecap="round" />
+        <circle cy="2" r="2.2" fill="#facd76" stroke="none" />
+      </g>
+    case 'lavender':
+      return <g stroke={center} strokeWidth=".8">
+        <path d="M0 5v-20" stroke="#688f63" strokeWidth="1.8" />
+        {[-3, -8, -13, -18].map((y, i) => <g key={y} transform={`translate(0 ${y}) scale(${1 - i * .13})`}>
+          <ellipse cx="-3.1" rx="3.6" ry="2.3" transform="rotate(26)" fill={petal} />
+          <ellipse cx="3.1" rx="3.6" ry="2.3" transform="rotate(-26)" fill={i % 2 ? petal : '#ad82c5'} />
+        </g>)}
+      </g>
+    case 'poppy':
+      return <g>
+        <path d="M0-8q8-7 12 1 3 5-3 7 4 7-4 11-4 1-6-3-6 5-10-1-4-5 1-8-4-7 2-9 5-3 8 2Z" fill={petal} stroke="#b96261" strokeWidth="1.2" />
+        <path d="M-9-5q3 0 5 3m12-4q-4 1-5 3m-8 10 2-4m9 5L3 4" fill="none" stroke="#f6ac92" strokeWidth="1.2" strokeLinecap="round" />
+        <circle r="4" fill={center} /><circle r="1.7" fill="#f5c879" />
+      </g>
+    case 'bluebell':
+      return <g>
+        <path d="M-1 7q-4-18 8-19m-9 9-7-1m8 7 8-2" fill="none" stroke="#688f63" strokeWidth="1.7" strokeLinecap="round" />
+        {[[7, -9], [-8, -1], [7, 5]].map(([x, y]) => <g key={y} transform={`translate(${x} ${y}) rotate(${x > 0 ? -18 : 18})`}>
+          <path d="M0-4Q4-4 4 1l2 4q-3 0-4 2L0 5l-2 2q-1-2-4-2l2-4q0-5 4-5Z" fill={petal} stroke={center} strokeWidth="1.1" />
+          <path d="M1-1q2 1 2 4" fill="none" stroke="#dfecfa" strokeLinecap="round" />
+        </g>)}
+      </g>
+    case 'cosmos':
+      return <g stroke="#ae7092" strokeWidth=".8">
+        {Array.from({ length: 8 }, (_, i) => <path key={i} d="M-1-3q-5-3-4-8l2-1 2 1 2-2 2 1 2-1q2 5-4 10Z"
+          transform={`rotate(${i * 45})`} fill={petal} />)}
+        <circle r="3.4" fill={center} />
+      </g>
+  }
 }
 
 export function BackyardSquirrel() {
@@ -34,20 +78,41 @@ export function BackyardSquirrel() {
 }
 
 // The stems meet at the origin. They spread as more flowers are added, so the count stays visible.
-export function FlowerBundle({ flowers }: { flowers: readonly BackyardBed[] }) {
+export function FlowerBundle({ flowers, time = 0 }: { flowers: readonly CutFlower[]; time?: number }) {
   return <g>
-    {flowers.map((bed, index) => {
+    {flowers.map((flower, index) => {
+      const kind = flowerKind(flower)
+      const wilted = flowerWilted(flowerGrownAt(flower), time)
       const turn = index === 0 ? 0 : Math.ceil(index / 2) * (index % 2 ? -7 : 7)
       const height = 30 + (index % 3) * 7
-      return <g key={index} transform={`rotate(${turn})`} data-flower-stem={bed}>
-        <path d={`M0 7v-${height + 7}m0 ${height * .55}q-10-6-12-1 4 5 12 4`} fill="#a6bf7e" stroke="#688f63" strokeWidth="2" strokeLinecap="round" />
-        <g transform={`translate(0 -${height}) scale(${flowers.length > 5 ? .64 : .85})`}><FlowerHead bed={bed} /></g>
+      return <g key={index} transform={`rotate(${turn})`} data-flower-stem={kind} data-wilted={wilted || undefined}>
+        <path d={wilted ? `M0 7Q-2 ${-height + 2} 8 ${-height + 9}M0 -11q-9-4-10 1 6 5 10 3`
+          : `M0 7v-${height + 7}m0 ${height * .55}q-10-6-12-1 4 5 12 4`}
+          fill="#a6bf7e" stroke="#688f63" strokeWidth="2" strokeLinecap="round" />
+        <g transform={`translate(${wilted ? 8 : 0} ${wilted ? -height + 9 : -height}) rotate(${wilted ? 57 : 0}) scale(${flowers.length > 5 ? .64 : .85})`}
+          data-wilted-head={wilted ? index : undefined}><FlowerHead flower={kind} /></g>
       </g>
     })}
   </g>
 }
 
-export function FireflyJar({ flies }: { flies: readonly number[] }) {
+export function wiltedFlowerAtPoint(container: Element | null, point?: Spot): number | undefined {
+  if (!point || !container) return
+  let best: number | undefined
+  let closest = Infinity
+  for (const flower of container.querySelectorAll('[data-wilted-head]')) {
+    const box = flower.getBoundingClientRect()
+    if (point.x < box.left - 5 || point.x > box.right + 5 || point.y < box.top - 5 || point.y > box.bottom + 5) continue
+    const distance = Math.hypot(point.x - box.left - box.width / 2, point.y - box.top - box.height / 2)
+    if (distance < closest) {
+      closest = distance
+      best = Number(flower.getAttribute('data-wilted-head'))
+    }
+  }
+  return best
+}
+
+export function FireflyJar({ flies, opening }: { flies: readonly number[]; opening?: number | null }) {
   return <g>
     <path d="M13 12h35v8q6 4 6 10v23q0 7-8 7H15q-8 0-8-7V30q0-6 6-10Z"
       fill={flies.length ? '#f9e4a8' : '#d7e8e3'} fillOpacity=".82" stroke="#769b8e" strokeWidth="2.2" />
@@ -56,7 +121,9 @@ export function FireflyJar({ flies }: { flies: readonly number[] }) {
         <circle r="5.2" fill="#ffe692" opacity=".66" /><ellipse rx="2.3" ry="2.7" fill="#e5a94f" /><circle cy="-1" r="1.35" fill="#fff8c6" />
       </g>
     </g>)}
-    <rect x="10" y="9" width="41" height="11" rx="4" fill="#ba9270" stroke="#8f7156" strokeWidth="2" />
+    <ellipse cx="30.5" cy="13" rx="16" ry="3.6" fill="#b4cec0" stroke="#769b8e" strokeWidth="1.5" data-firefly-jar-mouth="" />
+    <rect key={opening ?? 'closed'} x="10" y="9" width="41" height="11" rx="4" fill="#ba9270" stroke="#8f7156" strokeWidth="2"
+      className={opening ? 'firefly-lid-opening' : undefined} data-jar-opening={opening ? true : undefined} />
   </g>
 }
 
@@ -68,8 +135,8 @@ export function BackyardPawArt({ holding, fur, light, holdingPlush = false }: { 
       if (!jar && !flowers?.length) return null
       return <g key={side} transform={`translate(${index === 0 ? 155 : holdingPlush ? 277 : 345} 407)`} data-yard-paw={side}
         data-yard-held={jar ? 'jar' : flowers?.length}>
-        {jar ? <g transform="translate(-36 -55) scale(1.18)"><FireflyJar flies={holding.fireflies} /></g>
-          : <g transform={`rotate(${index === 0 ? -20 : 20}) scale(1.55)`}><FlowerBundle flowers={flowers ?? []} /></g>}
+        {jar ? <g transform="translate(-36 -55) scale(1.18)"><FireflyJar flies={holding.fireflies} opening={holding.jarOpening} /></g>
+          : <g transform={`rotate(${index === 0 ? -20 : 20}) scale(1.55)`}><FlowerBundle flowers={flowers ?? []} time={holding.flowerTime} /></g>}
         <ellipse cx={index === 0 ? 7 : -7} cy="5" rx="14" ry="10" fill={fur} stroke="#89664e" strokeWidth="2" />
         <path d={index === 0 ? 'M9 0q8 1 7 8m-12-5q4 1 3 7' : 'M-9 0q-8 1-7 8m12-5q-4 1-3 7'} fill="none" stroke={light} strokeWidth="2" strokeLinecap="round" />
       </g>

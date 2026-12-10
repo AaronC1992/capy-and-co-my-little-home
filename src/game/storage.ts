@@ -219,6 +219,10 @@ export function loadGame(storage: StoragePort): { data: SavedGame; error: string
         home.discoveries = home.discoveries.filter((id: unknown) => id !== 'toy-play' && id !== 'parade' && id !== 'projector' && id !== 'penguin')
       }
       if (home.picnic !== undefined) home.picnic = migratePicnic(home.picnic) ?? home.picnic
+      if (isRecord(home.weatherClock) && home.weatherClock.override === 'snow') {
+        const { override: _, ...clock } = home.weatherClock
+        home.weatherClock = clock
+      }
       if (typeof parsed.version === 'number' && parsed.version >= 10 && parsed.version < 16 && home.kitchen !== undefined) {
         home.kitchen = migrateKitchen(home.kitchen, true)
       }

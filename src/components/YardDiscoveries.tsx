@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import type { CharacterId, Look } from '../game/model'
+import type { CharacterId, Look, Spot } from '../game/model'
 import type { OutsideConditions } from '../game/weather'
+import { outsidePrecipitation } from '../game/weather'
 import { PlayDrawing, PlayIcon } from './DiscoveryArt'
 import type { PlayArt } from './DiscoveryArt'
 import { playArea, PlayMoment, PlayTarget, SingleSurprise, useMoment } from './DiscoveryPlay'
@@ -18,10 +19,10 @@ const SPRINKLER = [588, 431, 88, 54] as const
 const SPRINKLER_REACH = [SPRINKLER[0] - 29, SPRINKLER[1] - 66, 151, 121] as const
 const SNOW_BUILD = [594, 389, 105, 100] as const
 
-export function FireflyFormation({ flies }: { flies: number }) {
+export function FireflyFormation({ flies, origin }: { flies: number; origin: Spot }) {
   const amount = Math.min(flies, 10)
   return <svg className="discovery-overlay firefly-formation" viewBox="0 0 1520 520" aria-hidden="true">
-    <g transform="translate(1394 355)">
+    <g transform={`translate(${origin.x} ${origin.y})`}>
       {Array.from({ length: amount }, (_, i) => {
         const angle = i * Math.PI * 2 / amount
         const x = 38 * Math.sin(angle) ** 3
@@ -146,9 +147,9 @@ export function YardDiscoveries({ outside, discover, active, look, onPlay }: {
   const petals = useMoment()
   const hat = useMoment()
   const visitors: readonly PlayArt[] = ['hedgehog', 'mouse-animal', 'chicks']
-  const rain = outside.weather === 'rain' || outside.weather === 'storm'
-  const snow = outside.season === 'winter' || outside.weather === 'snow'
-  const summerSprinkler = outside.season === 'summer' && !snow
+  const rain = outsidePrecipitation(outside) === 'rain'
+  const snow = outside.season === 'winter'
+  const summerSprinkler = outside.season === 'summer'
   function yardEffect(kind: YardActivity) {
     if (active) onPlay(kind, active)
     else discover(kind, kind === 'leaves' ? 'shake' : 'wash')
@@ -178,7 +179,7 @@ export function YardDiscoveries({ outside, discover, active, look, onPlay }: {
     {rain && splash.beat !== null && <PlayMoment key={'splash-' + splash.beat} area={[PUDDLES[puddle][0] + 34, PUDDLES[puddle][1] - 32, 65, 69]}
       kind="puddles" motion="flash" />}
     {snow && <SnowCapy discover={discover} />}
-    {outside.season === 'fall' && !snow && <PlayTarget box={LEAF_PILE} label="Jump into the leaves" dropZone="leaves" onTap={() => {
+    {outside.season === 'fall' && <PlayTarget box={LEAF_PILE} label="Jump into the leaves" dropZone="leaves" onTap={() => {
       setLeafJump(previous => previous + 1)
       leaf.play(2700)
       yardEffect('leaves')
@@ -188,7 +189,7 @@ export function YardDiscoveries({ outside, discover, active, look, onPlay }: {
         stroke="#a17d59" strokeWidth="2"><PlayDrawing kind="leaf" tone={['#cf9668', '#e6bc75', '#bd8064'][index % 3]} /></g>)}
     </svg></PlayTarget>}
     {leaf.beat !== null && <PlayMoment key={'leaf-' + leaf.beat} area={[1280, 411, 81, 84]} kind={leafJump % 3 === 0 ? 'hedgehog' : 'leaves'} motion="hop" />}
-    {outside.season === 'spring' && !snow && <>
+    {outside.season === 'spring' && <>
       <PlayTarget box={[348, 136, 48, 47]} label="Shake petals from the tree" onTap={() => {
         petals.play(3600)
         setFallenPetal(true)

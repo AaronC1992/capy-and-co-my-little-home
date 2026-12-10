@@ -15,18 +15,22 @@ import { Capybara } from './Capybara'
 import { TuckedIn } from './BedroomRoom'
 import type { BackyardPose, BathAppearance, BubbleSide } from './Capybara'
 import type { PuppetAppearance } from './SockPuppetArt'
-import type { BackyardAction, BackyardHolding, BackyardState, YardPaw, YardWatering } from '../game/backyard'
-import { pondLanding } from '../game/backyard'
-import { SwimmingWater } from './BackyardArt'
+import type { BackyardAction, BackyardHolding, BackyardState, FlowerVase, YardPaw, YardWatering } from '../game/backyard'
+import { pondLanding, vaseTarget, yardVases } from '../game/backyard'
+import { flowerGrownAt, flowerWilted } from '../game/garden'
+import { SwimmingWater, wiltedFlowerAtPoint } from './BackyardArt'
 import { FriendDiscovery } from './HouseDiscoveries'
 import type { DreamKind, FriendPlays } from './HouseDiscoveries'
 import type { YardActivity } from './YardDiscoveries'
 import type { PicnicDrop } from '../game/picnic'
 import { HeldPicnicBasket } from './PicnicBasket'
+import { HeldFlowerVase } from './FlowerVases'
+import type { VaseDrop } from './FlowerVases'
 import { heldSpot, PlushIcon } from './Plushies'
 import { revealInRoom, roomViewOf, trackRoomEdge } from './RoomView'
 import { ShelfItem } from './ShelfItems'
 import { HeldWateringCan } from './YardWateringCan'
+import type { Carry } from './ShelfItems'
 
 // A carried friend leans back from the way they're carried, up to this many degrees, and settles upright once the
 // finger rests. Setting them down plays a landing squash this long, in milliseconds.
@@ -69,6 +73,7 @@ interface ResidentProps {
   chosen: CharacterId | null
   onLetGoPlush?: LetGoPlush
   onDropPicnic?: PicnicDrop
+  heldVase?: { id: number; vase: FlowerVase; friend: typeof CHARACTERS[number]; onDrop: VaseDrop }
   backyardHolding?: BackyardHolding
   swingRider?: boolean
   swingMoving?: boolean
@@ -78,15 +83,19 @@ interface ResidentProps {
   onBathRinse?: (id: CharacterId) => void
   onLiftFromSwing?: () => void
   onBackyardAction?: (action: BackyardAction) => void
+  onReleaseJar?: (origin: Spot) => void
   wateringCan?: YardPaw
   yardWatering?: YardWatering
+  flowerTime: number
+  onSweepGarden?: (carry: Carry | null) => void
   play?: FriendPlays[CharacterId]
   ballPose?: BallPose
   dream?: DreamKind
 }
 
-function RoomResident({ look, name, selected, movable, position, onSelect, onMove, picture, serving, pillow, holding, hugBeat, dance, chosen, onLetGoPlush, onDropPicnic,
-  backyardHolding, swingRider, swingMoving, pondPosition, bath, puppets, onBathRinse, onLiftFromSwing, onBackyardAction, wateringCan, yardWatering, play, ballPose, dream }: ResidentProps) {
+function RoomResident({ look, name, selected, movable, position, onSelect, onMove, picture, serving, pillow, holding, hugBeat, dance, chosen, onLetGoPlush, onDropPicnic, heldVase,
+  backyardHolding, swingRider, swingMoving, pondPosition, bath, puppets, onBathRinse, onLiftFromSwing, onBackyardAction, wateringCan, yardWatering,
+  flowerTime, onSweepGarden, onReleaseJar, play, ballPose, dream }: ResidentProps) {
   const frame = useRef<HTMLDivElement>(null)
   const hold = useRef<{ id: number; start: Spot; grab: Spot; client: Spot; moved: boolean; fromSeat: boolean; last: { x: number; time: number } } | null>(null)
   const suppressClick = useRef(false)
@@ -383,7 +392,7 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
         if (hold.current?.id === event.pointerId && !event.currentTarget.hasPointerCapture(event.pointerId)) cancel()
       }}
       onClickCapture={event => {
-        if (event.target instanceof Element && event.target.closest('.bath-towel-tie, .worn-sock-puppet, .held-picnic-layer, .held-water-layer')) return
+        if (event.target instanceof Element && event.target.closest('.bath-towel-tie, .worn-sock-puppet, .held-picnic-layer, .held-water-layer, .held-vase-layer')) return
         if (suppressClick.current && event.detail) event.stopPropagation()
       }}>
       {picture ? <div className="resident-art">{body}</div>
@@ -396,17 +405,41 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
           onLetGo={recipient => { if (recipient !== look.character) onLetGoPlush?.(holding, look.character, recipient) }}><PlushIcon plush={holding} /></ShelfItem>
       </div>}
       {onDropPicnic && <HeldPicnicBasket name={name} onDrop={onDropPicnic} />}
-      {wateringCan && onBackyardAction && <HeldWateringCan name={name} paw={wateringCan} watering={yardWatering} onAction={onBackyardAction} />}
+      {heldVase && <HeldFlowerVase {...heldVase} time={flowerTime}
+        onWilt={index => onBackyardAction?.({ type: 'discard-flower', source: { target: vaseTarget(heldVase.id), index } })} />}
+      {wateringCan && onBackyardAction && <HeldWateringCan name={name} paw={wateringCan} watering={yardWatering} onAction={onBackyardAction} onCarry={onSweepGarden} />}
       {backyardHolding && !tucked && !seated && !swimming && !carried && <div className="yard-paw-layer" data-with-plush={holding !== undefined}>
         {(['left', 'right'] as const).map(side => {
-          const count = backyardHolding.bouquets?.[side]?.length ?? 0
+          const flowers = backyardHolding.bouquets?.[side] ?? []
+          const count = flowers.length
+          const wilted = flowers.findIndex(flower => flowerWilted(flowerGrownAt(flower), flowerTime))
           const jar = backyardHolding.jarSide === side
           if (wateringCan?.side === side) return null
           if (!count && !jar) return <span key={side} className="yard-paw-target" data-side={side} data-drop-zone="yard-paw" aria-hidden="true" />
           return <button key={side} className="yard-paw-button" type="button" data-side={side} data-drop-zone="yard-paw"
-            aria-label={jar ? `Set down ${name}'s firefly jar` : `Take a flower from ${name}'s ${side} paw, ${count} held`}
+            data-jar-held={jar || undefined} data-wilted-paw={wilted >= 0 || undefined}
+            aria-label={jar ? backyardHolding.fireflies.length ? `Release fireflies from ${name}'s jar` : `Set down ${name}'s firefly jar`
+              : wilted >= 0 ? `Remove a wilted flower from ${name}'s ${side} paw`
+              : `Take a flower from ${name}'s ${side} paw, ${count} held`}
             onPointerDown={event => { suppressClick.current = false; event.stopPropagation() }}
-            onClick={() => onBackyardAction?.(jar ? { type: 'set-down-jar' } : { type: 'take-flower', source: { friend: look.character, side } })} />
+            onClick={event => {
+              const source = { friend: look.character, side }
+              if (jar) {
+                if (backyardHolding.jarOpening) return
+                const mouth = frame.current?.querySelector('[data-firefly-jar-mouth]')?.getBoundingClientRect()
+                const stage = frame.current?.closest('.room-stage')?.getBoundingClientRect()
+                if (backyardHolding.fireflies.length && mouth && stage && onReleaseJar) {
+                  onReleaseJar({ x: (mouth.left + mouth.width / 2 - stage.left) * 1520 / stage.width,
+                    y: (mouth.top + mouth.height / 2 - stage.top) * 520 / stage.height })
+                } else onBackyardAction?.({ type: 'set-down-jar' })
+              }
+              else if (wilted < 0) onBackyardAction?.({ type: 'take-flower', source })
+              else {
+                const bouquet = frame.current?.querySelector(`[data-yard-paw="${side}"]`) ?? null
+                const index = wiltedFlowerAtPoint(bouquet, { x: event.clientX, y: event.clientY }) ?? wilted
+                onBackyardAction?.({ type: 'discard-flower', source: { target: source, index } })
+              }
+            }} />
         })}
       </div>}
       <button className="resident-tag" aria-description={movable ? tucked ? 'Sleeping. Drag out of bed or press an arrow key to get up.'
@@ -433,7 +466,7 @@ function RoomResident({ look, name, selected, movable, position, onSelect, onMov
   </div>
 }
 
-export function RoomResidents({ active, residents, looks, positions, movable, onSelect, onMove, picture, servings, sleepers = [], holdings, hugs, dances, onLetGoPlush, picnicHolder, onDropPicnic, yardWatering,
+export function RoomResidents({ active, residents, looks, positions, movable, onSelect, onMove, picture, servings, sleepers = [], holdings, hugs, dances, onLetGoPlush, picnicHolder, onDropPicnic, onMoveVase, yardWatering, flowerTime = 0, onSweepGarden, onReleaseJar, jarOpening,
   backyard, backyardDropTargets = true, swingRider, swingMoving, pondSwimmers, bather, bathTemperature, towels, sockPuppets, draggingPuppet, onTakeOffPuppet, onTakeOffTowel, onBathRinse, onLiftFromSwing, onBackyardAction, friendPlays, ballReaction, dreams }: {
   active: CharacterId | null
   residents: CharacterId[]
@@ -452,7 +485,12 @@ export function RoomResidents({ active, residents, looks, positions, movable, on
   onLetGoPlush?: LetGoPlush
   picnicHolder?: CharacterId
   onDropPicnic?: PicnicDrop
+  onMoveVase?: VaseDrop
   yardWatering?: YardWatering | null
+  flowerTime?: number
+  onSweepGarden?: ResidentProps['onSweepGarden']
+  onReleaseJar?: ResidentProps['onReleaseJar']
+  jarOpening?: number
   backyard?: BackyardState
   backyardDropTargets?: boolean
   swingRider?: CharacterId | null
@@ -473,24 +511,29 @@ export function RoomResidents({ active, residents, looks, positions, movable, on
   dreams?: Partial<Record<CharacterId, DreamKind>>
 }) {
   const pillows = [620, 796, 708]
+  const vases = backyard ? yardVases(backyard) : []
   return <div className="room-residents">{CHARACTERS.filter(friend => residents.includes(friend.id)).map(friend => {
     const hairTowel = BATH_TOWEL_IDS.find(id => towels?.[id]?.recipient === friend.id && towels[id].area === 'hair')
     const bodyTowel = BATH_TOWEL_IDS.find(id => towels?.[id]?.recipient === friend.id && towels[id].area === 'body')
     const pose = bather === friend.id ? bathTemperature ?? 'still' : undefined
     const hands = sockPuppets ? puppetHands(sockPuppets, friend.id) : {}
+    const vaseId = vases.findIndex(({ location }) => 'holder' in location && location.holder === friend.id)
     return <RoomResident key={friend.id} name={friend.name} selected={friend.id === active} movable={movable}
       position={positions?.[friend.id] ?? DEFAULT_POSITIONS[friend.id]} look={looks[friend.id]} onSelect={onSelect} onMove={onMove}
       picture={friend.id === active ? picture : undefined} serving={servings?.[friend.id]} pillow={pillows[sleepers.indexOf(friend.id)]}
       backyardHolding={backyard && (backyardDropTargets || backyard.jar?.friend === friend.id || backyard.bouquets[friend.id]?.left?.length || backyard.bouquets[friend.id]?.right?.length)
-        ? { bouquets: backyard.bouquets[friend.id], jarSide: backyard.jar?.friend === friend.id ? backyard.jar.side : undefined, fireflies: backyard.fireflies } : undefined}
+        ? { bouquets: backyard.bouquets[friend.id], jarSide: backyard.jar?.friend === friend.id ? backyard.jar.side : undefined,
+          fireflies: backyard.fireflies, flowerTime, jarOpening } : undefined}
       swingRider={swingRider === friend.id} swingMoving={swingMoving} onLiftFromSwing={onLiftFromSwing} onBackyardAction={onBackyardAction}
       wateringCan={backyard?.wateringCan?.friend === friend.id ? backyard.wateringCan : undefined}
       yardWatering={yardWatering?.carrier?.friend === friend.id ? yardWatering : undefined}
+      flowerTime={flowerTime} onSweepGarden={onSweepGarden} onReleaseJar={onReleaseJar}
       pondPosition={pondSwimmers?.[friend.id]} play={friendPlays?.[friend.id]} ballPose={ballReaction?.friend === friend.id ? ballReaction : undefined}
       bath={pose || hairTowel || bodyTowel ? { pose, hairTowel, bodyTowel, onTakeOffTowel } : undefined}
       puppets={hands.left || hands.right || draggingPuppet ? { hands, targets: Boolean(draggingPuppet), onTakeOff: onTakeOffPuppet } : undefined}
       onBathRinse={onBathRinse}
       onDropPicnic={picnicHolder === friend.id ? onDropPicnic : undefined}
+      heldVase={onMoveVase && vaseId >= 0 ? { id: vaseId, vase: vases[vaseId], friend, onDrop: onMoveVase } : undefined}
       dream={dreams?.[friend.id]}
       holding={holdings?.[friend.id]} hugBeat={hugs?.[friend.id]} dance={dances?.[friend.id]} chosen={active} onLetGoPlush={onLetGoPlush} />
   })}</div>

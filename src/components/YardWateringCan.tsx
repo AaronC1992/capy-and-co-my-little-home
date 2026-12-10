@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef } from 'react'
 import { CHARACTERS } from '../game/model'
-import { WATER_TARGETS } from '../game/backyard'
 import type { BackyardAction, YardPaw, YardWatering } from '../game/backyard'
+import { wateredGardenSlots } from '../game/garden'
+import type { Spot } from '../game/model'
 import { ShelfItem } from './ShelfItems'
+import type { Carry } from './ShelfItems'
 
 export function WateringCanShape() {
   return <g stroke="#608678" strokeWidth="2.3" strokeLinejoin="round" strokeLinecap="round">
@@ -16,8 +18,29 @@ export function WateringCanShape() {
   </g>
 }
 
-export function HeldWateringCan({ name, paw, watering, onAction }: {
+export function waterDragPoint(carry: Carry, client = carry.client): Spot | null {
+  const stage = carry.room.querySelector('.room-stage')
+  if (!stage?.querySelector('.backyard-bed')) return null
+  const box = stage.getBoundingClientRect()
+  return { x: (client.x - box.left) / box.width * 1520, y: (client.y - box.top) / box.height * 520 }
+}
+
+export function SweepingWateringCan({ carry }: { carry: Carry }) {
+  const point = waterDragPoint(carry)
+  const pouring = point && wateredGardenSlots(point, point).length > 0
+  const unit = carry.width / 70
+  return <svg viewBox="0 0 70 54" style={{ overflow: 'visible' }} aria-hidden="true">
+    {pouring ? <g transform={`translate(${carry.offset.x / unit - 8} ${carry.offset.y / unit - 28})`}>
+      <g transform="rotate(-24 8 13)"><WateringCanShape /></g>
+      <path className="backyard-water-stream" d="M6 13q-5 6-8 14m10-14q-1 7 0 16m2-16q4 7 6 13" fill="none"
+        stroke="#99cdd8" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="2 5" />
+    </g> : <WateringCanShape />}
+  </svg>
+}
+
+export function HeldWateringCan({ name, paw, watering, onAction, onCarry }: {
   name: string; paw: YardPaw; watering?: YardWatering; onAction: (action: BackyardAction) => void
+  onCarry?: (carry: Carry | null) => void
 }) {
   const side = watering?.direction ?? paw.side
   const fur = CHARACTERS.find(friend => friend.id === paw.friend)!.fur
@@ -26,6 +49,7 @@ export function HeldWateringCan({ name, paw, watering, onAction }: {
     <ShelfItem id="held-watering-can" label={`Set down ${name}'s watering can`} base={[0, 0]}
       motion={{ left: paw.side === 'left' ? '29%' : '71%', top: '90%' }} active={null} enabled
       className="held-watering-can" onToggle={putDown} onUse={putDown}
+      onCarry={onCarry} renderCarry={onCarry ? carry => <SweepingWateringCan carry={carry} /> : undefined}
       onDropTarget={(target, point) => {
         if (!target) return
         const resident = target.closest<HTMLElement>('[data-resident]')
@@ -52,7 +76,7 @@ export function HeldWateringCan({ name, paw, watering, onAction }: {
 
 export function HeldWaterStream({ watering }: { watering: YardWatering }) {
   const stream = useRef<SVGPathElement>(null)
-  const end = WATER_TARGETS[watering.target]
+  const end = watering.end
   useLayoutEffect(() => {
     const path = stream.current
     const picture = path?.ownerSVGElement

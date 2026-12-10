@@ -210,10 +210,11 @@ describe('application initialization and artwork', () => {
       expect(html.includes('aria-label="Blender"')).toBe(room === 'kitchen')
       expect(html).not.toContain('aria-label="Serve smoothie"')
       expect(html.includes('data-testid="resident-canvas"')).toBe(room === 'kitchen' || room === 'backyard')
-      for (const label of ['Swing', 'Play with the ducks', 'Blow bubbles', 'daisies planter', 'Watering can', 'Sun, make it nighttime',
+      for (const label of ['Swing', 'Play with the ducks', 'Blow bubbles', 'Flower garden', 'Watering can', 'Sun, make it nighttime',
         'Flower vase, 0 of 10 flowers, empty of water', 'Firefly jar, 0 of 10 fireflies']) {
         expect(html.includes(`aria-label="${label}"`)).toBe(room === 'backyard')
       }
+      expect(count(html, 'data-drop-zone="backyard-bed"')).toBe(room === 'backyard' ? 1 : 0)
       expect(count(html, 'aria-label="Long cloud"')).toBe(room === 'backyard' ? 3 : 0)
       expect(count(html, 'aria-label="Puffy cloud"')).toBe(room === 'backyard' ? 2 : 0)
       expect(html).not.toContain('aria-label="Radio"')

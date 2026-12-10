@@ -1,14 +1,14 @@
 import { useId, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { ROOMS } from '../game/home'
+import { GARDEN_SLOTS } from '../game/garden'
 import type { PreparedServing } from '../game/kitchen'
 import { createLook } from '../game/model'
 import { POLISHES } from '../game/nails'
 import { BowlArt, OvenArt, PanArt } from './BakingStation'
-import { BubbleBlowerArt } from './BackyardBubbleMachine'
 import { WateringCanShape } from './YardWateringCan'
-import { FireflyJar } from './BackyardArt'
-import { GardenFlower } from './BackyardRoom'
+import { FireflyJar, FlowerBundle } from './BackyardArt'
+import { GardenPlotArt } from './GardenPlot'
 import { PolishBottle } from './BathroomRoom'
 import { Capybara } from './Capybara'
 import { ROOM_ICONS } from './HouseholdHome'
@@ -37,9 +37,9 @@ const LESSONS = [
   { id: 'snack', label: 'Make a plate', icon: <PlateArt ingredients={PICNIC.ingredients} whole={[0]} />, caption: 'Drag whole food to the plate, or chop it on the board and add slices. Tap Finish to serve.' },
   { id: 'blend', label: 'Blend a drink', icon: <DrinkArt drink={SMOOTHIE} />, caption: 'Hold the blender to mix. Drag an empty cup to the blender when you’re ready to pour.' },
   { id: 'bake', label: 'Bake a treat', icon: <BakedArt recipe="cookies" ingredients={['chocolate']} />, caption: 'Find the base ingredients in the recipe book, add a flavor, pour the bowl into a pan, then bake it in the oven.' },
-  { id: 'backyard', label: 'Backyard play', icon: <span>{ROOM_ICONS.backyard}</span>, caption: 'Water the planters with the can, then tap a flower to pick it. Drag flowers to a friend or the vase. Drag a friend onto the swing and tap the swing to start or stop it.' },
+  { id: 'backyard', label: 'Backyard play', icon: <span>{ROOM_ICONS.backyard}</span>, caption: 'Drag the watering can across the sprouts to grow them. Pull a flower until the stem snaps, then keep dragging to place it. Tap drooping flowers to clear them.' },
   { id: 'fireflies', label: 'Fireflies', icon: <svg viewBox="0 0 62 64"><FireflyJar flies={[0, 1, 2]} /></svg>,
-    caption: 'On a dry day, tap the sun. Tap a firefly to catch it in the jar. Drag the jar to a friend so they can hold it. Tap the moon to bring back the day.' },
+    caption: 'On a dry day, tap the sun. Tap a firefly to catch it, then tap the jar to open it and let the fireflies fly out. Drag the jar to a friend so they can hold it.' },
   { id: 'cuddle', label: 'Toys', icon: <PlushIcon plush="bear" />, caption: 'Drag a teddy to a friend for a cuddle.' },
   { id: 'ball', label: 'Play ball', icon: <svg viewBox="-17 -17 34 34"><BallShape /></svg>,
     caption: 'Drag the ball to a friend’s feet and they’ll roll it back. Aim higher and they’ll catch it and toss it back.' },
@@ -254,24 +254,22 @@ function Illustration({ lesson }: { lesson: Lesson }) {
       return <>
         <GuideFrame>
           <path d="M0 133q57-17 108-5 67-10 112 5v63H0Z" fill="#cee0ad" />
-          <path d="M107 129h88l-9 25h-70Z" fill="#c99e77" stroke="#8c6b50" strokeWidth="2" />
-          <path d="M113 128q38-12 76 0l-7 5h-62Z" fill="#997654" />
-          {[126, 151, 176].map((x, i) => <g key={x} transform={`translate(${x} ${94 - (i % 2) * 13})`}>
-            <path d="M0 4v31m0-7q-9 1-13-6m13 0q7-1 11-7" fill="none" stroke="#749462" strokeWidth="2.5" strokeLinecap="round" />
-            <GardenFlower petal={i === 1 ? '#eab4ae' : '#f4d478'} />
-          </g>)}
-          <Gesture from={[57, 113]} to={[133, 65]}>
+          <svg x="41" y="89" width="171" height="59" viewBox="0 0 354 122"><GardenPlotArt blooms={GARDEN_SLOTS} /></svg>
+          <Gesture from={[62, 115]} to={[184, 115]}>
             <g transform="translate(-21 -30) scale(.7)"><WateringCanShape /></g>
           </Gesture>
         </GuideFrame>
         <GuideFrame>
           <path d="M0 133q57-17 108-5 67-10 112 5v63H0Z" fill="#cee0ad" />
-          <Item x={21} y={45} size={117}><BubbleBlowerArt running /></Item>
-          <g fill="#d2ebea" stroke="#83b1b9" strokeWidth="2.3">
-            <circle cx="114" cy="42" r="10" /><circle cx="160" cy="69" r="16" /><circle cx="151" cy="25" r="8" />
-            <path d="M154 63q3-4 7-3m-51-20 4-3" fill="none" stroke="#fff4e1" strokeLinecap="round" />
-          </g>
-          <Gesture from={[88, 106]} /><Gesture from={[159, 65]} delay={.65} />
+          <path d="M24 128h70l-8 26H33Z" fill="#c99e77" stroke="#8c6b50" strokeWidth="2" />
+          <path d="M24 128l9-8h53l8 8Z" fill="#997654" stroke="#8c6b50" strokeWidth="2" />
+          <g transform="translate(42 122) scale(.8)"><FlowerBundle flowers={['daisies']} /></g>
+          <g transform="translate(82 122) scale(.8)"><FlowerBundle flowers={['sunflowers']} /></g>
+          <path d="M145 113h38l-5 15q15 12 10 20-5 8-24 8t-24-8q-5-8 10-20Z" fill="#b3d5cf" stroke="#779c8e" strokeWidth="2" />
+          <ellipse cx="164" cy="113" rx="19" ry="4" fill="#d5e7df" stroke="#779c8e" strokeWidth="2" />
+          <Gesture from={[61, 85]} to={[164, 87]}>
+            <g transform="translate(0 24) scale(.8)"><FlowerBundle flowers={['bluebell']} /></g>
+          </Gesture>
         </GuideFrame>
       </>
     case 'fireflies':
@@ -291,6 +289,7 @@ function Illustration({ lesson }: { lesson: Lesson }) {
           </g>)}
           <g transform="translate(119 105) scale(1.04)"><FireflyJar flies={[0, 1, 2]} /></g>
           <Gesture from={[112, 54]} delay={.55} />
+          <Gesture from={[151, 138]} delay={1.5} />
         </GuideFrame>
       </>
     case 'cuddle':

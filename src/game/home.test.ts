@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { freshHome, homeReducer, isHomeState, plushieHeldBy, releasePlushies, roomPosition, SNACKS } from './home'
 import { DANCES, danceAssignments } from './dances'
 import { CHARACTERS } from './model'
+import { bloomSlot, GARDEN_SLOTS } from './garden'
 import { BAKE_RECIPES, BAKE_TIME, BLEND_TIME, BREW_SPOTS, CHILL_TIME, EMPTY_KITCHEN, MAX_BAKING_FLAVORS, MAX_INGREDIENTS, MAX_READY_SERVINGS, POUR_SPOT, bakingFlavors, blendProgress, blenderDrink, drinkBandColors, drinkColor, isKitchenState, isSmoothie, prepareKitchen, servingName } from './kitchen'
 import type { Recipe } from './kitchen'
 
@@ -309,13 +310,13 @@ describe('household rooms and activities', () => {
   })
   it('keeps backyard flowers in bloom and allows watering in an empty backyard', () => {
     const home = freshHome()
-    const water = { type: 'backyard', action: { type: 'water-bed', bed: 'tulips' } } as const
+    const water = { type: 'backyard', action: { type: 'water-garden', slots: GARDEN_SLOTS } } as const
     expect(homeReducer(home, water, null)).toBe(home)
     const backyard = homeReducer(home, { type: 'room', room: 'backyard' }, null)
     const blooming = homeReducer(backyard, water, null)
-    expect(blooming.backyard?.beds).toEqual({ tulips: 3 })
+    expect(blooming.backyard?.garden?.map(bloomSlot)).toEqual(GARDEN_SLOTS)
     expect(homeReducer(blooming, water, null)).toBe(blooming)
-    expect(homeReducer(blooming, { type: 'room', room: 'bedroom' }, null).backyard?.beds).toEqual({ tulips: 3 })
+    expect(homeReducer(blooming, { type: 'room', room: 'bedroom' }, null).backyard?.garden?.map(bloomSlot)).toEqual(GARDEN_SLOTS)
     expect(isHomeState({ ...blooming, backyardFlowers: ['tulips', 'tulips'] })).toBe(false)
     expect(isHomeState({ ...blooming, backyardFlowers: ['roses'] })).toBe(false)
   })

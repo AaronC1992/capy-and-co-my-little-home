@@ -1,4 +1,5 @@
 import type { OutsideConditions, Season } from '../game/weather'
+import { outsidePrecipitation } from '../game/weather'
 import { OutdoorSky, SEASON_SCENERY, WeatherParticles, WeatherWindow, YARD_HORIZON, YARD_ORB, YARD_SKYLINE } from './OutsideArt'
 
 export function GardenFlower({ petal, center = '#e8ad60' }: { petal: string; center?: string }) {
@@ -127,10 +128,10 @@ const MEADOW_FLOWERS = [[20, 479], [86, 487], [155, 479], [284, 491], [400, 471]
   [851, 487], [930, 463], [1023, 480], [1122, 464], [1238, 444], [1337, 439], [1435, 426], [1490, 478]] as const
 
 export function BackyardRoom({ outside }: { outside: OutsideConditions }) {
-  const { season, weather } = outside
+  const { season } = outside
   const palette = SEASON_SCENERY[season]
-  const snowy = season === 'winter' || weather === 'snow'
-  const rainy = weather === 'rain' || weather === 'storm'
+  const snowy = season === 'winter'
+  const rainy = outsidePrecipitation(outside) === 'rain'
   const meadowPetals = season === 'summer' ? ['#f9d570', '#f8de89', '#f1b66d'] : ['#f5e8c5', '#eab7ac', '#eaca81']
   return <>
     <defs>
@@ -165,8 +166,6 @@ export function BackyardRoom({ outside }: { outside: OutsideConditions }) {
     <ellipse cx="1359" cy="429" rx="78" ry="8" fill="#799265" opacity=".25" />
     <path d="M1280 395h157v14h-157Zm7 13h11v20h-11Zm132 0h11v20h-11Z" fill="#b98b69" stroke="#947053" strokeWidth="2" />
     <rect x="1276" y="389" width="166" height="11" rx="4" fill="#e6c69a" stroke="#a47e5b" strokeWidth="2" />
-    <path d="M896 505l6-61h333l7 61Z" fill="#d1ac7b" stroke="#a98762" strokeWidth="2" strokeLinejoin="round" />
-    <path d="M907 498l6-47h312l6 47Z" fill="#e9ce9d" /><path d="M910 475h320" stroke="#c5a77b" opacity=".8" strokeWidth="1.5" />
     {!snowy && MEADOW_FLOWERS.map(([x, y], i) => <g key={x} transform={`translate(${x} ${y}) scale(${i % 2 ? .48 : .64})`}>
       <path d="M0 9v19m0-8q-12-12-16-5 6 9 16 7m0 0q8-12 14-7-7 8-14 8" fill="#98ad70" stroke="#7a985e" strokeWidth="2" strokeLinecap="round" />
       <GardenFlower petal={meadowPetals[i % 3]} />

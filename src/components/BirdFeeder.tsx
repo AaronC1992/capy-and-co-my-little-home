@@ -3,7 +3,8 @@ import { fairOutside } from '../game/weather'
 import { playArea, PlayTarget, useMoment } from './DiscoveryPlay'
 import type { Discover } from './DiscoveryPlay'
 
-const FEEDER = [1081, 181, 69, 88] as const
+const POST_X = 1266
+const FEEDER = [POST_X - 54, 181, 69, 88] as const
 const VISIT_TIME = 5200
 
 function FeederArt({ fed }: { fed: boolean }) {
@@ -61,9 +62,11 @@ export function BirdFeeder({ outside, discover }: { outside: OutsideConditions; 
   const feeding = available && visit.beat !== null
   return <>
     <svg className="discovery-overlay" viewBox="0 0 1520 520" aria-hidden="true">
-      <ellipse cx="1135" cy="386" rx="15" ry="4.5" fill="#788c66" opacity=".3" />
-      <path d="M1135 385V178c0-24-28-22-28-3q0 7 8 8" fill="none" stroke="#69786a" strokeWidth="5" strokeLinecap="round" />
-      <path d="M1134 378V178c0-20-21-20-25-8" fill="none" stroke="#a2a995" strokeWidth="1.5" strokeLinecap="round" />
+      <g transform={`translate(${POST_X} 0)`}>
+        <ellipse cy="386" rx="15" ry="4.5" fill="#788c66" opacity=".3" />
+        <path d="M0 385V178c0-24-28-22-28-3q0 7 8 8" fill="none" stroke="#69786a" strokeWidth="5" strokeLinecap="round" />
+        <path d="M-1 378V178c0-20-21-20-25-8" fill="none" stroke="#a2a995" strokeWidth="1.5" strokeLinecap="round" />
+      </g>
     </svg>
     {available ? <PlayTarget box={FEEDER} label="Fill the bird feeder" onTap={() => {
       if (feeding) return

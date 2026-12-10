@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeOutside, firefliesOutside, isWeatherClock, newWeatherClock, outsideAt, pauseWeather } from './weather'
+import { changeOutside, firefliesOutside, isWeatherClock, newWeatherClock, outsideAt, outsidePrecipitation, pauseWeather } from './weather'
 
 describe('the shared outside clock', () => {
   const start = 1_790_000_000_000
@@ -45,19 +45,33 @@ describe('the shared outside clock', () => {
     expect(outsideAt(clock, start + 3_599_999)).toMatchObject({ season: 'spring' })
     const snapshots = Array.from({ length: 5 }, (_, index) => outsideAt(clock, start + index * 3_600_000))
     expect(snapshots.map(({ season, weather }) => [season, weather])).toEqual([
-      ['spring', 'clear'], ['summer', 'clear'], ['fall', 'cloudy'], ['winter', 'snow'], ['spring', 'clear'],
+      ['spring', 'clear'], ['summer', 'clear'], ['fall', 'cloudy'], ['winter', 'rain'], ['spring', 'clear'],
     ])
+    expect(snapshots.map(outsidePrecipitation)).toEqual([null, null, null, 'snow', null])
   })
 
   it('cycles weather without advancing the season or delaying the next forecast', () => {
     let clock = newWeatherClock(start)
-    for (const weather of ['cloudy', 'rain', 'storm', 'snow']) {
+    for (const weather of ['cloudy', 'rain', 'storm']) {
       clock = changeOutside(clock, 'weather', start + 1_000)
       expect(outsideAt(clock, start + 1_000)).toMatchObject({ season: 'spring', weather, phase: 'morning' })
     }
     clock = changeOutside(clock, 'weather', start + 1_000)
     expect(outsideAt(clock, start + 1_000)).toMatchObject({ season: 'spring', weather: 'clear', phase: 'morning' })
     expect(outsideAt(clock, start + 600_000)).toMatchObject({ season: 'spring', weather: 'rain', phase: 'dusk' })
+  })
+
+  it('turns both rain and storms into snowfall only during winter', () => {
+    let clock = pauseWeather(newWeatherClock(start), true, start)
+    for (const season of ['spring', 'summer', 'fall', 'winter', 'spring']) {
+      for (const weather of ['clear', 'cloudy', 'rain', 'storm']) {
+        const conditions = outsideAt(clock, start)
+        expect(conditions).toMatchObject({ season, weather })
+        expect(outsidePrecipitation(conditions)).toBe(weather === 'clear' || weather === 'cloudy' ? null : season === 'winter' ? 'snow' : 'rain')
+        clock = changeOutside(clock, 'weather', start)
+      }
+      clock = changeOutside(clock, 'season', start)
+    }
   })
 
   it('reaches all four seasons one tap at a time while preserving the weather and time of day', () => {

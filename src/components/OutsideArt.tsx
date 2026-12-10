@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import type { CSSProperties } from 'react'
 import type { DayPhase, OutsideConditions, Season } from '../game/weather'
+import { outsidePrecipitation } from '../game/weather'
 import { WindowBirdFlight } from './WindowBird'
 
 export const SEASON_SCENERY = {
@@ -37,7 +38,7 @@ const SKIES = {
 
 function cloudTone({ phase, weather }: OutsideConditions) {
   const fill = phase === 'night' ? (weather === 'storm' ? '#687b97' : '#8d9eb3')
-    : weather === 'storm' ? '#66768e' : weather === 'rain' || weather === 'snow' ? '#9daab4'
+    : weather === 'storm' ? '#66768e' : weather === 'rain' ? '#9daab4'
       : weather === 'cloudy' ? '#c8d1d3' : '#fcf5e2'
   const opacity = weather === 'clear' ? (phase === 'night' ? .62 : .54) : .94
   return { fill, opacity }
@@ -66,10 +67,11 @@ export function OutdoorSky({ conditions, width, height, horizon, orb, clouds = [
 }) {
   const id = useId().replace(/:/g, '')
   const { phase, season, weather } = conditions
-  const wet = weather === 'rain' || weather === 'snow' || weather === 'storm'
+  const precipitation = outsidePrecipitation(conditions)
+  const wet = precipitation !== null
   const sunnySummer = season === 'summer' && weather === 'clear' && (phase === 'morning' || phase === 'day')
-  const [top, bottom] = phase === 'night' ? SKIES.night : weather === 'storm' ? ['#8996ab', '#c1beb5']
-    : weather === 'snow' ? ['#aac3d4', '#e7edeb'] : wet || weather === 'cloudy' ? ['#a5bec7', '#dfded2']
+  const [top, bottom] = phase === 'night' ? SKIES.night : precipitation === 'snow' ? ['#aac3d4', '#e7edeb']
+    : weather === 'storm' ? ['#8996ab', '#c1beb5'] : wet || weather === 'cloudy' ? ['#a5bec7', '#dfded2']
       : sunnySummer ? ['#a6d6df', '#fff0c5'] : SKIES[phase]
   const [, , radius] = orb
   const { sun, moon } = skyOrbs(phase, orb, skyline)
@@ -127,9 +129,11 @@ export function WeatherParticles({ conditions, width, height, depth = 'middle' }
 }) {
   const id = useId().replace(/:/g, '')
   const { season, weather } = conditions
-  const rain = weather === 'rain' || weather === 'storm'
-  const leaves = season === 'fall' && !rain && weather !== 'snow'
-  if (!rain && !leaves && weather !== 'snow') return null
+  const precipitation = outsidePrecipitation(conditions)
+  const rain = precipitation === 'rain'
+  const leaves = season === 'fall' && !precipitation
+  if (!precipitation && !leaves) return null
+  const storm = weather === 'storm'
 
   const near = depth === 'near'
   const { opacity, pace, scale: depthScale } = WEATHER_DEPTHS[depth]
@@ -137,7 +141,7 @@ export function WeatherParticles({ conditions, width, height, depth = 'middle' }
   const scale = (width < 300 ? .82 : 1) * depthScale
   const tile = near ? (leaves ? 246 : 174) : (leaves ? 152 : 96)
   const drift = leaves ? tile : 0
-  const seconds = (weather === 'storm' ? .56 : rain ? .88 : leaves ? 8.6 : 6.2) * pace
+  const seconds = (rain ? (storm ? .56 : .88) : leaves ? 8.6 : storm ? 4.2 : 6.2) * pace
   const style = {
     '--fall-y': `${size * scale}px`, '--fall-x': `${drift * scale}px`,
     '--fall-duration': `${seconds}s`, '--fall-steps': Math.ceil(seconds * (rain ? 23 : 11)),
@@ -159,10 +163,10 @@ export function WeatherParticles({ conditions, width, height, depth = 'middle' }
             </g>}
       </pattern>
     </defs>
-    {weather === 'storm' && depth === 'middle' && <g transform={`translate(${width * .65} ${height * .15}) scale(${width > 300 ? 2.9 : 1})`}>
+    {rain && storm && depth === 'middle' && <g transform={`translate(${width * .65} ${height * .15}) scale(${width > 300 ? 2.9 : 1})`}>
       <path className="weather-lightning" d="M12 0 0 18h9L4 31l18-20H12l6-11Z" fill="#f9efd0" stroke="#f6ebf7" strokeWidth="1" />
     </g>}
-    <g className="weather-fall" data-fall={rain ? weather : leaves ? 'leaves' : 'snow'} style={style} opacity={opacity}>
+    <g className="weather-fall" data-fall={rain ? weather : precipitation ?? 'leaves'} style={style} opacity={opacity}>
       <rect x={-drift * scale} y={-size * scale} width={width + drift * scale} height={height + size * scale} fill={`url(#${id}-air)`} />
     </g>
   </svg>
@@ -172,7 +176,7 @@ export function WeatherWindow({ x, y, width, height, conditions, showBird = true
   x: number; y: number; width: number; height: number; conditions: OutsideConditions; showBird?: boolean
 }) {
   const palette = SEASON_SCENERY[conditions.season]
-  const snowy = conditions.season === 'winter' || conditions.weather === 'snow'
+  const snowy = conditions.season === 'winter'
   const nocturnal = conditions.phase === 'night'
   return <svg x={x} y={y} width={width} height={height} viewBox="0 0 240 150" preserveAspectRatio="none" overflow="hidden"
     className="weather-window" data-window-season={conditions.season} data-window-weather={conditions.weather} aria-hidden="true">

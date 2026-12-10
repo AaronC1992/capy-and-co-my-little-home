@@ -7,7 +7,9 @@ import type { BackyardAction, BackyardBed, BackyardState } from './backyard'
 import { isWeatherClock } from './weather'
 import type { WeatherClock } from './weather'
 import { DISCOVERY_IDS, MOUSE_TRAIL, SECRET_RECIPE_IDS } from './discoveries'
-import type { DiscoveryId, Picnic, SecretRecipe } from './discoveries'
+import type { DiscoveryId, SecretRecipe } from './discoveries'
+import { isPicnic } from './picnic'
+import type { Picnic } from './picnic'
 import { BAKING_TOOLS } from './bakingTools'
 import type { BakingTool } from './bakingTools'
 import { isMagnetLayout } from './fridgeMagnets'
@@ -163,13 +165,7 @@ export function isHomeState(value: unknown): value is HomeState {
   if (home.secretRecipes !== undefined && !uniqueMembers(home.secretRecipes, SECRET_RECIPE_IDS)) return false
   if (home.bakingTools !== undefined && !uniqueMembers(home.bakingTools, BAKING_TOOLS)) return false
   if (home.mouseTrail !== undefined && (typeof home.mouseTrail !== 'number' || !Number.isInteger(home.mouseTrail) || home.mouseTrail < 0 || home.mouseTrail > MOUSE_TRAIL.length)) return false
-  if (home.picnic !== undefined) {
-    if (!home.picnic || typeof home.picnic !== 'object' || Array.isArray(home.picnic)) return false
-    const picnic = home.picnic as Record<string, unknown>
-    if (Object.keys(picnic).some(key => key !== 'food' && key !== 'drink')) return false
-    if (picnic.food !== undefined && (!isPreparedServing(picnic.food) || picnic.food.kind === 'drink')) return false
-    if (picnic.drink !== undefined && (!isPreparedServing(picnic.drink) || picnic.drink.kind !== 'drink')) return false
-  }
+  if (home.picnic !== undefined && !isPicnic(home.picnic)) return false
   if (home.backyardFlowers !== undefined && (!Array.isArray(home.backyardFlowers)
     || !home.backyardFlowers.every(bed => BACKYARD_BEDS.some(valid => valid === bed))
     || new Set(home.backyardFlowers).size !== home.backyardFlowers.length)) return false
@@ -266,14 +262,16 @@ export function homeReducer(home: HomeState, action: HomeAction, resident: Chara
   if (action.type === 'curtains') return home.room === 'living-room' ? { ...home, curtainsClosed: !home.curtainsClosed } : home
   if (action.type === 'room') return home.room === action.room ? home : { ...home, room: action.room, musicPlaying: action.room === 'living-room' && home.musicPlaying, activity: null }
   if (action.type === 'backyard') {
-    const carried = action.action.type === 'set-down-jar' || (action.action.type === 'take-flower' && action.action.source !== 'vase')
+    const carried = action.action.type === 'set-down-jar' || action.action.type === 'set-down-can'
+      || (action.action.type === 'hold-can' && home.backyard?.wateringCan)
+      || (action.action.type === 'take-flower' && action.action.source !== 'vase')
     if (home.room !== 'backyard' && !carried) return home
     const previous = backyardState(home.backyard, home.backyardFlowers)
     const backyard = updateBackyard(previous, action.action, action.firefliesOut)
     return backyard === previous ? home : { ...home, backyard }
   }
   if (action.type === 'prepare') {
-    if (home.room !== 'kitchen' && action.action.type !== 'finish-baking') return home
+    if (home.room !== 'kitchen' && action.action.type !== 'finish-baking' && action.action.type !== 'finish-jelly') return home
     if (action.action.type === 'use-baking-tool' && !home.bakingTools?.includes(action.action.tool)) return home
     const previous = migrateKitchen(home.kitchen) ?? EMPTY_KITCHEN
     const kitchen = prepareKitchen(previous, action.action)

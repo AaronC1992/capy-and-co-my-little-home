@@ -31,7 +31,7 @@ import {
 import type { Member, Scene, Sticker } from '../game/photoBooth'
 import { addPhoto, freshSave } from '../game/storage'
 import { DRINKS, FOODS, freshHome } from '../game/home'
-import { BAKE_RECIPES, MAX_BAKING_FLAVORS, RECIPES, drinkColor } from '../game/kitchen'
+import { MAX_BAKING_FLAVORS, RECIPES, drinkColor } from '../game/kitchen'
 import type { Ingredient } from '../game/kitchen'
 import { BowlArt } from './BakingStation'
 import { BakedArt } from './KitchenServing'
@@ -195,7 +195,8 @@ describe('application initialization and artwork', () => {
       for (const item of ['egg', 'butter', 'milk', 'strawberry', 'ice', 'frozen-mango']) expect(html).not.toContain(`data-item="ingredient-${item}"`)
       expect(html.includes('aria-label="Open fridge"')).toBe(room === 'kitchen')
       expect(html.includes('aria-label="Open freezer"')).toBe(room === 'kitchen')
-      for (const recipe of Object.values(BAKE_RECIPES)) expect(html.includes(`aria-label="${recipe.pan}"`)).toBe(room === 'kitchen')
+      expect(html.includes('aria-label="Open left hutch door"')).toBe(room === 'kitchen')
+      for (const recipe of RECIPES) expect(html).not.toContain(`data-item="pan-${recipe}"`)
       expect(html.includes('aria-label="Open recipe book"')).toBe(room === 'kitchen')
       expect(html.includes('aria-label="Kitchen faucet"')).toBe(room === 'kitchen')
       expect(html.includes('aria-label="Dish soap bar"')).toBe(room === 'kitchen')
@@ -213,6 +214,8 @@ describe('application initialization and artwork', () => {
         'Flower vase, 0 of 10 flowers, empty of water', 'Firefly jar, 0 of 10 fireflies']) {
         expect(html.includes(`aria-label="${label}"`)).toBe(room === 'backyard')
       }
+      expect(count(html, 'aria-label="Long cloud"')).toBe(room === 'backyard' ? 3 : 0)
+      expect(count(html, 'aria-label="Puffy cloud"')).toBe(room === 'backyard' ? 2 : 0)
       expect(html).not.toContain('aria-label="Radio"')
       expect(html).not.toContain('class="disco"')
       expect(html).not.toContain('aria-label="Camera"')

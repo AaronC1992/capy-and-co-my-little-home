@@ -5,7 +5,8 @@ import type { PreparedServing } from '../game/kitchen'
 import { createLook } from '../game/model'
 import { POLISHES } from '../game/nails'
 import { BowlArt, OvenArt, PanArt } from './BakingStation'
-import { BubbleBlowerArt, WateringCanShape } from './BackyardItems'
+import { BubbleBlowerArt } from './BackyardBubbleMachine'
+import { WateringCanShape } from './YardWateringCan'
 import { FireflyJar } from './BackyardArt'
 import { GardenFlower } from './BackyardRoom'
 import { PolishBottle } from './BathroomRoom'
@@ -17,7 +18,6 @@ import { CameraArt } from './LivingItems'
 import { BallShape } from './LivingBallArt'
 import { NailPlate, PawPad, PolishBrush } from './NailArt'
 import { OutfitIcon } from './Outfit'
-import { OutdoorSky, SEASON_SCENERY, WeatherParticles } from './OutsideArt'
 import { PlushIcon } from './Plushies'
 
 const MOCHI = createLook('mochi')
@@ -40,8 +40,6 @@ const LESSONS = [
   { id: 'backyard', label: 'Backyard play', icon: <span>{ROOM_ICONS.backyard}</span>, caption: 'Water the planters with the can, then tap a flower to pick it. Drag flowers to a friend or the vase. Drag a friend onto the swing and tap the swing to start or stop it.' },
   { id: 'fireflies', label: 'Fireflies', icon: <svg viewBox="0 0 62 64"><FireflyJar flies={[0, 1, 2]} /></svg>,
     caption: 'On a dry day, tap the sun. Tap a firefly to catch it in the jar. Drag the jar to a friend so they can hold it. Tap the moon to bring back the day.' },
-  { id: 'weather', label: 'Weather', icon: <svg viewBox="0 0 48 48"><path d="M9 29q-5 0-5-5 0-7 8-7 2-11 13-11 8 1 11 10 8 0 8 7t-7 6Z" fill="#d5e5ea" stroke="#698596" strokeWidth="2" /><path d="m12 34-3 6m14-6-3 6m14-6-3 6" stroke="#698596" strokeWidth="2.5" strokeLinecap="round" /></svg>,
-    caption: 'Tap a cloud to change the weather. Tap again after snow to welcome the next season. Every window shows the same sky.' },
   { id: 'cuddle', label: 'Toys', icon: <PlushIcon plush="bear" />, caption: 'Drag a teddy to a friend for a cuddle.' },
   { id: 'ball', label: 'Play ball', icon: <svg viewBox="-17 -17 34 34"><BallShape /></svg>,
     caption: 'Drag the ball to a friend’s feet and they’ll roll it back. Aim higher and they’ll catch it and toss it back.' },
@@ -268,7 +266,7 @@ function Illustration({ lesson }: { lesson: Lesson }) {
         </GuideFrame>
         <GuideFrame>
           <path d="M0 133q57-17 108-5 67-10 112 5v63H0Z" fill="#cee0ad" />
-          <Item x={21} y={45} size={117}><BubbleBlowerArt /></Item>
+          <Item x={21} y={45} size={117}><BubbleBlowerArt running /></Item>
           <g fill="#d2ebea" stroke="#83b1b9" strokeWidth="2.3">
             <circle cx="114" cy="42" r="10" /><circle cx="160" cy="69" r="16" /><circle cx="151" cy="25" r="8" />
             <path d="M154 63q3-4 7-3m-51-20 4-3" fill="none" stroke="#fff4e1" strokeLinecap="round" />
@@ -295,22 +293,6 @@ function Illustration({ lesson }: { lesson: Lesson }) {
           <Gesture from={[112, 54]} delay={.55} />
         </GuideFrame>
       </>
-    case 'weather':
-      return ([{ season: 'spring', weather: 'snow' }, { season: 'summer', weather: 'clear' }] as const).map((step, index) => {
-        const conditions = { ...step, phase: 'day' } as const
-        const palette = SEASON_SCENERY[step.weather === 'snow' ? 'winter' : step.season]
-        return <GuideFrame key={step.season}>
-          <OutdoorSky conditions={conditions} width={220} height={196} horizon={147} orb={[164, 63, 22]} clouds={[[26, 43, 110, 50]]} />
-          <path d="M0 132q52-18 112-5t108-3v72H0Z" fill={palette.grass} />
-          <path d="M0 163q53-22 105-7t115-3v39H0Z" fill={palette.ground} />
-          <WeatherParticles conditions={conditions} width={220} height={196} />
-          {index === 0 ? <Gesture from={[84, 71]} /> : <>
-            <Friend look={{ ...MOCHI, outfit: 'sunshine-swimsuit' }} x={53} y={50} />
-            <g transform="translate(39 157) scale(.85)"><GardenFlower petal="#f9d570" /></g>
-            <g transform="translate(181 171) scale(.68)"><GardenFlower petal="#f1b66d" /></g>
-          </>}
-        </GuideFrame>
-      })
     case 'cuddle':
       return <>
         <GuideFrame>

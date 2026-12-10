@@ -1,34 +1,28 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { Sound } from '../game/audio'
-import { BACKYARD_BEDS, YARD_LIMIT } from '../game/backyard'
+import { BACKYARD_BEDS, WATER_TARGETS, YARD_LIMIT } from '../game/backyard'
 import { ACORN_SIZE, placeYardAcorn, SQUIRREL_TRUNKS } from '../game/yardAcorn'
 import type { AcornForage, SquirrelTree, YardAcorn } from '../game/yardAcorn'
-import type { BackyardAction, BackyardBed, BackyardState, YardPaw } from '../game/backyard'
+import type { BackyardAction, BackyardBed, BackyardState, WaterTarget, YardPaw, YardWatering } from '../game/backyard'
 import type { CharacterId, Spot } from '../game/model'
 import { CHARACTERS } from '../game/model'
 import { fairOutside, firefliesOutside } from '../game/weather'
 import type { OutsideConditions, WeatherControl } from '../game/weather'
 import { BackyardSquirrel, FireflyJar, FlowerBundle, FLOWER_COLORS, FlowerHead } from './BackyardArt'
 import { BackyardDuck } from './BackyardRoom'
-import { skyOrbs, YARD_CLOUDS, YARD_ORB, YARD_SKYLINE } from './OutsideArt'
+import { skyOrbs, YardCloudArt, YARD_CLOUDS, YARD_ORB, YARD_SKYLINE } from './OutsideArt'
+import type { YardCloud } from './OutsideArt'
 import { PlayDrawing } from './DiscoveryArt'
 import { PlayMoment, useMoment } from './DiscoveryPlay'
 import type { Discover } from './DiscoveryPlay'
 import { FireflyFormation } from './YardDiscoveries'
 import { revealInRoom, roomViewOf } from './RoomView'
 import { ShelfItem } from './ShelfItems'
-import { SoapBubble } from './SoapBubble'
-import type { FloatingBubble } from './SoapBubble'
 import { useTouchTap } from './useTouchTap'
+import { WateringCanShape } from './YardWateringCan'
+import { BackyardBubbleMachine } from './BackyardBubbleMachine'
 
-const BEDS = {
-  daisies: { center: 955, label: 'daisies' },
-  tulips: { center: 1074, label: 'tulips' },
-  sunflowers: { center: 1193, label: 'sunflowers' },
-} satisfies Record<BackyardBed, { center: number; label: string }>
-const BUBBLE_BLOWER_X = 710
-const MAX_BUBBLES = 14
 const JAR_X = 1395, JAR_BASE = 397
 const FIREFLY_SPOTS = [[663, 204], [734, 282], [806, 222], [866, 173], [941, 243],
   [1012, 183], [1073, 263], [1152, 165], [1227, 244], [1324, 208]] as const
@@ -56,12 +50,16 @@ function area(x: number, y: number, width: number, height: number): CSSPropertie
   return { left: `${x / 15.2}%`, top: `${y / 5.2}%`, width: `${width / 15.2}%`, height: `${height / 5.2}%` }
 }
 
-function WeatherCloud({ box, primary, onTap }: { box: typeof YARD_CLOUDS[number]; primary: boolean; onTap: () => void }) {
+function YardCloudControl({ cloud, outside, onTap }: {
+  cloud: YardCloud; outside: OutsideConditions; onTap: () => void
+}) {
   const tap = useTouchTap(onTap)
-  const [x, y, width, height] = box
-  return <button className="backyard-control yard-weather-cloud" type="button" tabIndex={primary ? 0 : -1}
-    style={area(x, y - 4, width, height + 8)} aria-label="Tap a cloud to change the weather"
-    aria-description="The tap after snow starts the next season." {...tap} />
+  const { control, box: [x, y, width, height], delay } = cloud
+  return <button className="backyard-control yard-cloud-control" type="button"
+    style={{ ...area(x, y, width, height), '--cloud-delay': `${delay}s` } as CSSProperties}
+    data-yard-cloud={control} aria-label={control === 'weather' ? 'Long cloud' : 'Puffy cloud'} {...tap}>
+    <YardCloudArt control={control} outside={outside} />
+  </button>
 }
 
 function SquirrelTreeButton({ tree, onTap }: { tree: SquirrelTree; onTap: (tree: SquirrelTree) => void }) {
@@ -153,18 +151,6 @@ function SquirrelDash({ tree, reducedMotion, onFinish }: { tree: SquirrelTree; r
   </svg>
 }
 
-export function WateringCanShape() {
-  return <g stroke="#608678" strokeWidth="2.3" strokeLinejoin="round" strokeLinecap="round">
-    <path d="M48 20q14-13 18-2 6 14-14 24l-3-6q13-6 12-14-1-5-10 0" fill="#96bba6" />
-    <path d="M26 30 7 17 5 9 16 10l2 8 12 8" fill="#96bba6" />
-    <path d="M20 27q1-6 8-8h18q7 2 8 9l-3 18H22Z" fill="#a8c8b0" />
-    <ellipse cx="37" cy="20" rx="11" ry="3.5" fill="#638b7f" />
-    <path d="M22 40q16 4 29-1l-1 7H23Z" fill="#81ab99" stroke="none" />
-    <path d="M27 28q7-5 15-2" fill="none" stroke="#dcede0" strokeWidth="2" />
-    <path d="M3 9q7-4 14 1l-1 4-12-1Z" fill="#e3c78e" stroke="#9b8560" strokeWidth="1.7" />
-  </g>
-}
-
 export function BackyardSwing({ moving }: { moving: boolean }) {
   return <svg viewBox="0 0 170 218" aria-hidden="true">
     <ellipse className={moving ? 'backyard-swing-shadow swinging' : undefined} cx="85" cy="205" rx="48" ry="6" fill="#778d63" opacity=".28" />
@@ -194,26 +180,7 @@ function DuckFamily({ east }: { east: boolean }) {
   </svg>
 }
 
-export function BubbleBlowerArt({ puff = false }: { puff?: boolean }) {
-  return <svg viewBox="0 0 74 74" aria-hidden="true">
-    <ellipse cx="37" cy="68" rx="32" ry="4.8" fill="#729565" opacity=".29" />
-    <path d="M10 51h54l-6 17H16Z" fill="#b98968" stroke="#8e6b4f" strokeWidth="2" />
-    <ellipse cx="37" cy="51" rx="28" ry="6.5" fill="#ecd1a0" stroke="#a58062" strokeWidth="2" />
-    <path d="M14 31q0-9 10-9h28q9 0 9 8v19q-1 7-11 7H24q-10 0-10-7Z" fill="#a6c7ca" stroke="#65888c" strokeWidth="2.5" />
-    <path d="M16 44q20 6 43 0v6q-2 4-9 4H24q-8 0-8-5Z" fill="#89afb4" />
-    <path d="M22 23q14-10 30 0" fill="none" stroke="#587b80" strokeWidth="3.5" strokeLinecap="round" />
-    <ellipse cx="34" cy="24" rx="14" ry="8" fill="#f8dfab" stroke="#a28062" strokeWidth="2" />
-    <ellipse cx="34" cy="23" rx="8" ry="4" fill="#739ea5" />
-    <circle cx="46" cy="39" r="6.5" fill="#f3c08c" stroke="#a17959" strokeWidth="1.8" />
-    <path d="M46 35v8m-4-4h8" stroke="#fff2cb" strokeWidth="1.5" strokeLinecap="round" />
-    <path d="M22 37h9m-9 5h7" stroke="#d9ece5" strokeWidth="2" strokeLinecap="round" />
-    {puff && <g className="backyard-bubble-puff" fill="#e8faf1" stroke="#99bbb7" strokeWidth="1.3">
-      <circle cx="22" cy="14" r="3" /><circle cx="33" cy="9" r="4.5" /><circle cx="44" cy="14" r="2.7" />
-    </g>}
-  </svg>
-}
-
-function FlowerBed({ bed, flowers, watering }: { bed: BackyardBed; flowers: number; watering: boolean }) {
+function FlowerBed({ bed, flowers, watering, pouring }: { bed: BackyardBed; flowers: number; watering: boolean; pouring: boolean }) {
   const { petal } = FLOWER_COLORS[bed]
   return <svg viewBox="0 0 102 106" aria-hidden="true">
     <ellipse cx="51" cy="94" rx="45" ry="7" fill="#769460" opacity=".26" />
@@ -233,7 +200,7 @@ function FlowerBed({ bed, flowers, watering }: { bed: BackyardBed; flowers: numb
         </>}
       </g>
     </g>)}
-    {watering && <g className="backyard-watering">
+    {pouring && <g className="backyard-watering">
       <g transform="translate(26 -3) scale(.75)"><g className="backyard-can-tilt"><WateringCanShape /></g></g>
       <path className="backyard-water-stream" d="M30 15q-8 12-2 34m4-32q-5 15 8 35m-6-36q2 13 16 30" fill="none" stroke="#aedbe0" strokeWidth="2.6" strokeLinecap="round" strokeDasharray="2 5" />
     </g>}
@@ -241,14 +208,13 @@ function FlowerBed({ bed, flowers, watering }: { bed: BackyardBed; flowers: numb
 }
 
 function GardenButton({ bed, flowers, water, canPicked, onUse }: {
-  bed: BackyardBed; flowers: number; water: number | null; canPicked: boolean; onUse: (bed: BackyardBed) => void
+  bed: BackyardBed; flowers: number; water: YardWatering | null; canPicked: boolean; onUse: (bed: BackyardBed) => void
 }) {
   const tap = useTouchTap(() => onUse(bed))
-  const { center, label } = BEDS[bed]
-  return <button type="button" className="backyard-control backyard-bed" style={area(center - 51, 272, 102, 106)}
+  return <button type="button" className="backyard-control backyard-bed" style={area(WATER_TARGETS[bed].x - 51, 272, 102, 106)}
     data-backyard-bed={bed} data-blooming={flowers > 0} data-flower-count={flowers} data-watering={water !== null} data-drop-zone="backyard-bed"
-    aria-label={canPicked ? `Water the ${label}` : flowers ? `Pick ${FLOWER_COLORS[bed].label.toLowerCase()}` : `${label} planter`} {...tap}>
-    <FlowerBed key={water ?? 'resting'} bed={bed} flowers={flowers} watering={water !== null} />
+    aria-label={canPicked ? `Water the ${bed}` : flowers ? `Pick ${FLOWER_COLORS[bed].label.toLowerCase()}` : `${bed} planter`} {...tap}>
+    <FlowerBed key={water?.beat ?? 'resting'} bed={bed} flowers={flowers} watering={!!water} pouring={!!water && !water.carrier} />
   </button>
 }
 
@@ -294,46 +260,40 @@ function Firefly({ id, onCatch }: { id: number; onCatch: () => void }) {
   </button>
 }
 
-export function BackyardItems({ yard, outside, active, rider, swinging, acorn, onAcorn, onSwing, onAction, onOutside, onSound, discover }: {
+export function BackyardItems({ yard, outside, active, rider, swinging, acorn, onAcorn, onSwing, onAction, onOutside, onSound, discover, watering, onWater }: {
   yard: BackyardState; outside: OutsideConditions; active: CharacterId | null; rider: CharacterId | null; swinging: boolean
   acorn: YardAcorn; onAcorn: (acorn: YardAcorn) => void
   onSwing: () => void; onAction: (action: BackyardAction) => void; onOutside: (control: WeatherControl) => void; onSound: (sound: Sound) => void
   discover: Discover
+  watering: YardWatering | null
+  onWater: (target: WaterTarget) => void
 }) {
   const items = useRef<HTMLDivElement>(null)
-  const waterBeat = useRef(0)
-  const bubbleId = useRef(0)
   const [ducksEast, setDucksEast] = useState(false)
   const [canPicked, setCanPicked] = useState(false)
-  const [watering, setWatering] = useState<{ target: BackyardBed | 'vase'; beat: number } | null>(null)
   const [selectedFlower, setSelectedFlower] = useState<number | null>(null)
-  const [bubbles, setBubbles] = useState<FloatingBubble[]>([])
-  const [bubblePuff, setBubblePuff] = useState(0)
   const [squirrel, setSquirrel] = useState<{ tree: SquirrelTree; reducedMotion: boolean } | null>(null)
   const [acornPicked, setAcornPicked] = useState(false)
   const [flyShow, setFlyShow] = useState(0)
   const flashes = useMoment()
   const flowerVisitor = useMoment()
   const [visitedBed, setVisitedBed] = useState<BackyardBed>('daisies')
-  const removeBubble = useCallback((id: number) => setBubbles(previous => previous.filter(bubble => bubble.id !== id)), [])
   const finishSquirrel = useCallback(() => setSquirrel(null), [])
 
-  useEffect(() => {
-    if (!watering) return
-    const timer = window.setTimeout(() => setWatering(null), 1050)
-    return () => window.clearTimeout(timer)
-  }, [watering])
-
-  function water(target: BackyardBed | 'vase') {
-    setWatering({ target, beat: ++waterBeat.current })
-    setCanPicked(false)
-    onAction(target === 'vase' ? { type: 'water-vase' } : { type: 'water-bed', bed: target })
-    onSound('watering-can')
-    if (target !== 'vase' && fairOutside(outside) && outside.phase !== 'night') {
-      setVisitedBed(target)
+  const visitWateredBed = useEffectEvent((bed: BackyardBed) => {
+    if (fairOutside(outside) && outside.phase !== 'night') {
+      setVisitedBed(bed)
       flowerVisitor.play(4100)
       discover('flowers')
     }
+  })
+  useEffect(() => {
+    if (watering && watering.target !== 'vase') visitWateredBed(watering.target)
+  }, [watering])
+
+  function water(target: WaterTarget) {
+    setCanPicked(false)
+    onWater(target)
   }
 
   const swingTap = useTouchTap(onSwing)
@@ -379,17 +339,6 @@ export function BackyardItems({ yard, outside, active, rider, swinging, acorn, o
     }
   }
 
-  const bubbleTap = useTouchTap(() => {
-    const batch = Array.from({ length: 5 }, (_, index) => ({
-      id: ++bubbleId.current,
-      x: BUBBLE_BLOWER_X / 15.2 + (index - 2) * 1.85,
-      y: 68 - index % 3 * 6,
-    }))
-    setBubbles(previous => [...previous, ...batch].slice(-MAX_BUBBLES))
-    setBubblePuff(bubbleId.current)
-    onSound('soap')
-  })
-
   function placeFlower(id: number, target: YardPaw | 'vase') {
     setSelectedFlower(null)
     onAction({ type: 'place-flower', id, target })
@@ -405,8 +354,9 @@ export function BackyardItems({ yard, outside, active, rider, swinging, acorn, o
     if (!hit) return null
     const friend = CHARACTERS.find(character => character.id === hit.dataset.resident)?.id
     if (!friend) return null
+    const paw = target?.closest<HTMLElement>('[data-drop-zone="yard-paw"]')?.dataset.side
     const bounds = hit.getBoundingClientRect()
-    return { friend, side: point.x < bounds.left + bounds.width / 2 ? 'left' : 'right' }
+    return { friend, side: paw === 'left' || paw === 'right' ? paw : point.x < bounds.left + bounds.width / 2 ? 'left' : 'right' }
   }
 
   function dropFlower(id: number, target: Element | null, point: Spot) {
@@ -435,18 +385,16 @@ export function BackyardItems({ yard, outside, active, rider, swinging, acorn, o
         aria-label="Sun, make it nighttime" disabled={night} aria-hidden={night || undefined} {...skyTap} />
       <button type="button" className="backyard-control yard-sky-switch" style={area(moon.x - 49, moon.y - 49, 98, 98)}
         aria-label="Moon, bring back daytime" disabled={!night} aria-hidden={!night || undefined} {...skyTap} />
-      {YARD_CLOUDS.map((box, index) => <WeatherCloud key={box[0]} box={box} primary={index === 1} onTap={() => onOutside('weather')} />)}
+      {YARD_CLOUDS.map(cloud => <YardCloudControl key={cloud.delay} cloud={cloud} outside={outside} onTap={() => onOutside(cloud.control)} />)}
       <button type="button" className="backyard-control backyard-ducks" style={area(63, 318, 286, 98)}
         aria-label="Play with the ducks" {...duckTap}><DuckFamily east={ducksEast} /></button>
       <button type="button" className="backyard-control backyard-swing" style={area(512, 169, 170, 218)}
         aria-label="Swing" aria-pressed={swinging} {...swingTap}><BackyardSwing key={rider ?? 'empty'} moving={swinging} /></button>
       <div className="yard-swing-zone" style={area(537, 222, 120, 136)} data-swing-seat="" aria-hidden="true" />
-      <button type="button" className="backyard-control backyard-bubble-blower" style={area(BUBBLE_BLOWER_X - 37, 341, 74, 74)}
-        aria-label="Blow bubbles" {...bubbleTap}><BubbleBlowerArt key={bubblePuff} puff={bubblePuff > 0} /></button>
       <div className="backyard-garden-area" aria-hidden="true" />
       <div className="backyard-garden" data-can-picked={canPicked}>
         {BACKYARD_BEDS.map(bed => <GardenButton key={bed} bed={bed} flowers={yard.beds[bed] ?? 0} canPicked={canPicked}
-          water={watering?.target === bed ? watering.beat : null} onUse={bed => {
+          water={watering?.target === bed ? watering : null} onUse={bed => {
             if (canPicked) water(bed)
             else if (yard.beds[bed] && yard.loose.length < YARD_LIMIT) {
               onAction({ type: 'pick-flower', bed })
@@ -454,23 +402,31 @@ export function BackyardItems({ yard, outside, active, rider, swinging, acorn, o
             }
           }} />)}
       </div>
-      <ShelfItem id="backyard-watering-can" label="Watering can" active={null} enabled base={[918, 427]} pressed={canPicked} className="backyard-watering-can"
+      {!yard.wateringCan && <ShelfItem id="backyard-watering-can" label="Watering can" active={null} enabled base={[918, 427]} pressed={canPicked} className="backyard-watering-can"
         onToggle={() => {
           setSelectedFlower(null)
           setCanPicked(!canPicked)
           if (!canPicked) revealInRoom(items.current?.querySelector('.backyard-garden-area') ?? null)
-        }} onDropTarget={target => {
+        }} onDropTarget={(target, point) => {
           if (target?.closest('[data-drop-zone="yard-vase"]')) water('vase')
           else {
             const picked = target?.closest<HTMLElement>('[data-backyard-bed]')?.dataset.backyardBed
             const bed = BACKYARD_BEDS.find(item => item === picked)
             if (bed) water(bed)
+            else {
+              const paw = dropPaw(target, point)
+              if (paw) {
+                setCanPicked(false)
+                setSelectedFlower(null)
+                onAction({ type: 'hold-can', target: paw })
+              }
+            }
           }
         }}>
         <svg viewBox="0 0 70 54" aria-hidden="true">
           <ellipse cx="36" cy="48" rx="26" ry="4.5" fill="#7b8864" opacity=".35" /><WateringCanShape />
         </svg>
-      </ShelfItem>
+      </ShelfItem>}
       {yard.loose.map(({ id, bed }, index) => <ShelfItem key={id} id={`cut-flower-${id}`}
         label={`Picked ${FLOWER_COLORS[bed].label.toLowerCase()} ${index + 1}`} className="yard-flower"
         base={[935 + index % 5 * 65, index < 5 ? 472 : 504]} active={null} enabled pressed={id === selectedFlower}
@@ -481,7 +437,8 @@ export function BackyardItems({ yard, outside, active, rider, swinging, acorn, o
       <button type="button" className="backyard-control yard-vase" style={area(1265, 308, 78, 98)}
         aria-label={`Flower vase, ${yard.vase.length} of ${YARD_LIMIT} flowers, ${yard.vaseWater ? 'with water' : 'empty of water'}`}
         data-drop-zone="yard-vase" data-vase-water={yard.vaseWater} {...vaseTap}>
-        <VaseArt key={watering?.target === 'vase' ? watering.beat : 'resting'} flowers={yard.vase} watered={yard.vaseWater} pouring={watering?.target === 'vase'} />
+        <VaseArt key={watering?.target === 'vase' ? watering.beat : 'resting'} flowers={yard.vase} watered={yard.vaseWater}
+          pouring={watering?.target === 'vase' && !watering.carrier} />
       </button>
       {!yard.jar && <ShelfItem id="firefly-jar" label={`Firefly jar, ${yard.fireflies.length} of ${YARD_LIMIT} fireflies`} className="yard-jar"
         base={[JAR_X, JAR_BASE]} active={active} enabled onToggle={() => { if (active) holdJar(active) }}
@@ -495,7 +452,7 @@ export function BackyardItems({ yard, outside, active, rider, swinging, acorn, o
         <button type="button" className="backyard-control yard-release" aria-label="Release fireflies" {...lidTap} />
       </div>}
       {!night && fairOutside(outside) && <GardenButterflies />}
-      {flowerVisitor.beat !== null && <PlayMoment key={'flower-' + flowerVisitor.beat} area={[BEDS[visitedBed].center - 24, 271, 55, 62]}
+      {flowerVisitor.beat !== null && <PlayMoment key={'flower-' + flowerVisitor.beat} area={[WATER_TARGETS[visitedBed].x - 24, 271, 55, 62]}
         kind="butterfly" motion="float" />}
     </div>
     {acorn.kind === 'placed' && <div className="shelf-stock backyard-acorn-stock" onKeyDown={event => { if (event.key === 'Escape') setAcornPicked(false) }}>
@@ -520,7 +477,7 @@ export function BackyardItems({ yard, outside, active, rider, swinging, acorn, o
     </div>}
     <div className="backyard-bubbles">{flashes.beat !== null && <FireflyFormation key={flashes.beat} flies={flyShow} />}{firefliesOutside(outside) && FIREFLY_SPOTS.map((_, id) => yard.fireflies.includes(id) ? null
       : <Firefly key={id} id={id} onCatch={() => { onAction({ type: 'catch-firefly', id }); onSound('chime') }} />)}
-      {bubbles.map(bubble => <SoapBubble key={bubble.id} bubble={bubble}
-      onGone={removeBubble} onPop={() => onSound('pop')} />)}</div>
+    </div>
+    <BackyardBubbleMachine onSound={onSound} />
   </>
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backyardState, isBackyardState, updateBackyard, YARD_LIMIT } from './backyard'
+import { backyardState, isBackyardState, nearbyWaterTarget, updateBackyard, YARD_LIMIT } from './backyard'
 
 describe('backyard play', () => {
   it('requires watering to pick flowers and keeps separate ten-flower limits for each paw and the vase', () => {
@@ -50,5 +50,23 @@ describe('backyard play', () => {
     expect(yard.fireflies).toHaveLength(10)
     expect(yard.jar).toBeUndefined()
     expect(updateBackyard(yard, { type: 'release-fireflies' }).fireflies).toEqual([])
+  })
+
+  it('holds the watering can in a free paw and keeps nearby watering targets distinct', () => {
+    const left = { friend: 'mochi', side: 'left' } as const
+    const right = { friend: 'mochi', side: 'right' } as const
+    let yard = updateBackyard(backyardState(), { type: 'hold-jar', target: left })
+    yard = updateBackyard(yard, { type: 'hold-can', target: left })
+    expect(yard.jar).toEqual(left)
+    expect(yard.wateringCan).toEqual(right)
+    expect(isBackyardState(JSON.parse(JSON.stringify(yard)))).toBe(true)
+    expect(isBackyardState({ ...yard, wateringCan: left })).toBe(false)
+    expect(updateBackyard(yard, { type: 'hold-jar', target: right })).toBe(yard)
+    expect(updateBackyard(yard, { type: 'set-down-can' }).wateringCan).toBeUndefined()
+    expect(nearbyWaterTarget({ x: 969, y: 422 })).toBe('daisies')
+    expect(nearbyWaterTarget({ x: 1090, y: 424 })).toBe('tulips')
+    expect(nearbyWaterTarget({ x: 1279, y: 424 })).toBe('vase')
+    expect(nearbyWaterTarget({ x: 810, y: 450 })).toBeNull()
+    expect(nearbyWaterTarget({ x: 969, y: 261 })).toBeNull()
   })
 })

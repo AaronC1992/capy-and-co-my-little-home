@@ -85,7 +85,7 @@ const REPLAY_MOTION: Partial<Record<DiscoveryId, PlayMotion>> = {
   'firefly-show': 'float', shed: 'dash', flowers: 'float', puddles: 'flash', rainbow: 'peek',
   leaves: 'hop', petals: 'fall', sprinkler: 'flash', owl: 'peek', mouse: 'dash',
 }
-const RETIRED_DISCOVERIES = new Set<DiscoveryId>(['bath-duck', 'animal-bubbles', 'boat', 'laundry'])
+const RETIRED_DISCOVERIES = new Set<DiscoveryId>(['bath-duck', 'animal-bubbles', 'boat', 'laundry', 'spoons'])
 
 export function DiscoveryBook({ found, onPlay }: { found: readonly DiscoveryId[]; onPlay: (sound: Sound) => void }) {
   const [replay, setReplay] = useState<{ id: DiscoveryId; beat: number; storyPage: number } | null>(null)

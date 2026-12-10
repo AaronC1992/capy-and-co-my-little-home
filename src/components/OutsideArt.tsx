@@ -12,13 +12,21 @@ export const SEASON_SCENERY = {
 
 type Box = readonly [x: number, y: number, width: number, height: number]
 
-export const YARD_CLOUDS: readonly Box[] = [[239, 83, 130, 35], [506, 68, 126, 36], [1044, 90, 135, 37]]
+export const YARD_CLOUDS = [
+  { control: 'weather', box: [67, 38, 130, 44], delay: -17 },
+  { control: 'season', box: [346, 24, 98, 49], delay: -36 },
+  { control: 'weather', box: [581, 21, 148, 44], delay: -52 },
+  { control: 'season', box: [845, 50, 114, 54], delay: -70 },
+  { control: 'weather', box: [1198, 29, 156, 46], delay: -94 },
+] as const satisfies readonly { control: 'weather' | 'season'; box: Box; delay: number }[]
+export type YardCloud = typeof YARD_CLOUDS[number]
 export const YARD_ORB = [797, 86, 37] as const
 export const YARD_HORIZON = 237
 export const YARD_SKYLINE = [150, 111] as const
 const WINDOW_SKYLINE = [95, 94] as const
 const WINDOW_CLOUDS: readonly Box[] = [[18, 36, 72, 30], [100, 60, 56, 22], [167, 19, 65, 26]]
 const CLOUD = 'M2 28Q2 21 14 20Q17 8 32 11Q42-1 59 4Q70 4 76 15Q93 13 98 24Q105 36 82 37H20Q-1 37 2 28Z'
+const PUFFY_CLOUD = 'M20 44C9 44 3 39 4 32c1-8 8-12 16-12C22 9 31 5 40 7 47 0 59-1 67 5c6 4 9 9 10 15 11-2 23 4 24 13 1 8-6 11-19 11Z'
 
 const SKIES = {
   morning: ['#bbcedd', '#ffe3c6'],
@@ -26,6 +34,20 @@ const SKIES = {
   dusk: ['#a6a5c2', '#f1c3a4'],
   night: ['#354972', '#8792a9'],
 } as const
+
+function cloudTone({ phase, weather }: OutsideConditions) {
+  const fill = phase === 'night' ? (weather === 'storm' ? '#687b97' : '#8d9eb3')
+    : weather === 'storm' ? '#66768e' : weather === 'rain' || weather === 'snow' ? '#9daab4'
+      : weather === 'cloudy' ? '#c8d1d3' : '#fcf5e2'
+  const opacity = weather === 'clear' ? (phase === 'night' ? .62 : .54) : .94
+  return { fill, opacity }
+}
+
+export function YardCloudArt({ control, outside }: { control: YardCloud['control']; outside: OutsideConditions }) {
+  return <svg viewBox={control === 'weather' ? '0 0 104 40' : '0 0 104 48'} preserveAspectRatio="none" aria-hidden="true">
+    <path className="weather-clouds" d={control === 'weather' ? CLOUD : PUFFY_CLOUD} {...cloudTone(outside)} />
+  </svg>
+}
 
 export function skyOrbs(phase: DayPhase, [x, y, radius]: readonly [number, number, number], [sunline, moonline]: readonly [number, number]) {
   const sunY = { morning: (y + sunline) * .5, day: y, dusk: sunline - radius * .23, night: sunline + radius * 1.1 }
@@ -37,9 +59,9 @@ export function skyOrbs(phase: DayPhase, [x, y, radius]: readonly [number, numbe
   }
 }
 
-export function OutdoorSky({ conditions, width, height, horizon, orb, clouds, skyline = WINDOW_SKYLINE }: {
+export function OutdoorSky({ conditions, width, height, horizon, orb, clouds = [], skyline = WINDOW_SKYLINE }: {
   conditions: OutsideConditions; width: number; height: number; horizon: number
-  orb: readonly [x: number, y: number, radius: number]; clouds: readonly Box[]
+  orb: readonly [x: number, y: number, radius: number]; clouds?: readonly Box[]
   skyline?: readonly [number, number]
 }) {
   const id = useId().replace(/:/g, '')
@@ -49,11 +71,8 @@ export function OutdoorSky({ conditions, width, height, horizon, orb, clouds, sk
   const [top, bottom] = phase === 'night' ? SKIES.night : weather === 'storm' ? ['#8996ab', '#c1beb5']
     : weather === 'snow' ? ['#aac3d4', '#e7edeb'] : wet || weather === 'cloudy' ? ['#a5bec7', '#dfded2']
       : sunnySummer ? ['#a6d6df', '#fff0c5'] : SKIES[phase]
-  const cloud = phase === 'night' ? (weather === 'storm' ? '#687b97' : '#8d9eb3')
-    : weather === 'storm' ? '#66768e' : wet ? '#9daab4' : weather === 'cloudy' ? '#c8d1d3' : '#fcf5e2'
   const [, , radius] = orb
   const { sun, moon } = skyOrbs(phase, orb, skyline)
-  const opacity = weather === 'clear' ? (phase === 'night' ? '.62' : '.54') : '.94'
   return <>
     <defs>
       <linearGradient id={`${id}-sky`} x2="0" y2="1">
@@ -85,9 +104,9 @@ export function OutdoorSky({ conditions, width, height, horizon, orb, clouds, sk
           <path d="M11-34Q-13-25-12 0q3 28 34 29Q-6 46-28 24q-20-21-4-44 15-23 43-14Z" fill="#fff0c1" />
         </g>
       </g>
-      <g fill={cloud} opacity={opacity} className="weather-clouds">
+      {clouds.length > 0 && <g className="weather-clouds" {...cloudTone(conditions)}>
         {clouds.map(([x, y, width, height]) => <path key={x} d={CLOUD} transform={`translate(${x} ${y}) scale(${width / 100} ${height / 40})`} />)}
-      </g>
+      </g>}
     </svg>
   </>
 }

@@ -20,7 +20,7 @@ export interface WeatherClock {
   paused?: boolean
 }
 
-export type WeatherControl = 'day-night' | 'morning' | 'weather'
+export type WeatherControl = 'day-night' | 'morning' | 'weather' | 'season'
 
 const LEGACY_DAY = 120_000
 const DAY = 15 * 60_000
@@ -118,12 +118,12 @@ export function changeOutside(clock: WeatherClock, control: WeatherControl, now:
   if (control === 'day-night') {
     return { ...base, dayOffset: conditions.phase === 'night' ? 0 : NIGHT }
   }
+  if (control === 'season') {
+    const nextSeason = (base.offset - base.offset % SEASON + SEASON) % YEAR
+    return { ...base, offset: nextSeason, override: conditions.weather }
+  }
   const weather = WEATHER_OPTIONS[(WEATHER_OPTIONS.indexOf(conditions.weather) + 1) % WEATHER_OPTIONS.length]
-  if (weather !== 'clear') return { ...base, override: weather }
-
-  // When the cloud cycle wraps past snow, start the next season at the same time of day.
-  const nextSeason = (base.offset - base.offset % SEASON + SEASON) % YEAR
-  return { ...base, offset: nextSeason, override: weather }
+  return { ...base, override: weather }
 }
 
 export function fairOutside(conditions: OutsideConditions) {

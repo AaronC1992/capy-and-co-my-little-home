@@ -33,7 +33,7 @@ const HIDING_SPOTS: readonly (readonly [room: RoomId, x: number, y: number])[] =
   ['bathroom', 605, 338], ['bathroom', 1365, 167],
   ['bedroom', 157, 98], ['bedroom', 269, 417], ['bedroom', 473, 352], ['bedroom', 615, 223],
   ['bedroom', 959, 359], ['bedroom', 1240, 376], ['bedroom', 1435, 275],
-  ['kitchen', 112, 94], ['kitchen', 315, 214], ['kitchen', 541, 281], ['kitchen', 780, 230],
+  ['kitchen', 112, 94], ['kitchen', 315, 214], ['kitchen', 541, 236], ['kitchen', 780, 230],
   ['kitchen', 1190, 130], ['kitchen', 1420, 182],
   ['backyard', 58, 337], ['backyard', 275, 310], ['backyard', 348, 246], ['backyard', 746, 232],
   ['backyard', 1000, 241], ['backyard', 1454, 218],

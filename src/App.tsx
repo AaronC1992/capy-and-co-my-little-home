@@ -6,9 +6,13 @@ import { wholeHeadRinse } from './game/hairSprayer'
 import { BACKYARD_MOCHI_START, BATHROOM_MOCHI_START, DEFAULT_POSITIONS, homeReducer, PLUSHIES, ROOM_PLUSHIES, releasePlushies, residentsInRoom, wakeResident } from './game/home'
 import type { HomeState, PlushieId } from './game/home'
 import { DISCOVERY_STICKERS, discoveriesWith, FAVORITE_FLAVORS, MOUSE_TRAIL, secretRecipe } from './game/discoveries'
-import type { DiscoveryId, Picnic } from './game/discoveries'
-import { backyardState, updateBackyard } from './game/backyard'
-import type { BackyardAction } from './game/backyard'
+import type { DiscoveryId } from './game/discoveries'
+import { FRESH_PICNIC, packPicnicItem, placePicnic, takePicnicItem } from './game/picnic'
+import type { PicnicDrop } from './game/picnic'
+import { PicnicBasket } from './components/PicnicBasket'
+import { HeldWaterStream } from './components/YardWateringCan'
+import { backyardState, nearbyWaterTarget, updateBackyard, WATERING_TIME, WATER_TARGETS } from './game/backyard'
+import type { BackyardAction, WaterTarget, YardPaw, YardWatering } from './game/backyard'
 import { changeOutside, fairOutside, firefliesOutside, newWeatherClock, outsideAt, pauseWeather } from './game/weather'
 import type { WeatherControl } from './game/weather'
 import { BAKE_TIME, EMPTY_KITCHEN, isSmoothie, migrateKitchen, takeServingPiece } from './game/kitchen'
@@ -86,9 +90,12 @@ const browserStorage: StoragePort = {
   setItem: (key, value) => localStorage.setItem(key, value),
 }
 
-function returnYardJar(home: HomeState, friend: CharacterId): HomeState {
+function returnYardTools(home: HomeState, friend: CharacterId): HomeState {
   const yard = home.backyard
-  return yard?.jar?.friend === friend ? { ...home, backyard: updateBackyard(yard, { type: 'set-down-jar' }) } : home
+  if (!yard) return home
+  const afterJar = yard.jar?.friend === friend ? updateBackyard(yard, { type: 'set-down-jar' }) : yard
+  const afterCan = afterJar.wateringCan?.friend === friend ? updateBackyard(afterJar, { type: 'set-down-can' }) : afterJar
+  return afterCan === yard ? home : { ...home, backyard: afterCan }
 }
 
 function clockFor(home: HomeState, now: number) {
@@ -141,12 +148,16 @@ export default function App() {
   const firefliesOut = firefliesOutside(outside)
   const kitchen = useMemo(() => migrateKitchen(home.kitchen) ?? EMPTY_KITCHEN, [home.kitchen])
   const ovenEndsAt = kitchen.baking?.phase === 'baking' ? kitchen.baking.endsAt : null
+  const jellyEndsAt = kitchen.jelly?.phase === 'chilling' ? kitchen.jelly.endsAt : null
   const fireplaceOn = home.fireplaceOn !== false
   const curtainsClosed = home.curtainsClosed === true
   const [blenderRunning, setBlenderRunning] = useState(false)
   const [sinkRunning, setSinkRunning] = useState(false)
   const [yardSwing, setYardSwing] = useState<{ rider: CharacterId | null; moving: boolean }>({ rider: null, moving: false })
   const [yardAcorn, setYardAcorn] = useState<YardAcorn>(FRESH_ACORN)
+  const [yardWatering, setYardWatering] = useState<YardWatering | null>(null)
+  const wateringBeat = useRef(0)
+  const lastWaterTarget = useRef<WaterTarget | null>(null)
   const [pondSwimmers, setPondSwimmers] = useState<PondSwimmers>({})
   const [friendPlays, setFriendPlays] = useState<FriendPlays>({})
   const [ballReaction, setBallReaction] = useState<BallReaction | null>(null)
@@ -154,6 +165,11 @@ export default function App() {
   const friendPlaySequence = useRef(0)
   const friendPlayTimers = useRef(new Map<CharacterId, ReturnType<typeof setTimeout>>())
   const yard = useMemo(() => backyardState(home.backyard, home.backyardFlowers), [home.backyard, home.backyardFlowers])
+  useEffect(() => {
+    if (!yardWatering) return
+    const timer = window.setTimeout(() => setYardWatering(null), WATERING_TIME)
+    return () => window.clearTimeout(timer)
+  }, [yardWatering])
   const [danceSeed, setDanceSeed] = useState(newDanceSeed)
   const [hugs, setHugs] = useState<Hugs>({})
   const [servings, setServings] = useState<Servings>({})
@@ -201,11 +217,9 @@ export default function App() {
   useRoomLoop(audio, 'bath-faucet', audibleRoom && home.room === 'bathroom' && bathWater !== null)
   useRoomLoop(audio, 'crickets', audibleRoom && home.room === 'backyard' && firefliesOut)
   const outdoors = home.room === 'backyard'
-  const outdoorCutoff = outdoors ? 18000 : 1150
-  const seasonalLevel = (outside.phase === 'night' ? .27 : 1) * (outside.weather === 'rain' || outside.weather === 'storm' ? .32 : 1)
-  const wetWeather = outside.weather === 'rain' || outside.weather === 'storm'
-  useOutdoorLoop(audio, audibleRoom && outdoors ? `season-${outside.season}` : null, seasonalLevel * .4, outdoorCutoff)
-  useOutdoorLoop(audio, audibleRoom && (outdoors || wetWeather) ? `weather-${outside.weather}` : null, outdoors ? .35 : .05, outdoorCutoff)
+  const weather = outside.weather
+  const wetWeather = weather === 'rain' || weather === 'storm'
+  useOutdoorLoop(audio, audibleRoom && wetWeather ? `weather-${weather}` : null, outdoors ? .35 : .05, outdoors ? 18000 : 1150)
   const hugTimers = useRef(new Map<CharacterId, ReturnType<typeof setTimeout>>())
   const hugCount = useRef(0)
   const feedingTimers = useRef(new Map<CharacterId, ReturnType<typeof setTimeout>>())
@@ -397,6 +411,14 @@ export default function App() {
     return () => window.clearTimeout(timer)
   }, [audio, audibleRoom, home.room, ovenEndsAt])
 
+  useEffect(() => {
+    if (jellyEndsAt === null) return
+    const timer = window.setTimeout(() => {
+      setHome(previous => homeReducer(previous, { type: 'prepare', action: { type: 'finish-jelly', now: Math.max(jellyEndsAt, Date.now()) } }, null))
+    }, Math.max(0, jellyEndsAt - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [jellyEndsAt])
+
   function toggleSound() {
     setAudioError(null)
     if (!sound) void audio.play().catch(soundFailure)
@@ -443,7 +465,11 @@ export default function App() {
 
   function changeRoom(room: typeof home.room) {
     if (room === home.room) return
-    if (home.room === 'backyard') setYardAcorn(FRESH_ACORN)
+    if (home.room === 'backyard') {
+      setYardAcorn(FRESH_ACORN)
+      setYardWatering(null)
+      lastWaterTarget.current = null
+    }
     audio.stopActionSounds()
     const now = Date.now()
     setOutsideNow(now)
@@ -542,14 +568,14 @@ export default function App() {
         ? { ...next, secretRecipes: [...(previous.secretRecipes ?? []), secret], discoveries: discoveriesWith(previous.discoveries, ['recipes']) } : next
     })
     switch (action.type) {
-      case 'pour': case 'pour-batter': playRoomCue('pour'); break
+      case 'pour': case 'pour-batter': case 'brew': playRoomCue('pour'); break
       case 'chop': playRoomCue('chop'); break
       case 'plate-whole': case 'plate-slice': case 'finish-plate': case 'add-baking': case 'collect-baking': case 'load-board': case 'add':
         playRoomCue('food'); break
       case 'clear': case 'clear-board': case 'clear-baking': playSound('pop'); break
       case 'scrub-pan': playSound('soap'); break
       case 'rinse-pan': playSound('pop'); break
-      case 'make-jelly': case 'warm-drink': case 'use-baking-tool': playRoomCue('food'); break
+      case 'add-jelly': case 'chill-jelly': case 'use-baking-tool': playRoomCue('food'); break
     }
   }
 
@@ -581,39 +607,51 @@ export default function App() {
     }, MEAL_TIME))
   }
 
-  function packPicnic(id?: number) {
+  const picnic = home.picnic ?? FRESH_PICNIC
+
+  function packPicnic(id: number) {
+    const item = kitchen.ready.find(entry => entry.id === id)
+    if (!item || packPicnicItem(picnic, item.snack) === picnic) return
     setHome(previous => {
       const kitchen = previous.kitchen
-      if (!kitchen) return previous
-      const basket = { ...previous.picnic }
-      const picked = id === undefined ? [kitchen.ready.find(item => item.snack.kind !== 'drink'), kitchen.ready.find(item => item.snack.kind === 'drink')]
-        : [kitchen.ready.find(item => item.id === id)]
-      const packed = picked.flatMap(item => {
-        if (!item) return []
-        const kind = item.snack.kind === 'drink' ? 'drink' : 'food'
-        if (basket[kind]) return []
-        basket[kind] = item.snack
-        return [item.id]
-      })
-      if (!packed.length) return previous
-      return { ...previous, picnic: basket, kitchen: { ...kitchen, ready: kitchen.ready.filter(item => !packed.includes(item.id)) } }
+      if (!kitchen || previous.room !== 'kitchen') return previous
+      const item = kitchen.ready.find(entry => entry.id === id)
+      if (!item) return previous
+      const basket = previous.picnic ?? FRESH_PICNIC
+      const packed = packPicnicItem(basket, item.snack)
+      return packed === basket ? previous
+        : { ...previous, picnic: packed, kitchen: { ...kitchen, ready: kitchen.ready.filter(entry => entry.id !== id) } }
     })
     playSound('pop')
   }
 
-  function sharePicnic(course: keyof Picnic, recipient: CharacterId, piece?: number) {
-    const snack = home.picnic?.[course]
-    if (!snack || !residents.includes(recipient)) return
-    const portion = takeServingPiece(snack, piece)
+  const dropPicnic: PicnicDrop = (position, recipient) => {
+    setHome(previous => ({
+      ...previous, picnic: placePicnic(previous.picnic ?? FRESH_PICNIC, previous.room, position,
+        recipient && residents.includes(recipient) ? recipient : null),
+    }))
+    playSound('pop')
+  }
+
+  function togglePicnic() {
+    if ('holder' in picnic.location || picnic.location.room !== home.room) return
+    if (!picnic.location.open && picnic.contents.length) discover('picnic', 'pop')
+    else playSound('pop')
+    setHome(previous => {
+      const basket = previous.picnic ?? FRESH_PICNIC
+      const { location } = basket
+      if ('holder' in location || location.room !== previous.room) return previous
+      return { ...previous, picnic: { ...basket, location: { ...location, open: !location.open } } }
+    })
+  }
+
+  function sharePicnic(id: number, recipient: CharacterId, piece?: number) {
+    if (!residents.includes(recipient)) return
+    const portion = takePicnicItem(picnic, id, piece)
     if (!portion) return
     setHome(previous => {
-      const ready = previous.picnic?.[course]
-      const result = ready && takeServingPiece(ready, piece)
-      if (!result) return previous
-      const picnic = { ...previous.picnic }
-      if (result.remaining) picnic[course] = result.remaining
-      else delete picnic[course]
-      return { ...previous, picnic }
+      const result = previous.picnic && takePicnicItem(previous.picnic, id, piece)
+      return result ? { ...previous, picnic: result.picnic } : previous
     })
     serveMeal(portion.meal, recipient)
   }
@@ -817,7 +855,7 @@ export default function App() {
     })
   }
 
-  function moveResident(character: CharacterId, position: Spot, surface: ResidentSurface) {
+  function moveResident(character: CharacterId, position: Spot, surface: ResidentSurface, feet?: Spot) {
     if (surface === 'bath') {
       setBather(character)
       if (rinse?.recipient === character) setRinse(null)
@@ -826,6 +864,7 @@ export default function App() {
     }
     if (bather === character) setBather(null)
     if (surface === 'swing') {
+      if (yard.wateringCan?.friend === character) lastWaterTarget.current = null
       leavePond(character)
       setYardSwing({ rider: character, moving: true })
       setDreams(previous => ({ ...previous, [character]: 'sleepy-capy' }))
@@ -834,6 +873,7 @@ export default function App() {
     }
     if (yardSwing.rider === character) setYardSwing({ rider: null, moving: false })
     if (surface && typeof surface === 'object' && 'pond' in surface) {
+      if (yard.wateringCan?.friend === character) lastWaterTarget.current = null
       setPondSwimmers(previous => ({ ...previous, [character]: surface.pond }))
       setDreams(previous => ({ ...previous, [character]: 'puddles' }))
       playSound('wash')
@@ -853,9 +893,11 @@ export default function App() {
     })
     if (surface === 'shower') startShower(character)
     else if (rinse?.recipient === character) setRinse(null)
+    const watered = home.room === 'backyard' && feet && yard.wateringCan?.friend === character
+      ? waterNearCharacter(yard.wateringCan, feet) : false
     if (surfacePlay) playInYard(surfacePlay, character)
     else if (bedSide) discover('dream', 'chime')
-    else if (!surface && friendPlays[character]?.kind !== 'greetings') {
+    else if (!watered && !surface && friendPlays[character]?.kind !== 'greetings') {
       const neighbor = residents.find(id => {
         if (id === character || id === bather || pondSwimmers[id] || yardSwing.rider === id || home.sleepers?.includes(id)) return false
         const spot = positions?.[id] ?? DEFAULT_POSITIONS[id]
@@ -882,6 +924,10 @@ export default function App() {
 
   function removeResident(character: CharacterId) {
     const hasAnotherRoom = locations[character].some(room => room !== home.room)
+    if (yard.wateringCan?.friend === character) {
+      lastWaterTarget.current = null
+      setYardWatering(previous => previous?.carrier?.friend === character ? null : previous)
+    }
     if (bather === character) setBather(null)
     if (!hasAnotherRoom) setBathTowels(previous => {
       const next = { ...previous }
@@ -901,7 +947,11 @@ export default function App() {
     leavePond(character)
     setHome(previous => {
       const next = home.room === 'bedroom' ? wakeResident(previous, character) : previous
-      return hasAnotherRoom ? next : releasePlushies(returnYardJar(next, character), character)
+      if (hasAnotherRoom) return next
+      const released = releasePlushies(returnYardTools(next, character), character)
+      const basket = released.picnic
+      return basket && 'holder' in basket.location && basket.location.holder === character
+        ? { ...released, picnic: placePicnic(basket, released.room, { x: 780, y: 470 }, null) } : released
     })
     endHug(character)
     if (feedingTimers.current.has(character)) endServing(character)
@@ -915,6 +965,10 @@ export default function App() {
   }
 
   function yardAction(action: BackyardAction) {
+    if (action.type === 'hold-can' || action.type === 'set-down-can') {
+      lastWaterTarget.current = null
+      setYardWatering(previous => previous?.carrier ? null : previous)
+    }
     const now = Date.now()
     setHome(previous => homeReducer(previous, { type: 'backyard', action,
       firefliesOut: action.type === 'catch-firefly' && firefliesOutside(outsideAt(clockFor(previous, now), now)) }, null))
@@ -926,24 +980,41 @@ export default function App() {
     }
   }
 
+  function waterYard(target: WaterTarget, carrier?: YardPaw, direction?: YardPaw['side']) {
+    setYardWatering({ target, beat: ++wateringBeat.current, carrier, direction })
+    yardAction(target === 'vase' ? { type: 'water-vase' } : { type: 'water-bed', bed: target })
+    playSound('watering-can')
+  }
+
+  function waterNearCharacter(carrier: YardPaw, feet: Spot) {
+    const target = nearbyWaterTarget(feet)
+    if (target === lastWaterTarget.current) return false
+    lastWaterTarget.current = target
+    if (!target) return false
+    const across = WATER_TARGETS[target].x - feet.x
+    const direction = Math.abs(across) < 9 ? carrier.side : across < 0 ? 'left' : 'right'
+    waterYard(target, carrier, direction)
+    return true
+  }
+
   function tapOutside(control: WeatherControl) {
     const now = Date.now()
     setOutsideNow(now)
     setHome(previous => ({ ...previous, weatherClock: changeOutside(clockFor(previous, now), control, now) }))
-    playSound('chime')
+    if (control === 'day-night') playSound('chime')
   }
 
   const roomItems = home.room === 'kitchen' ? <KitchenItems active={state.active} kitchen={kitchen} sinkRunning={sinkRunning} onToggleSink={() => setSinkRunning(running => !running)}
-    onPrepare={prepareFood} onServe={serve} onBlendRunning={setBlenderRunning} secrets={home.secretRecipes} picnic={home.picnic}
+    onPrepare={prepareFood} onServe={serve} onBlendRunning={setBlenderRunning} secrets={home.secretRecipes}
     magnets={home.letterMagnets ?? []} onMoveMagnet={magnet => setHome(previous => ({
       ...previous, letterMagnets: placeMagnet(previous.letterMagnets ?? [], magnet),
       discoveries: discoveriesWith(previous.discoveries, ['magnets']),
     }))}
-    tools={home.bakingTools} onFindTool={findBakingTool} onPack={packPicnic} discover={discover} notes={playNotes} />
+    tools={home.bakingTools} onFindTool={findBakingTool} onPack={packPicnic} discover={discover} />
     : home.room === 'backyard' ? <BackyardItems yard={yard} outside={outside} active={state.active} rider={yardSwing.rider} swinging={yardSwing.moving}
       acorn={yardAcorn} onAcorn={setYardAcorn}
       onSwing={() => { if (!yardSwing.moving) playSound('boing'); setYardSwing(swing => ({ ...swing, moving: !swing.moving })) }}
-      onAction={yardAction} onOutside={tapOutside} onSound={playSound} discover={discover} />
+      onAction={yardAction} onOutside={tapOutside} onSound={playSound} discover={discover} watering={yardWatering} onWater={waterYard} />
     : home.room === 'bathroom' ? <><BathSupplies active={state.active} onWork={workOnHair} onFlutter={setShelfFlutter} looks={state.looks} graphics={graphics.quality} fps={graphics.fps}
       heldTool={heldShelfTool} onToggle={toggleShelfTool} onOpenSprays={() => setModal('spray')} onOpenUpdos={openUpdos}
       makeupJob={makeupJob} polish={polish} blush={blush} onOpenMakeup={() => setModal('makeup')}
@@ -967,10 +1038,10 @@ export default function App() {
         <BedroomPuppets active={state.active} puppets={sockPuppets} discover={discover} onDrag={setDraggingPuppet}
           onRelease={() => setSockPuppets(releaseSockPuppets)} onPlace={placeSockPuppet}
           onEquip={(id, recipient, hand) => setSockPuppets(previous => putOnSockPuppet(previous, id, recipient, hand))} /></>
-        : home.room === 'backyard' ? <YardDiscoveries discover={discover} outside={outside} active={state.active} look={look}
-          picnic={home.picnic} onPicnic={sharePicnic} onPlay={playInYard} /> : null
+        : home.room === 'backyard' ? <YardDiscoveries discover={discover} outside={outside} active={state.active} look={look} onPlay={playInYard} /> : null
   const furniture = <><RoomLamps room={home.room} off={home.lampsOff} onToggle={lamp => setHome(previous => homeReducer(previous, { type: 'lamp', lamp }, null))} />
     <RoomPlushies room={home.room} active={state.active} held={home.plushies ?? {}} onTake={letGoPlush} />{roomItems}{extraPlay}
+    <PicnicBasket picnic={picnic} room={home.room} active={state.active} onDrop={dropPicnic} onToggle={togglePicnic} onServe={sharePicnic} />
     {home.room === 'living-room' && <LivingBall active={state.active} onPlay={setBallReaction} onSound={playSound} />}
     {home.room !== 'kitchen' && <div className="shelf-stock discovery-stock">
       <HiddenBakingTool key={home.room} room={home.room} found={home.bakingTools} onFind={findBakingTool} />
@@ -1004,10 +1075,13 @@ export default function App() {
         playSound('wash')
       }}
       backyard={yard} backyardDropTargets={home.room === 'backyard'} swingRider={yardSwing.rider} swingMoving={yardSwing.moving} onBackyardAction={yardAction}
+      yardWatering={yardWatering}
       ballReaction={ballReaction}
       pondSwimmers={pondSwimmers} friendPlays={friendPlays} dreams={dreams}
+      picnicHolder={'holder' in picnic.location ? picnic.location.holder : undefined} onDropPicnic={dropPicnic}
       onLiftFromSwing={() => setYardSwing(swing => ({ ...swing, moving: false }))}
       sleepers={home.room === 'bedroom' ? home.sleepers : undefined} holdings={holdings} hugs={hugs} dances={dances} onLetGoPlush={(plush, _from, to) => letGoPlush(plush, to)} />
+      {home.room === 'backyard' && yardWatering?.carrier && <HeldWaterStream key={yardWatering.beat} watering={yardWatering} />}
       {sprayCans}</>
   }
 

@@ -7,6 +7,7 @@ import { freshNails, isNails } from './nails'
 import { freshHome, isHomeState, isLegacyHomeState, isRoom, normalizePlushies, ORIGINAL_RESIDENTS, ROOMS, residentsInRoom, widenPositions } from './home'
 import type { HomeState, ResidentRooms, RoomId } from './home'
 import { migrateKitchen } from './kitchen'
+import { migratePicnic } from './picnic'
 import { migrateWeatherClock } from './weather'
 
 export const STORAGE_KEY = 'capy-and-co:v1'
@@ -217,6 +218,7 @@ export function loadGame(storage: StoragePort): { data: SavedGame; error: string
       if (Array.isArray(home.discoveries)) {
         home.discoveries = home.discoveries.filter((id: unknown) => id !== 'toy-play' && id !== 'parade' && id !== 'projector' && id !== 'penguin')
       }
+      if (home.picnic !== undefined) home.picnic = migratePicnic(home.picnic) ?? home.picnic
       if (typeof parsed.version === 'number' && parsed.version >= 10 && parsed.version < 16 && home.kitchen !== undefined) {
         home.kitchen = migrateKitchen(home.kitchen, true)
       }
@@ -224,6 +226,10 @@ export function loadGame(storage: StoragePort): { data: SavedGame; error: string
     }
     if (!isSave(parsed)) throw new Error('The saved salon data has an invalid format.')
     let saved = normalizePlushies(readHome(parsed.home))
+    if (saved.kitchen) {
+      const kitchen = migrateKitchen(saved.kitchen)
+      if (kitchen && kitchen !== saved.kitchen) saved = { ...saved, kitchen }
+    }
     if (saved.weatherClock && saved.weatherClock.dayOffset === undefined) {
       saved = { ...saved, weatherClock: migrateWeatherClock(saved.weatherClock, Date.now(), parsed.version < 18) }
     }

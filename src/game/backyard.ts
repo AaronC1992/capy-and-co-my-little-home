@@ -5,6 +5,27 @@ export const BACKYARD_BEDS = ['daisies', 'tulips', 'sunflowers'] as const
 export type BackyardBed = typeof BACKYARD_BEDS[number]
 export type PawSide = 'left' | 'right'
 export type YardPaw = { friend: CharacterId; side: PawSide }
+export type WaterTarget = BackyardBed | 'vase'
+export type YardWatering = { target: WaterTarget; beat: number; carrier?: YardPaw; direction?: PawSide }
+export const WATERING_TIME = 1050
+export const WATER_TARGETS: Record<WaterTarget, Spot> = {
+  daisies: { x: 955, y: 342 }, tulips: { x: 1074, y: 342 },
+  sunflowers: { x: 1193, y: 342 }, vase: { x: 1305, y: 361 },
+}
+
+export function nearbyWaterTarget(feet: Spot): WaterTarget | null {
+  let nearest: WaterTarget | null = null
+  let distance = Infinity
+  for (const target of [...BACKYARD_BEDS, 'vase'] as const) {
+    const { x, y } = WATER_TARGETS[target]
+    const across = Math.abs(x - feet.x), down = feet.y - y
+    if (across > 92 || down < -24 || down > 125) continue
+    const score = Math.hypot(across, (down - 54) * .42)
+    if (score < distance) { nearest = target; distance = score }
+  }
+  return nearest
+}
+
 type FlowerTray = { id: number; bed: BackyardBed }
 export type YardBouquets = Partial<Record<PawSide, readonly BackyardBed[]>>
 export type BackyardHolding = { bouquets?: YardBouquets; jarSide?: PawSide; fireflies: readonly number[] }
@@ -31,6 +52,7 @@ export interface BackyardState {
   vaseWater: boolean
   fireflies: readonly number[]
   jar?: YardPaw
+  wateringCan?: YardPaw
 }
 
 export type BackyardAction =
@@ -43,6 +65,8 @@ export type BackyardAction =
   | { type: 'release-fireflies' }
   | { type: 'hold-jar'; target: YardPaw }
   | { type: 'set-down-jar' }
+  | { type: 'hold-can'; target: YardPaw }
+  | { type: 'set-down-can' }
 
 const EMPTY_BACKYARD: BackyardState = {
   beds: {}, loose: [], nextFlower: 1, bouquets: {}, vase: [], vaseWater: false, fireflies: [],
@@ -86,7 +110,8 @@ export function updateBackyard(state: BackyardState, action: BackyardAction, fir
     case 'place-flower': {
       const flower = state.loose.find(item => item.id === action.id)
       const flowers = flowersAt(state, action.target)
-      if (!flower || flowers.length >= YARD_LIMIT || (action.target !== 'vase' && samePaw(action.target, state.jar))) return state
+      if (!flower || flowers.length >= YARD_LIMIT || (action.target !== 'vase' &&
+        (samePaw(action.target, state.jar) || samePaw(action.target, state.wateringCan)))) return state
       return changeFlowers({ ...state, loose: state.loose.filter(item => item.id !== action.id) }, action.target, [...flowers, flower.bed])
     }
     case 'take-flower': {
@@ -100,10 +125,22 @@ export function updateBackyard(state: BackyardState, action: BackyardAction, fir
         ? { ...state, fireflies: [...state.fireflies, action.id] } : state
     case 'release-fireflies': return state.fireflies.length ? { ...state, fireflies: [] } : state
     case 'hold-jar':
-      return flowersAt(state, action.target).length || samePaw(action.target, state.jar) ? state : { ...state, jar: action.target }
+      return flowersAt(state, action.target).length || samePaw(action.target, state.jar) || samePaw(action.target, state.wateringCan)
+        ? state : { ...state, jar: action.target }
+    case 'hold-can': {
+      const first = action.target
+      const other: YardPaw = { friend: first.friend, side: first.side === 'left' ? 'right' : 'left' }
+      const paw = [first, other].find(target => !flowersAt(state, target).length && !samePaw(target, state.jar))
+      return !paw || samePaw(paw, state.wateringCan) ? state : { ...state, wateringCan: paw }
+    }
     case 'set-down-jar': {
       if (!state.jar) return state
       const { jar: _, ...rest } = state
+      return rest
+    }
+    case 'set-down-can': {
+      if (!state.wateringCan) return state
+      const { wateringCan: _, ...rest } = state
       return rest
     }
   }
@@ -118,7 +155,7 @@ const flowerList = (value: unknown): value is BackyardBed[] => Array.isArray(val
 
 export function isBackyardState(value: unknown): value is BackyardState {
   if (!record(value)) return false
-  const { night, beds, loose, nextFlower, bouquets, vase, vaseWater, fireflies, jar } = value
+  const { night, beds, loose, nextFlower, bouquets, vase, vaseWater, fireflies, jar, wateringCan } = value
   if ((night !== undefined && typeof night !== 'boolean') || typeof vaseWater !== 'boolean' || !flowerList(vase)) return false
   if (!record(beds) || !Object.entries(beds).every(([bed, count]) => isBed(bed) && boundedCount(count, FLOWERS_PER_BED))) return false
   if (!boundedCount(nextFlower, Number.MAX_SAFE_INTEGER) || nextFlower < 1 || !Array.isArray(loose) || loose.length > YARD_LIMIT
@@ -128,9 +165,12 @@ export function isBackyardState(value: unknown): value is BackyardState {
     && Object.entries(paws).every(([side, flowers]) => isSide(side) && flowerList(flowers)))) return false
   if (!Array.isArray(fireflies) || fireflies.length > YARD_LIMIT || !fireflies.every(id => boundedCount(id, YARD_LIMIT - 1))
     || new Set(fireflies).size !== fireflies.length) return false
-  if (jar === undefined) return true
-  if (!record(jar) || !isFriend(jar.friend) || !isSide(jar.side)) return false
-  const paws = bouquets[jar.friend]
-  const held = record(paws) ? paws[jar.side] : undefined
-  return !Array.isArray(held) || held.length === 0
+  for (const tool of [jar, wateringCan]) {
+    if (tool === undefined) continue
+    if (!record(tool) || !isFriend(tool.friend) || !isSide(tool.side)) return false
+    const paws = bouquets[tool.friend]
+    const held = record(paws) ? paws[tool.side] : undefined
+    if (Array.isArray(held) && held.length) return false
+  }
+  return !record(jar) || !record(wateringCan) || jar.friend !== wateringCan.friend || jar.side !== wateringCan.side
 }

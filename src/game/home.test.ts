@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { freshHome, homeReducer, isHomeState, plushieHeldBy, releasePlushies, roomPosition, SNACKS } from './home'
 import { DANCES, danceAssignments } from './dances'
 import { CHARACTERS } from './model'
-import { BAKE_RECIPES, BAKE_TIME, BLEND_TIME, EMPTY_KITCHEN, MAX_BAKING_FLAVORS, MAX_INGREDIENTS, MAX_READY_SERVINGS, POUR_SPOT, bakingFlavors, blendProgress, blenderDrink, drinkBandColors, drinkColor, isKitchenState, isSmoothie, prepareKitchen, servingName } from './kitchen'
+import { BAKE_RECIPES, BAKE_TIME, BLEND_TIME, BREW_SPOTS, CHILL_TIME, EMPTY_KITCHEN, MAX_BAKING_FLAVORS, MAX_INGREDIENTS, MAX_READY_SERVINGS, POUR_SPOT, bakingFlavors, blendProgress, blenderDrink, drinkBandColors, drinkColor, isKitchenState, isSmoothie, prepareKitchen, servingName } from './kitchen'
 import type { Recipe } from './kitchen'
 
 describe('household rooms and activities', () => {
@@ -28,6 +28,39 @@ describe('household rooms and activities', () => {
     expect(isSmoothie(drink)).toBe(true)
     expect(servingName(drink)).toBe('Smoothie')
     expect(drinkColor(drink.ingredients)).toBe('rgb(163, 145, 150)')
+  })
+
+  it('brews both hot drinks and frees an appliance when its cup moves away', () => {
+    const tea = { type: 'brew', brew: 'tea' } as const
+    let kitchen = prepareKitchen(EMPTY_KITCHEN, tea)
+    expect(kitchen.ready[0].position).toEqual(BREW_SPOTS.tea)
+    expect(prepareKitchen(kitchen, tea)).toBe(kitchen)
+    kitchen = prepareKitchen(kitchen, { type: 'brew', brew: 'coffee' })
+    const position = { x: 585, y: 400 }
+    kitchen = prepareKitchen(kitchen, { type: 'move-serving', id: 1, position })
+    kitchen = prepareKitchen(kitchen, tea)
+    expect(kitchen.ready.map(({ snack }) => servingName(snack))).toEqual(['Tea', 'Coffee', 'Tea'])
+    expect(kitchen.ready.map(item => item.position)).toEqual([position, BREW_SPOTS.coffee, BREW_SPOTS.tea])
+    expect(isKitchenState(JSON.parse(JSON.stringify(kitchen)))).toBe(true)
+  })
+
+  it('requires gelatin and water, chills between room changes, and uses the chosen fruit', () => {
+    let kitchen = prepareKitchen(EMPTY_KITCHEN, { type: 'add-jelly', ingredient: 'gelatin' })
+    expect(prepareKitchen(kitchen, { type: 'chill-jelly', now: 200 })).toBe(kitchen)
+    expect(prepareKitchen(kitchen, { type: 'add-baking', ingredient: 'gelatin' })).toBe(kitchen)
+    kitchen = prepareKitchen(kitchen, { type: 'add-jelly', ingredient: 'water' })
+    kitchen = prepareKitchen(kitchen, { type: 'load-board', ingredient: 'strawberry' })
+    kitchen = prepareKitchen(kitchen, { type: 'chop' })
+    kitchen = prepareKitchen(kitchen, { type: 'add-jelly', ingredient: 'strawberry', fromBoard: { slice: 1 } })
+    expect(kitchen.board?.slices).toEqual([0, 2])
+    kitchen = prepareKitchen(kitchen, { type: 'chill-jelly', now: 200 })
+    expect(isKitchenState(JSON.parse(JSON.stringify(kitchen)))).toBe(true)
+    expect(prepareKitchen(kitchen, { type: 'finish-jelly', now: 199 + CHILL_TIME })).toBe(kitchen)
+    expect(prepareKitchen(kitchen, { type: 'collect-jelly' })).toBe(kitchen)
+    const home = homeReducer({ ...freshHome(), kitchen }, { type: 'prepare', action: { type: 'finish-jelly', now: 200 + CHILL_TIME } }, null)
+    const collected = prepareKitchen(home.kitchen!, { type: 'collect-jelly' })
+    expect(collected.ready[0].snack).toEqual({ kind: 'jelly', ingredients: ['strawberry'] })
+    expect(collected.jelly).toBeUndefined()
   })
   it('keeps the fireplace and curtains set when changing rooms without a resident', () => {
     const house = freshHome()

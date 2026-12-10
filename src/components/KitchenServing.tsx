@@ -4,6 +4,7 @@ import { secretRecipe } from '../game/discoveries'
 import type { Drink, ServedSnack, Snack } from '../game/home'
 import { bakedPieces, bakingFlavors, blenderOnly, drinkBandColors, drinkColor, isPortionedBake } from '../game/kitchen'
 import type { BakeStyle, BakedServing, DrinkServing, Ingredient, PortionedBake, PreparedServing, Recipe } from '../game/kitchen'
+import type { WarmBrew } from '../game/kitchen'
 import { CookieOutline, SunStamp } from './BakingToolArt'
 import { PlayDrawing } from './DiscoveryArt'
 
@@ -121,6 +122,13 @@ function IngredientShape({ ingredient }: { ingredient: Ingredient }) {
       return <><path d="M-16-25h32l3 38q-19 7-38 0Z" fill="#efb5b5" stroke="#a96e70" />
         <path d="M-18-26q18-5 36 0v7h-36Z" fill="#fff0e4" stroke="#a96e70" />
         <path d="m-9-1 9-5 9 5v9l-9 5-9-5Z" fill="#fff1e8" stroke="#cb9297" /><path d="m-9-1 9 5 9-5M0 4v9" fill="none" stroke="#cb9297" /></>
+    case 'gelatin':
+      return <g stroke="#a86176">
+        <path d="M-19-29h38l-2 7 2 36h-38l2-36Z" fill="#eca7b9" />
+        <path d="M-18-23h36m-36 31h36" fill="none" stroke="#ffdfd7" />
+        <path d="M-11 2q3-3 5-12 6 2 12 0 2 9 5 12-11 6-22 0Z" fill="#d86a8a" strokeWidth="1.5" />
+        <path d="M-4-6-6 0m6-7v8m4-7 2 6" stroke="#f4aabe" strokeWidth="1.5" />
+      </g>
     case 'egg':
       return <><path d="M0-29c-9 0-17 16-17 29s7 17 17 17S17 11 17 0 9-29 0-29Z" fill="#efc49c" stroke="#b28666" />
         <path d="M-10-4q0-9 6-15" stroke="#ffe9ce" fill="none" /><path d="M6 5h.1m3-8h.1m-5 11h.1" stroke="#cf996f" /></>
@@ -221,13 +229,21 @@ export function KnifeArt({ resting = false }: { resting?: boolean }) {
   </svg>
 }
 
-function BakedBase({ recipe, chocolate }: { recipe: 'cake' | 'bread'; chocolate: boolean }) {
+export const HEART_CAKE_OUTLINE = 'M0-10C-10-24-26-17-25-6c1 8 15 15 25 21C10 9 24 2 25-6c1-11-15-18-25-4Z'
+
+function BakedBase({ recipe, chocolate }: { recipe: 'cake' | 'heart-cake' | 'bread'; chocolate: boolean }) {
   switch (recipe) {
     case 'cake': return <g strokeWidth="1.7" strokeLinejoin="round">
       <path d="M-21-11 5-22 23-13v19L1 14-21 6Z" fill="#f4cf8b" stroke="#ac795a" />
       <path d="M-21 0 1 7 23-1v6L1 13-21 6Z" fill={chocolate ? '#ac755b' : '#ecc095'} />
       <path d="M-21-11 5-22 23-13 1-4Z" fill={chocolate ? '#b37f65' : '#fff0d7'} stroke="#b6836d" />
       <path d="M1-4v17" stroke="#bc8671" />
+    </g>
+    case 'heart-cake': return <g stroke="#ad726a" strokeWidth="1.6" strokeLinejoin="round">
+      <path d="M-25-9h50v10C24 10 11 15 0 20-11 15-24 10-25 1Z" fill={chocolate ? '#ae725a' : '#e8a392'} />
+      <path d="M-24 2Q-17 10 0 16 17 10 24 2" fill="none" stroke={chocolate ? '#d59a80' : '#fbd0ae'} />
+      <path d={HEART_CAKE_OUTLINE} transform="translate(0 -6)" fill={chocolate ? '#c78c73' : '#ffe2df'} />
+      <path d="M-20-10q1 5 9 9m31-9q-1 5-9 9" fill="none" stroke={chocolate ? '#e0aa91' : '#fff3e4'} strokeLinecap="round" />
     </g>
     case 'bread': return <g stroke="#a6724f" strokeWidth="1.7" strokeLinejoin="round">
       <path d="M-24-2q-2-10 4-15 10-7 28-4 14 2 15 13l1 12Q11 15-18 10Z" fill="#c58759" />
@@ -240,6 +256,7 @@ function BakedBase({ recipe, chocolate }: { recipe: 'cake' | 'bread'; chocolate:
 const TOPPINGS = {
   cake: [[-7, -14], [5, -19], [15, -14], [2, -9], [-14, -10], [8, -15], [-7, -10], [2, -14], [-2, -17], [9, -11]],
   bread: [[-7, -15], [8, -12], [16, -5], [-2, -5], [7, 3], [3, -15], [14, -11], [0, -12], [11, -3], [3, 0]],
+  'heart-cake': [[-11, -13], [11, -13], [0, -4], [-16, -15], [16, -15], [-7, -7], [7, -7], [-10, -17], [10, -17], [0, 3]],
 }
 
 function BakedPieceShape({ snack, piece }: { snack: PortionedBake; piece: number }) {
@@ -298,7 +315,7 @@ export function BakedShape({ recipe, ingredients = [], bakeStyle, pieces }: {
       </g>)}
     </g>
   }
-  if (recipe !== 'cake' && recipe !== 'bread') return null
+  if (recipe === 'cookies' || recipe === 'muffins') return null
   const flavors = bakingFlavors(ingredients)
   const toppingScale = flavors.length >= 7 ? .16 : flavors.length >= 4 ? .22 : .32
   return <>
@@ -345,7 +362,25 @@ export function PlateArt({ ingredients, whole }: { ingredients: readonly Ingredi
   </svg>
 }
 
+function HotCup({ brew, filled }: { brew: WarmBrew; filled?: boolean }) {
+  const tea = brew === 'tea'
+  return <g stroke={tea ? '#a46a77' : '#638879'} strokeWidth="1.8" strokeLinejoin="round">
+    {tea && <ellipse cy="15" rx="23" ry="5" fill="#f5dfd5" />}
+    <path d="M14-7q16-4 13 7-2 6-13 7" strokeWidth="4" fill="none" />
+    <path d={tea ? 'M-18-10h36q-1 24-18 24T-18-10Z' : 'M-18-14h36l-2 25q-1 5-6 5h-20q-5 0-6-5Z'} fill={tea ? '#e9adbc' : '#a9cbbb'} />
+    <ellipse cy={tea ? -10 : -14} rx="18" ry="4.8" fill="#f7eee0" />
+    {filled && <ellipse className="cup-liquid" cy={tea ? -10 : -14} rx="15" ry="3" fill={tea ? '#c28152' : '#825641'} stroke="none" />}
+    <path d={tea ? 'M-10-2q1 8 7 10' : 'M-11-5v12m5-11v13'} stroke={tea ? '#f9d5d5' : '#e1edda'} strokeLinecap="round" fill="none" />
+    {filled && <path className="hot-cup-steam" d="M-7-20q-5-4 0-9 5-4 0-8m9 15q5-4 0-9" fill="none" stroke="#f9eee0" strokeLinecap="round" />}
+  </g>
+}
+
+export function HotCupArt({ brew, filled }: { brew: WarmBrew; filled?: boolean }) {
+  return <svg viewBox="-28 -39 56 57" aria-hidden="true"><HotCup brew={brew} filled={filled} /></svg>
+}
+
 export function DrinkArt({ drink }: { drink: DrinkServing }) {
+  if (drink.brew) return <HotCupArt brew={drink.brew} filled />
   return <svg viewBox="-35 -49 70 83" aria-hidden="true" data-drink-color={drinkColor(drink.ingredients)} data-mix={drink.mix ?? 1}>
     <ellipse cy="31" rx="22" ry="3" fill="#7e664a" opacity=".16" />
     <Cup drink={drink} garnish={drink.ingredients.includes('strawberry') ? 'strawberry-smoothie' : undefined} />
@@ -413,7 +448,8 @@ export function BlenderArt({ ingredients, ready, mix = null, bands }: { ingredie
 export function KitchenServing({ snack }: { snack: ServedSnack }) {
   if (typeof snack === 'string' && isDrink(snack)) return <g transform="translate(303 381)"><g className="sip-cup"><Cup color={LIQUID[snack]} garnish={snack} /></g></g>
   if (typeof snack !== 'string' && snack.kind === 'drink') return <g transform="translate(303 381)">
-    <g className="sip-cup"><Cup drink={snack} garnish={snack.ingredients.includes('strawberry') ? 'strawberry-smoothie' : undefined} /></g>
+    <g className="sip-cup">{snack.brew ? <HotCup brew={snack.brew} filled />
+      : <Cup drink={snack} garnish={snack.ingredients.includes('strawberry') ? 'strawberry-smoothie' : undefined} />}</g>
   </g>
   return <>
     <g transform="translate(295 378)" stroke="#a78769" strokeWidth="2">

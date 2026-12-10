@@ -150,6 +150,33 @@ describe('local persistence', () => {
     expect(saveGame(storage, data)).toBeNull()
     expect(loadGame(storage)).toEqual({ data, error: null })
   })
+  it('sets out previously stored hutch servings and preserves pan soil', () => {
+    const storage = memoryStorage()
+    const data = freshSave()
+    const ready = [
+      { id: 1, snack: { kind: 'drink', ingredients: ['water'], warm: true, brew: 'coffee' }, position: { x: 99, y: 333 }, shelf: 0 },
+      { id: 2, snack: { kind: 'plate', ingredients: ['apple'] }, position: { x: 677, y: 405 } },
+      { id: 3, snack: { kind: 'baked', recipe: 'cookies', ingredients: [...BAKE_RECIPES.cookies.base], pieces: [1, 3] },
+        position: { x: 172, y: 333 }, shelf: 1 },
+    ]
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...data, home: { ...data.home,
+      kitchen: { ...EMPTY_KITCHEN, ready, nextId: 4, panShelf: { bread: 2 }, panSoil: { bread: 'dirty' } },
+    } }))
+    const loaded = loadGame(storage)
+    expect(loaded.error).toBeNull()
+    const kitchen = loaded.data.home.kitchen!
+    expect(kitchen.ready.map(item => [item.id, item.snack])).toEqual(ready.map(item => [item.id, item.snack]))
+    expect(kitchen.ready[1]).toEqual(ready[1])
+    for (const item of [kitchen.ready[0], kitchen.ready[2]]) {
+      expect(item).not.toHaveProperty('shelf')
+      expect(item.position.x).toBeGreaterThan(500)
+      expect(item.position).not.toEqual(ready[1].position)
+    }
+    expect(kitchen).not.toHaveProperty('panShelf')
+    expect(kitchen.panSoil).toEqual({ bread: 'dirty' })
+    expect(saveGame(storage, loaded.data)).toBeNull()
+    expect(loadGame(storage)).toEqual(loaded)
+  })
   it('carries an older recipe already in the oven through the baking update', () => {
     const storage = memoryStorage()
     const data = freshSave()

@@ -1,5 +1,5 @@
 import type { OutsideConditions, Season } from '../game/weather'
-import { OutdoorSky, SEASON_SCENERY, WeatherParticles, WeatherWindow, YARD_CLOUDS, YARD_HORIZON, YARD_ORB, YARD_SKYLINE } from './OutsideArt'
+import { OutdoorSky, SEASON_SCENERY, WeatherParticles, WeatherWindow, YARD_HORIZON, YARD_ORB, YARD_SKYLINE } from './OutsideArt'
 
 export function GardenFlower({ petal, center = '#e8ad60' }: { petal: string; center?: string }) {
   return <g stroke="#987151" strokeWidth=".8">
@@ -141,7 +141,7 @@ export function BackyardRoom({ outside }: { outside: OutsideConditions }) {
         <circle cx="24" cy="10" r="1.3" fill="#fff1c8" opacity=".6" /><circle cx="36" cy="44" r="1.5" fill="#fff1c8" opacity=".55" />
       </pattern>
     </defs>
-    <OutdoorSky conditions={outside} width={1520} height={520} horizon={YARD_HORIZON} orb={YARD_ORB} clouds={YARD_CLOUDS} skyline={YARD_SKYLINE} />
+    <OutdoorSky conditions={outside} width={1520} height={520} horizon={YARD_HORIZON} orb={YARD_ORB} skyline={YARD_SKYLINE} />
     <WeatherParticles conditions={outside} width={1520} height={265} depth="far" />
     <g className="yard-land">
     <path d="M0 204q87-87 218-76 113 5 223 85 98-121 257-100 112 7 229 99 112-111 266-82 151 9 327 93v103H0Z" fill={palette.far} />

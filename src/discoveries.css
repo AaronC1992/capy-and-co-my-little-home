@@ -246,9 +246,6 @@
 @keyframes mirror-wink { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
 
 .fridge-magnet { z-index: 2; }
-.basket-food, .basket-drink { position: absolute; bottom: 48%; width: 31%; pointer-events: none; }
-.basket-food { left: 26%; }
-.basket-drink { right: 23%; }
 .cup-rainbow-steam { animation: rising-steam 1.65s ease-in-out infinite; }
 .steam-shape { opacity: 0; animation: steam-shape 6s ease-in-out infinite; }
 .steam-cloud { animation-delay: -2s; }
@@ -295,6 +292,25 @@
 .potting-shed-door { transform-origin: 0 0; transition: transform .28s ease-in-out; }
 .room-stage:has(.shed-door-open) .potting-shed-door { transform: skewY(12deg) scaleX(-.62); }
 .sprinkler-water { animation: sprinkler-spray .34s linear infinite; }
+.bird-feeder-sheltered > svg { display: block; width: 100%; height: 100%; }
+.feeder-bird-flight { animation: feeder-bird-visit 5.2s ease-in-out both; }
+.feeder-bird-head { transform-origin: -7px -17px; animation: feeder-bird-peck 5.2s ease-in-out both; }
+.feeder-bird-feet { animation: feeder-bird-feet 5.2s step-end both; }
+.feeder-flight-wings { opacity: 0; animation: feeder-flight-wings 5.2s step-end both; }
+.feeder-flapping-wing { transform-origin: 6px -19px; animation: feeder-wingbeat .19s ease-in-out infinite alternate; }
+@keyframes feeder-bird-visit {
+  0% { transform: translate(384px, -131px); opacity: 0; }
+  7% { opacity: 1; }
+  23%, 75% { transform: translate(0, 0); opacity: 1; }
+  100% { transform: translate(-390px, -122px); opacity: 0; }
+}
+@keyframes feeder-bird-peck {
+  0%, 33%, 43%, 50%, 59%, 64%, 73%, 100% { transform: none; }
+  38%, 54%, 68% { transform: rotate(-19deg) translate(-2px, 4px); }
+}
+@keyframes feeder-bird-feet { 0%, 76% { opacity: 0; } 21% { opacity: 1; } }
+@keyframes feeder-flight-wings { 0%, 75% { opacity: 1; } 23% { opacity: 0; } }
+@keyframes feeder-wingbeat { from { transform: rotate(-26deg) scaleY(.7); } to { transform: rotate(28deg); } }
 .outdoor-rainbow { animation: rainbow-arrival 1.35s ease-out; }
 .petal-shower { animation: petal-tumble 3s ease-in-out both; }
 .snowball-roll { position: absolute; pointer-events: none; animation: snowball-roll .85s ease-out both; }

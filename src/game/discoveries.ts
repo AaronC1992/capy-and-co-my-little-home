@@ -1,5 +1,5 @@
 import type { CharacterId } from './model'
-import type { Ingredient, PreparedServing, Recipe } from './kitchen'
+import type { Ingredient, Recipe } from './kitchen'
 
 export const DISCOVERIES = {
   cushions: 'Cushion mouse', clock: 'Cuckoo clock', pictures: 'Living paintings', curtains: 'Curtain play',
@@ -41,11 +41,6 @@ export function secretRecipe(recipe: Recipe, ingredients: readonly Ingredient[])
 
 export const FAVORITE_FLAVORS: Record<CharacterId, Ingredient> = {
   mochi: 'strawberry', biscuit: 'apple', cocoa: 'chocolate', matcha: 'cucumber', truffle: 'blueberries',
-}
-
-export interface Picnic {
-  food?: PreparedServing
-  drink?: PreparedServing
 }
 
 export const MOUSE_TRAIL = ['kitchen', 'bathroom', 'bedroom', 'backyard'] as const

@@ -49,22 +49,23 @@ describe('the shared outside clock', () => {
     ])
   })
 
-  it('cycles clouds, rain, a storm and snow before crossing to the next season and its forecast', () => {
+  it('cycles weather without advancing the season or delaying the next forecast', () => {
     let clock = newWeatherClock(start)
     for (const weather of ['cloudy', 'rain', 'storm', 'snow']) {
       clock = changeOutside(clock, 'weather', start + 1_000)
       expect(outsideAt(clock, start + 1_000)).toMatchObject({ season: 'spring', weather, phase: 'morning' })
     }
     clock = changeOutside(clock, 'weather', start + 1_000)
-    expect(outsideAt(clock, start + 1_000)).toMatchObject({ season: 'summer', weather: 'clear', phase: 'morning' })
-    expect(outsideAt(clock, start + 601_000)).toMatchObject({ season: 'summer', weather: 'cloudy', phase: 'dusk' })
+    expect(outsideAt(clock, start + 1_000)).toMatchObject({ season: 'spring', weather: 'clear', phase: 'morning' })
+    expect(outsideAt(clock, start + 600_000)).toMatchObject({ season: 'spring', weather: 'rain', phase: 'dusk' })
   })
 
-  it('reaches all four seasons from the backyard cloud without advancing the time of day', () => {
+  it('reaches all four seasons one tap at a time while preserving the weather and time of day', () => {
     let clock = pauseWeather(newWeatherClock(start, true), true, start)
+    clock = changeOutside(changeOutside(clock, 'weather', start), 'weather', start)
     for (const season of ['summer', 'fall', 'winter', 'spring']) {
-      for (let tap = 0; tap < 5; tap++) clock = changeOutside(clock, 'weather', start)
-      expect(outsideAt(clock, start + 2_000_000)).toEqual({ season, weather: 'clear', phase: 'night', nextChangeAt: null })
+      clock = changeOutside(clock, 'season', start)
+      expect(outsideAt(clock, start + 2_000_000)).toEqual({ season, weather: 'rain', phase: 'night', nextChangeAt: null })
       expect(isWeatherClock(clock)).toBe(true)
     }
   })

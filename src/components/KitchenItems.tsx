@@ -1,27 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { BakingTool } from '../game/bakingTools'
-import type { Picnic, SecretRecipe } from '../game/discoveries'
-import { EMPTY_BOWL, INGREDIENTS, MAX_INGREDIENTS, MIN_BLEND_TIME, bakingOnly, blenderDrink, blenderOnly, blendProgress, canAddToBowl, canPlate, drinkColor, isPortionedBake, jellyFruit, pourSpotTaken, servingName } from '../game/kitchen'
-import type { BakingAddition, DrinkServing, Ingredient, KitchenState, PrepAction, Recipe, Station } from '../game/kitchen'
+import type { SecretRecipe } from '../game/discoveries'
+import { EMPTY_BOWL, INGREDIENTS, MAX_INGREDIENTS, MIN_BLEND_TIME, bakingOnly, blenderDrink, blenderOnly, blendProgress, canAddToBowl, canAddToJelly, canChillJelly, canPlate, drinkColor, isPortionedBake, pourSpotTaken, servingName } from '../game/kitchen'
+import type { BakingAddition, DrinkServing, Ingredient, KitchenState, PrepAction, Recipe, Station, WarmBrew } from '../game/kitchen'
 import type { CharacterId, Spot } from '../game/model'
 import { BakedPlatter } from './BakedPlatter'
 import { BakingStation } from './BakingStation'
 import { ColdStorage } from './ColdStorage'
+import { GelatinStation } from './GelatinStation'
+import { KitchenBrewing } from './KitchenBrewing'
+import { KitchenHutch } from './KitchenHutch'
 import type { Compartment, MagnetPlacement } from '../game/fridgeMagnets'
 import { Icon } from './Icon'
 import { BlenderArt, CuttingBoardArt, EmptyCupArt, IngredientArt, KnifeArt, PlateArt, PreparedArt, SliceArt } from './KitchenServing'
 import type { Discover } from './DiscoveryPlay'
-import type { PlayNotes } from './IndoorDiscoveries'
 import { HiddenBakingTool } from './HiddenBakingTool'
-import { KitchenDiscoveries } from './KitchenDiscoveries'
 import { revealInRoom } from './RoomView'
 import { ShelfItem } from './ShelfItems'
 import { useTouchTap } from './useTouchTap'
 
 // Kitchen shelf and table positions use the room illustration's 1520 by 520 view box.
 const PANTRY: readonly [Ingredient, number, number][] = [
-  ['banana', 473, 192], ['orange', 548, 192], ['pineapple', 623, 192], ['apple', 473, 242], ['oats', 548, 242],
+  ['banana', 473, 163], ['orange', 548, 163], ['pineapple', 623, 163], ['apple', 473, 213], ['oats', 548, 213],
+  ['gelatin', 135, 269],
 ]
 const POUR_TIME = 840
 const BOARD_X = 604
@@ -142,7 +144,7 @@ function BlenderControl({ ingredients, drink, pouring, selected, cupSelected, on
   </button>
 }
 
-export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPrepare, onServe, onBlendRunning, secrets, tools, onFindTool, picnic, onPack, discover, notes, magnets, onMoveMagnet }: {
+export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPrepare, onServe, onBlendRunning, secrets, tools, onFindTool, onPack, discover, magnets, onMoveMagnet }: {
   active: CharacterId | null
   kitchen: KitchenState
   sinkRunning: boolean
@@ -153,22 +155,26 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
   secrets: readonly SecretRecipe[] | undefined
   tools?: readonly BakingTool[]
   onFindTool: (tool: BakingTool) => void
-  picnic: Picnic | undefined
-  onPack: (id?: number) => void
+  onPack: (id: number) => void
   discover: Discover
-  notes: PlayNotes
   magnets: readonly MagnetPlacement[]
   onMoveMagnet: (magnet: MagnetPlacement) => void
 }) {
   const stock = useRef<HTMLDivElement>(null)
   const [selection, setSelection] = useState<Ingredient | 'cup' | PickedFood | null>(null)
   const [pour, setPour] = useState<{ id: number; drink: DrinkServing } | null>(null)
+  const [hotPour, setHotPour] = useState<{ id: number; brew: WarmBrew } | null>(null)
+  const [hutchOpen, setHutchOpen] = useState(false)
   const [chopBeat, setChopBeat] = useState(0)
   const [cold, setCold] = useState<Compartment | null>(null)
   const [bakeFocus, setBakeFocus] = useState(false)
   const [jiggle, setJiggle] = useState<{ id: number; beat: number } | null>(null)
   const pourTimer = useRef<number>(0)
-  useEffect(() => () => window.clearTimeout(pourTimer.current), [])
+  const hotTimer = useRef<number>(0)
+  useEffect(() => () => {
+    window.clearTimeout(pourTimer.current)
+    window.clearTimeout(hotTimer.current)
+  }, [])
   const selected = typeof selection === 'string' && selection !== 'cup' ? selection : null
   const pickedFood = typeof selection === 'object' ? selection : null
   const drink = blenderDrink(kitchen)
@@ -182,7 +188,9 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
     const next = selection === item ? null : item
     setSelection(next)
     if (!next) return
+    const forJelly = next === 'gelatin' || (next === 'water' && kitchen.jelly && canAddToJelly(kitchen.jelly, next))
     const target = next === 'cup' ? '.kitchen-blender'
+      : forJelly ? '.gelatin-mold'
       : bakingOnly(next) || (bakeFocus && canAddToBowl(baking, next)) ? '.baking-bowl'
         : blenderOnly(next) ? '.kitchen-blender' : '.kitchen-worktop'
     revealInRoom(stock.current?.querySelector(target) ?? null)
@@ -266,16 +274,30 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
     if (canPlate(ingredient) && kitchen.plate.length < MAX_INGREDIENTS) onPrepare({ type: 'plate-whole', ingredient, fromBoard })
   }
 
-  function makeDiscoveryFood(type: 'make-jelly' | 'warm-drink', ingredient = pickedFood?.ingredient ?? selected ?? undefined) {
-    if (type === 'make-jelly' && ingredient && !jellyFruit(ingredient)) return
+  function addToJelly(addition: BakingAddition) {
+    if (!canAddToJelly(kitchen.jelly, addition.ingredient)) return
     setSelection(null)
-    onPrepare({ type, ingredient })
-    discover(type === 'make-jelly' ? 'jelly' : 'steam', type === 'make-jelly' ? 'boing' : 'chime')
+    onPrepare({ type: 'add-jelly', ...addition })
+  }
+
+  function chillJelly() {
+    if (!canChillJelly(kitchen.jelly)) return
+    setSelection(null)
+    setCold('fridge')
+    onPrepare({ type: 'chill-jelly', now: Date.now() })
+    revealInRoom(stock.current?.querySelector('.cold-storage-location') ?? null)
+  }
+
+  function brewDrink(brew: WarmBrew) {
+    setSelection(null)
+    setHotPour({ id: kitchen.nextId, brew })
+    onPrepare({ type: 'brew', brew })
+    discover('steam')
+    hotTimer.current = window.setTimeout(() => setHotPour(null), POUR_TIME)
   }
 
   function dropIngredient(ingredient: Ingredient, target: Element | null) {
-    if (target?.closest('[data-discovery-zone="jelly"]')) makeDiscoveryFood('make-jelly', ingredient)
-    else if (target?.closest('[data-discovery-zone="warm-drink"]')) makeDiscoveryFood('warm-drink', ingredient)
+    if (target?.closest('[data-drop-zone="gelatin"]')) addToJelly({ ingredient })
     else if (target?.closest('[data-drop-zone="baking"]')) addToBaking({ ingredient })
     else if (target?.closest('[data-drop-zone="board"]')) loadBoard(ingredient)
     else if (target?.closest('.kitchen-plate')) plateWhole(ingredient)
@@ -283,8 +305,7 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
   }
 
   function dropBoardFood(item: PickedFood, target: Element | null) {
-    if (target?.closest('[data-discovery-zone="jelly"]')) makeDiscoveryFood('make-jelly', item.ingredient)
-    else if (target?.closest('[data-discovery-zone="warm-drink"]')) makeDiscoveryFood('warm-drink', item.ingredient)
+    if (target?.closest('[data-drop-zone="gelatin"]')) addToJelly({ ingredient: item.ingredient, fromBoard: { slice: item.slice } })
     else if (target?.closest('[data-drop-zone="baking"]')) addToBaking({ ingredient: item.ingredient, fromBoard: { slice: item.slice } })
     else if (target?.closest('.kitchen-plate')) {
       if (item.slice === null) plateWhole(item.ingredient, true)
@@ -316,8 +337,8 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
   }
 
   function moveServing(id: number, position: Spot, target: Element | null, wide = false) {
-    if (target?.closest('[data-discovery-zone="picnic"]')) onPack(id)
-    else onPrepare({ type: 'move-serving', id, position: {
+    if (target?.closest('[data-drop-zone="picnic-basket"]')) onPack(id)
+    else if (!target?.closest('.kitchen-hutch, .pan-in-hutch')) onPrepare({ type: 'move-serving', id, position: {
       x: Math.max(wide ? 55 : 40, Math.min(wide ? 1465 : 1480, position.x)),
       y: Math.max(wide ? 85 : 72, Math.min(515, position.y)),
     } })
@@ -326,17 +347,24 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
   const plateTap = useTouchTap(tapPlate)
   return <div ref={stock} className="shelf-stock kitchen-stock" role="group" aria-label="Kitchen ingredients and preparation">
     <div className="kitchen-entry" aria-hidden="true" />
-    {PANTRY.map(([ingredient, x, y]) => <ShelfItem key={ingredient} id={`ingredient-${ingredient}`} label={INGREDIENTS[ingredient].label} className="kitchen-ingredient platable"
+    {PANTRY.map(([ingredient, x, y]) => <ShelfItem key={ingredient} id={`ingredient-${ingredient}`} label={INGREDIENTS[ingredient].label}
+      className={`kitchen-ingredient ${ingredient === 'gelatin' ? 'baking-only hutch-pantry-item' : 'platable'}`}
       base={[x, y]} active={null} enabled pressed={selected === ingredient}
       onToggle={() => pick(ingredient)} onDropTarget={target => dropIngredient(ingredient, target)}><IngredientArt ingredient={ingredient} /></ShelfItem>)}
-    <BakingStation baking={baking} panSoil={kitchen.panSoil} sinkRunning={sinkRunning} selected={bakingSelection} secrets={secrets} tools={tools}
+    <KitchenHutch open={hutchOpen} onToggle={() => setHutchOpen(open => !open)} />
+    <BakingStation baking={baking} panSoil={kitchen.panSoil} jelly={kitchen.jelly} hutchOpen={hutchOpen} sinkRunning={sinkRunning} selected={bakingSelection} secrets={secrets} tools={tools}
       onPick={pickForBaking} onAdd={addToBaking} onPour={pourBatter} onOven={useOven}
       onUseTool={tool => { setSelection(null); onPrepare({ type: 'use-baking-tool', tool }) }}
-      onClear={() => onPrepare({ type: 'clear-baking' })} onGoBake={() => setBakeFocus(true)} onToggleSink={onToggleSink} onWash={onPrepare} />
+      onOpenHutch={() => {
+        setHutchOpen(true)
+        revealInRoom(stock.current?.querySelector('.hutch-latch') ?? null)
+      }}
+      onClear={() => onPrepare({ type: 'clear-baking' })} onGoBake={() => setBakeFocus(true)} onToggleSink={onToggleSink} onPanWork={onPrepare} />
     <ColdStorage open={cold} selected={selected} onOpen={openCold} onPick={pick} onDrop={dropIngredient}
       magnets={magnets} onMoveMagnet={onMoveMagnet} onPlayMagnet={() => discover('magnets', 'pop')} />
-    <KitchenDiscoveries batter={baking.ingredients[0] ?? null} picnic={picnic} discover={discover} notes={notes}
-      make={makeDiscoveryFood} pack={() => onPack()} />
+    <KitchenBrewing kitchen={kitchen} pouring={hotPour?.brew} onBrew={brewDrink} />
+    <GelatinStation batch={kitchen.jelly} fridgeOpen={cold === 'fridge'} selection={bakingSelection} onAdd={addToJelly} onChill={chillJelly}
+      onCollect={() => { onPrepare({ type: 'collect-jelly' }); discover('jelly', 'boing') }} />
     {cold === 'freezer' && <HiddenBakingTool room="kitchen" found={tools} onFind={onFindTool} />}
     <div className="kitchen-worktop" aria-hidden="true" />
     <div className="kitchen-food-targets" aria-hidden="true" />
@@ -382,11 +410,11 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
     {kitchen.ready.map(({ id, snack, position }) => {
       if (isPortionedBake(snack)) return <BakedPlatter key={id} id={`serving-${id}`} snack={snack} base={[position.x, position.y]}
         active={active} onServe={(recipient, piece) => onServe(id, recipient, piece)} onMove={(spot, target) => moveServing(id, spot, target, true)} />
-      const filling = pour?.id === id
+      const filling = pour?.id === id || hotPour?.id === id
       const name = servingName(snack).toLowerCase()
       return <ShelfItem key={id} id={`serving-${id}`} label={filling ? 'Cup filling' : snack.kind === 'drink' ? `Cup of ${name}`
         : snack.kind === 'plate' ? 'Finished snack plate' : servingName(snack) + ' to serve'}
-        className={`kitchen-serving ${snack.kind === 'drink' ? 'kitchen-cup' : 'kitchen-food'}${filling ? ' kitchen-filling' : ''}`}
+        className={`kitchen-serving ${snack.kind === 'drink' ? snack.brew ? 'kitchen-hot-cup' : 'kitchen-cup' : 'kitchen-food'}${filling ? ' kitchen-filling' : ''}`}
         base={[position.x, position.y]} active={active} enabled={!filling}
         onToggle={() => {
           if (snack.kind === 'jelly') {
@@ -395,7 +423,7 @@ export function KitchenItems({ active, kitchen, sinkRunning, onToggleSink, onPre
           } else if (active) onServe(id, active)
         }}
         onDrop={(position, recipient, target) => {
-          if (target?.closest('[data-discovery-zone="picnic"]')) onPack(id)
+          if (target?.closest('[data-drop-zone="picnic-basket"]')) onPack(id)
           else if (recipient) onServe(id, recipient)
           else moveServing(id, position, target)
         }}>
